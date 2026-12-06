@@ -17,6 +17,7 @@ final class DriveScreen extends StatefulWidget {
     this.onThrottleChanged,
     this.onBrakeChanged,
     this.tiltSamples,
+    this.telemetryStream,
     super.key,
   });
 
@@ -26,6 +27,7 @@ final class DriveScreen extends StatefulWidget {
   final ValueChanged<double>? onThrottleChanged;
   final ValueChanged<double>? onBrakeChanged;
   final Stream<TiltSample>? tiltSamples;
+  final Stream<DashboardTelemetry>? telemetryStream;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -35,6 +37,8 @@ class _DriveScreenState extends State<DriveScreen>
     with WidgetsBindingObserver {
   late SteeringMode _mode = widget.initialMode;
   StreamSubscription<TiltSample>? _tiltSubscription;
+  StreamSubscription<DashboardTelemetry>? _telemetrySubscription;
+  DashboardTelemetry? _liveTelemetry;
   LandscapeTiltCalculator? _tiltCalculator;
   TiltSample? _lastTiltSample;
   Object? _sensorError;
@@ -50,12 +54,24 @@ class _DriveScreenState extends State<DriveScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _subscribeTilt();
+    _subscribeTelemetry();
   }
 
   @override
   void didUpdateWidget(DriveScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tiltSamples != widget.tiltSamples) _subscribeTilt();
+    if (oldWidget.telemetryStream != widget.telemetryStream) _subscribeTelemetry();
+  }
+
+  void _subscribeTelemetry() {
+    _telemetrySubscription?.cancel();
+    _liveTelemetry = null;
+    final stream = widget.telemetryStream;
+    if (stream == null) return;
+    _telemetrySubscription = stream.listen((telemetry) {
+      if (mounted) setState(() => _liveTelemetry = telemetry);
+    });
   }
 
   void _subscribeTilt() {
@@ -178,6 +194,7 @@ class _DriveScreenState extends State<DriveScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tiltSubscription?.cancel();
+    _telemetrySubscription?.cancel();
     _neutralizeOutput();
     super.dispose();
   }
@@ -219,7 +236,9 @@ class _DriveScreenState extends State<DriveScreen>
                         SizedBox(width: spacing),
                         Expanded(
                           flex: 38,
-                          child: DashboardPanel(telemetry: widget.telemetry),
+                          child: DashboardPanel(
+                            telemetry: _liveTelemetry ?? widget.telemetry,
+                          ),
                         ),
                         SizedBox(width: spacing),
                         Expanded(
