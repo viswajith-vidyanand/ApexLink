@@ -1,0 +1,15 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+
+# IDE and OS
+.DS_Store
+Thumbs.db
+
+# Impeccable working material
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/reference/
+.impeccable/review/
