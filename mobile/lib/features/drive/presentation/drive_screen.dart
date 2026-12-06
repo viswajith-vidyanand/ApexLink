@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:sim_racing_controller/features/drive/data/control_session.dart';
+import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
+import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/pedal_pad.dart';
@@ -18,6 +21,7 @@ final class DriveScreen extends StatefulWidget {
     this.onBrakeChanged,
     this.tiltSamples,
     this.telemetryStream,
+    this.defaultHost = '127.0.0.1',
     super.key,
   });
 
@@ -28,6 +32,7 @@ final class DriveScreen extends StatefulWidget {
   final ValueChanged<double>? onBrakeChanged;
   final Stream<TiltSample>? tiltSamples;
   final Stream<DashboardTelemetry>? telemetryStream;
+  final String defaultHost;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -39,6 +44,11 @@ class _DriveScreenState extends State<DriveScreen>
   StreamSubscription<TiltSample>? _tiltSubscription;
   StreamSubscription<DashboardTelemetry>? _telemetrySubscription;
   DashboardTelemetry? _liveTelemetry;
+  ControlSession? _controlSession;
+  Fh6TelemetryClient? _telemetryClient;
+  String _connectionLabel = 'CONTROLLER OFFLINE';
+  late String _lastHost = widget.defaultHost;
+  int _lastSessionId = 42;
   LandscapeTiltCalculator? _tiltCalculator;
   TiltSample? _lastTiltSample;
   Object? _sensorError;
@@ -72,6 +82,76 @@ class _DriveScreenState extends State<DriveScreen>
     _telemetrySubscription = stream.listen((telemetry) {
       if (mounted) setState(() => _liveTelemetry = telemetry);
     });
+  }
+
+  Future<void> _showConnection() async {
+    if (_controlSession != null) {
+      await _disconnect();
+      return;
+    }
+    final settings = await showConnectionDialog(
+      context,
+      initialHost: _lastHost,
+      initialSessionId: _lastSessionId,
+    );
+    if (settings == null || !mounted) return;
+    await _connect(settings);
+  }
+
+  Future<void> _connect(ConnectionSettings settings) async {
+    setState(() => _connectionLabel = 'CONNECTING…');
+    ControlSession? session;
+    Fh6TelemetryClient? client;
+    try {
+      session = await ControlSession.connect(
+        host: settings.host,
+        sessionId: settings.sessionId,
+      );
+      client = await Fh6TelemetryClient.bind();
+      if (!mounted) {
+        await session.close();
+        await client.close();
+        return;
+      }
+      _controlSession = session;
+      _telemetryClient = client;
+      _lastHost = settings.host;
+      _lastSessionId = settings.sessionId;
+      session.start();
+      _telemetrySubscription?.cancel();
+      _telemetrySubscription = client.telemetry.listen((telemetry) {
+        if (mounted) setState(() => _liveTelemetry = telemetry);
+      });
+      setState(() {
+        _liveTelemetry = DashboardTelemetry.unavailable();
+        _connectionLabel = 'UDP OPEN · SESSION ${settings.sessionId}';
+      });
+    } on Object catch (error) {
+      await session?.close();
+      await client?.close();
+      if (!mounted) return;
+      setState(() => _connectionLabel = 'CONNECTION ERROR');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open the connection: $error')),
+      );
+    }
+  }
+
+  Future<void> _disconnect() async {
+    final session = _controlSession;
+    final client = _telemetryClient;
+    _controlSession = null;
+    _telemetryClient = null;
+    await _telemetrySubscription?.cancel();
+    _telemetrySubscription = null;
+    await session?.close();
+    await client?.close();
+    if (mounted) {
+      setState(() {
+        _liveTelemetry = null;
+        _connectionLabel = 'CONTROLLER OFFLINE';
+      });
+    }
   }
 
   void _subscribeTilt() {
@@ -111,6 +191,7 @@ class _DriveScreenState extends State<DriveScreen>
     if (_steering == value) return;
     setState(() => _steering = value);
     widget.onSteeringChanged?.call(value);
+    _controlSession?.updateSteering(value);
   }
 
   void _setThrottle(double value) {
@@ -118,6 +199,7 @@ class _DriveScreenState extends State<DriveScreen>
     if (_throttle == value) return;
     setState(() => _throttle = value);
     widget.onThrottleChanged?.call(value);
+    _controlSession?.updateThrottle(value);
   }
 
   void _setBrake(double value) {
@@ -125,6 +207,7 @@ class _DriveScreenState extends State<DriveScreen>
     if (_brake == value) return;
     setState(() => _brake = value);
     widget.onBrakeChanged?.call(value);
+    _controlSession?.updateBrake(value);
   }
 
   void _setMode(SteeringMode mode) {
@@ -143,6 +226,7 @@ class _DriveScreenState extends State<DriveScreen>
     widget.onSteeringChanged?.call(0);
     widget.onThrottleChanged?.call(0);
     widget.onBrakeChanged?.call(0);
+    _controlSession?.neutralize();
   }
 
   void _suspendControls() {
@@ -196,6 +280,8 @@ class _DriveScreenState extends State<DriveScreen>
     _tiltSubscription?.cancel();
     _telemetrySubscription?.cancel();
     _neutralizeOutput();
+    _controlSession?.close();
+    _telemetryClient?.close();
     super.dispose();
   }
 
@@ -215,7 +301,14 @@ class _DriveScreenState extends State<DriveScreen>
               padding: EdgeInsets.all(spacing),
               child: Column(
                 children: <Widget>[
-                  _TopBar(mode: _mode, onModeChanged: _setMode, onPause: _pause),
+                  _TopBar(
+                    mode: _mode,
+                    onModeChanged: _setMode,
+                    onPause: _pause,
+                    connectionLabel: _connectionLabel,
+                    connected: _controlSession != null,
+                    onConnection: _showConnection,
+                  ),
                   SizedBox(height: spacing),
                   Expanded(
                     child: Row(
@@ -269,11 +362,17 @@ final class _TopBar extends StatelessWidget {
     required this.mode,
     required this.onModeChanged,
     required this.onPause,
+    required this.connectionLabel,
+    required this.connected,
+    required this.onConnection,
   });
 
   final SteeringMode mode;
   final ValueChanged<SteeringMode> onModeChanged;
   final VoidCallback onPause;
+  final String connectionLabel;
+  final bool connected;
+  final VoidCallback onConnection;
 
   @override
   Widget build(BuildContext context) {
@@ -283,6 +382,17 @@ final class _TopBar extends StatelessWidget {
         builder: (context, constraints) {
           return Row(
             children: <Widget>[
+              IconButton(
+                onPressed: onConnection,
+                tooltip: connected ? 'Disconnect laptop' : 'Connect laptop',
+                icon: Icon(connected ? Icons.link_off : Icons.link),
+                style: IconButton.styleFrom(
+                  foregroundColor: connected
+                      ? DrivePalette.ink
+                      : DrivePalette.amber,
+                  minimumSize: const Size(48, 48),
+                ),
+              ),
               TextButton.icon(
                 onPressed: onPause,
                 icon: const Icon(Icons.pause, size: 17),
@@ -294,22 +404,23 @@ final class _TopBar extends StatelessWidget {
               ),
               if (constraints.maxWidth >= 700) ...<Widget>[
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       Text(
-                        'DEMO LINK · 24 ms',
-                        style: TextStyle(
+                        connectionLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                           color: DrivePalette.ink,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.7,
                         ),
                       ),
-                      Text(
-                        'SIMULATED · CONTROLLER OFFLINE',
+                      const Text(
+                        'PRIVATE TRUSTED LAN · MANUAL SESSION',
                         style: TextStyle(
                           color: DrivePalette.amber,
                           fontSize: 8,

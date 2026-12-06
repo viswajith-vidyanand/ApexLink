@@ -7,15 +7,26 @@ import 'package:sim_racing_controller/features/drive/data/udp_control_sender.dar
 export 'package:sim_racing_controller/features/drive/data/control_frame_sink.dart';
 
 final class ControlSession {
-  ControlSession({
+  factory ControlSession({
     required ControlFrameSink sink,
-    required this.sessionId,
-    this.updateInterval = const Duration(microseconds: 16667),
-  }) : _sink = sink {
+    required int sessionId,
+    Duration updateInterval = const Duration(microseconds: 16667),
+  }) {
     if (sessionId <= 0 || sessionId > 0xFFFFFFFF) {
       throw ArgumentError.value(sessionId, 'sessionId', 'Must be a nonzero uint32.');
     }
+    return ControlSession._(
+      sink,
+      sessionId: sessionId,
+      updateInterval: updateInterval,
+    );
   }
+
+  ControlSession._(
+    this._sink, {
+    required this.sessionId,
+    required this.updateInterval,
+  });
 
   static Future<ControlSession> connect({
     required String host,

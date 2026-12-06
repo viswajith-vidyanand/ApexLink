@@ -25,9 +25,11 @@ final class UdpControlSender implements ControlFrameSink {
     return UdpControlSender._(socket, destination, port);
   }
 
+  @override
   void send(ControlFrame frame) {
     _socket.send(encodeControlFrame(frame), _destination, _port);
   }
 
+  @override
   void close() => _socket.close();
 }

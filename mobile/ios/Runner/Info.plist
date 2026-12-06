@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMotionUsageDescription</key>
+	<string>Motion data is used to turn your phone into a steering wheel.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Local network access connects your phone to Forza and the Windows controller bridge.</string>
+	<key>UIRequiresPersistentWiFi</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
