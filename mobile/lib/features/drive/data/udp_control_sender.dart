@@ -1,8 +1,9 @@
 import 'dart:io';
 
 import 'package:sim_racing_controller/features/drive/data/control_frame_codec.dart';
+import 'package:sim_racing_controller/features/drive/data/control_frame_sink.dart';
 
-final class UdpControlSender {
+final class UdpControlSender implements ControlFrameSink {
   const UdpControlSender._(this._socket, this._destination, this._port);
 
   final RawDatagramSocket _socket;

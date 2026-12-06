@@ -63,6 +63,8 @@ final class DashboardPanel extends StatelessWidget {
                                   ? 'DEMO DATA'
                                   : telemetry.isLive
                                   ? 'TELEMETRY LIVE'
+                                  : telemetry.isStale
+                                  ? 'TELEMETRY STALE'
                                   : 'WAITING FOR DRIVE',
                               maxLines: 1,
                               style: TextStyle(

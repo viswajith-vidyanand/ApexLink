@@ -46,6 +46,7 @@ final class DashboardTelemetry {
     required this.speedKph,
     required this.isLive,
     required this.isDemo,
+    this.isStale = false,
     required this.miniMap,
   });
 
@@ -75,5 +76,6 @@ final class DashboardTelemetry {
   final double? speedKph;
   final bool isLive;
   final bool isDemo;
+  final bool isStale;
   final MiniMapState miniMap;
 }
