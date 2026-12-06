@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
@@ -11,39 +14,145 @@ final class DriveScreen extends StatefulWidget {
     required this.telemetry,
     this.initialMode = SteeringMode.gyro,
     this.onSteeringChanged,
+    this.onThrottleChanged,
+    this.onBrakeChanged,
+    this.tiltSamples,
     super.key,
   });
 
   final DashboardTelemetry telemetry;
   final SteeringMode initialMode;
   final ValueChanged<double>? onSteeringChanged;
+  final ValueChanged<double>? onThrottleChanged;
+  final ValueChanged<double>? onBrakeChanged;
+  final Stream<TiltSample>? tiltSamples;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
 }
 
-class _DriveScreenState extends State<DriveScreen> {
+class _DriveScreenState extends State<DriveScreen>
+    with WidgetsBindingObserver {
   late SteeringMode _mode = widget.initialMode;
+  StreamSubscription<TiltSample>? _tiltSubscription;
+  LandscapeTiltCalculator? _tiltCalculator;
+  TiltSample? _lastTiltSample;
+  Object? _sensorError;
   double _steering = 0;
+  double _throttle = 0;
+  double _brake = 0;
+  bool _controlsEnabled = true;
+  bool _pauseDialogOpen = false;
+  int _resetGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _subscribeTilt();
+  }
+
+  @override
+  void didUpdateWidget(DriveScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tiltSamples != widget.tiltSamples) _subscribeTilt();
+  }
+
+  void _subscribeTilt() {
+    _tiltSubscription?.cancel();
+    _tiltCalculator = null;
+    _lastTiltSample = null;
+    _sensorError = null;
+    final samples = widget.tiltSamples;
+    if (samples == null) return;
+    _tiltSubscription = samples.listen(
+      (sample) {
+        if (!mounted) return;
+        _lastTiltSample = sample;
+        _tiltCalculator ??= LandscapeTiltCalculator(neutral: sample);
+        if (_mode == SteeringMode.gyro) {
+          _setSteering(_tiltCalculator!.steeringFor(sample));
+        }
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(() => _sensorError = error);
+        _setSteering(0);
+      },
+    );
+  }
+
+  void _recenter() {
+    final sample = _lastTiltSample;
+    if (sample != null) {
+      _tiltCalculator = LandscapeTiltCalculator(neutral: sample);
+    }
+    _setSteering(0);
+  }
 
   void _setSteering(double value) {
+    if (!_controlsEnabled && value != 0) return;
+    if (_steering == value) return;
     setState(() => _steering = value);
     widget.onSteeringChanged?.call(value);
   }
 
+  void _setThrottle(double value) {
+    if (!_controlsEnabled && value != 0) return;
+    if (_throttle == value) return;
+    setState(() => _throttle = value);
+    widget.onThrottleChanged?.call(value);
+  }
+
+  void _setBrake(double value) {
+    if (!_controlsEnabled && value != 0) return;
+    if (_brake == value) return;
+    setState(() => _brake = value);
+    widget.onBrakeChanged?.call(value);
+  }
+
   void _setMode(SteeringMode mode) {
     if (_mode == mode) return;
-    setState(() => _mode = mode);
+    setState(() {
+      _mode = mode;
+      _resetGeneration++;
+    });
     _setSteering(0);
   }
 
-  void _pause() {
-    _setSteering(0);
-    showDialog<void>(
+  void _neutralizeOutput() {
+    _steering = 0;
+    _throttle = 0;
+    _brake = 0;
+    widget.onSteeringChanged?.call(0);
+    widget.onThrottleChanged?.call(0);
+    widget.onBrakeChanged?.call(0);
+  }
+
+  void _suspendControls() {
+    setState(() {
+      _controlsEnabled = false;
+      _resetGeneration++;
+      _neutralizeOutput();
+    });
+  }
+
+  void _resumeControls() {
+    setState(() {
+      _controlsEnabled = true;
+      _resetGeneration++;
+    });
+  }
+
+  Future<void> _pause() async {
+    if (_pauseDialogOpen) return;
+    _pauseDialogOpen = true;
+    _suspendControls();
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('DRIVE PAUSED'),
-        content: const Text('Controller input is neutral in this demo.'),
+        content: const Text('All controller outputs are neutral.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -52,6 +161,25 @@ class _DriveScreenState extends State<DriveScreen> {
         ],
       ),
     );
+    _pauseDialogOpen = false;
+    if (mounted) _resumeControls();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_pauseDialogOpen && !_controlsEnabled) _resumeControls();
+    } else {
+      _suspendControls();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tiltSubscription?.cancel();
+    _neutralizeOutput();
+    super.dispose();
   }
 
   @override
@@ -61,15 +189,17 @@ class _DriveScreenState extends State<DriveScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth < 620 || constraints.maxHeight < 300) {
-              return const _CompactDeviceMessage();
+            if (constraints.maxWidth < constraints.maxHeight) {
+              return const _PortraitMessage();
             }
+            final compact = constraints.maxHeight < 350 || constraints.maxWidth < 700;
+            final spacing = compact ? 8.0 : 12.0;
             return Padding(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(spacing),
               child: Column(
                 children: <Widget>[
                   _TopBar(mode: _mode, onModeChanged: _setMode, onPause: _pause),
-                  const SizedBox(height: 10),
+                  SizedBox(height: spacing),
                   Expanded(
                     child: Row(
                       children: <Widget>[
@@ -80,18 +210,26 @@ class _DriveScreenState extends State<DriveScreen> {
                             mode: _mode,
                             steering: _steering,
                             onSteeringChanged: _setSteering,
+                            onRecenter: _recenter,
+                            sensorError: _sensorError,
+                            enabled: _controlsEnabled,
+                            resetGeneration: _resetGeneration,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: spacing),
                         Expanded(
                           flex: 38,
                           child: DashboardPanel(telemetry: widget.telemetry),
                         ),
-                        const SizedBox(width: 12),
-                        const Expanded(
+                        SizedBox(width: spacing),
+                        Expanded(
                           flex: 31,
                           child: PedalsPanel(
-                            key: ValueKey<String>('pedals-panel'),
+                            key: const ValueKey<String>('pedals-panel'),
+                            enabled: _controlsEnabled,
+                            resetGeneration: _resetGeneration,
+                            onThrottleChanged: _setThrottle,
+                            onBrakeChanged: _setBrake,
                           ),
                         ),
                       ],
@@ -121,51 +259,61 @@ final class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 42,
-      child: Row(
-        children: <Widget>[
-          TextButton.icon(
-            onPressed: onPause,
-            icon: const Icon(Icons.pause, size: 17),
-            label: const Text('PAUSE'),
-            style: TextButton.styleFrom(foregroundColor: DrivePalette.ink),
-          ),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(
-                  'DEMO LINK · 24 ms',
-                  style: TextStyle(
-                    color: DrivePalette.ink,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.7,
+      height: 48,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Row(
+            children: <Widget>[
+              TextButton.icon(
+                onPressed: onPause,
+                icon: const Icon(Icons.pause, size: 17),
+                label: const Text('PAUSE'),
+                style: TextButton.styleFrom(
+                  foregroundColor: DrivePalette.ink,
+                  minimumSize: const Size(48, 48),
+                ),
+              ),
+              if (constraints.maxWidth >= 700) ...<Widget>[
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        'DEMO LINK · 24 ms',
+                        style: TextStyle(
+                          color: DrivePalette.ink,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                      Text(
+                        'SIMULATED · CONTROLLER OFFLINE',
+                        style: TextStyle(
+                          color: DrivePalette.amber,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  'SIMULATED · CONTROLLER OFFLINE',
-                  style: TextStyle(
-                    color: DrivePalette.amber,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
+              ] else
+                const Spacer(),
+              for (final value in SteeringMode.values) ...<Widget>[
+                _ModeTab(
+                  mode: value,
+                  selected: value == mode,
+                  onSelected: () => onModeChanged(value),
                 ),
+                if (value != SteeringMode.values.last) const SizedBox(width: 5),
               ],
-            ),
-          ),
-          for (final value in SteeringMode.values) ...<Widget>[
-            _ModeTab(
-              mode: value,
-              selected: value == mode,
-              onSelected: () => onModeChanged(value),
-            ),
-            if (value != SteeringMode.values.last) const SizedBox(width: 5),
-          ],
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -192,8 +340,8 @@ final class _ModeTab extends StatelessWidget {
         onTap: onSelected,
         borderRadius: BorderRadius.circular(3),
         child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? DrivePalette.ink : DrivePalette.asphaltRaised,
@@ -218,8 +366,8 @@ final class _ModeTab extends StatelessWidget {
   }
 }
 
-final class _CompactDeviceMessage extends StatelessWidget {
-  const _CompactDeviceMessage();
+final class _PortraitMessage extends StatelessWidget {
+  const _PortraitMessage();
 
   @override
   Widget build(BuildContext context) {

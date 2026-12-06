@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -27,11 +28,15 @@ void main() {
     );
 
     sender.send(frame);
-    final event = await receiver.firstWhere(
-      (event) => event == RawSocketEvent.read,
-    );
-    expect(event, RawSocketEvent.read);
-    final datagram = receiver.receive();
+    final events = StreamIterator<RawSocketEvent>(receiver);
+    Datagram? datagram;
+    while (await events.moveNext()) {
+      if (events.current == RawSocketEvent.read) {
+        datagram = receiver.receive();
+        break;
+      }
+    }
+    await events.cancel();
 
     expect(datagram, isNotNull);
     expect(datagram!.data, orderedEquals(encodeControlFrame(frame)));

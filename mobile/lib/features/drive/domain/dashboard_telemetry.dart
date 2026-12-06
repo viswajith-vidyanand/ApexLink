@@ -54,7 +54,7 @@ final class DashboardTelemetry {
     maxRpm: 8000,
     gear: '4',
     speedKph: 186,
-    isLive: true,
+    isLive: false,
     isDemo: true,
     miniMap: MiniMapState.demoTrail(),
   );

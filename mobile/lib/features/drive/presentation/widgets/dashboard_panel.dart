@@ -9,148 +9,175 @@ final class DashboardPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rpmRatio = switch ((telemetry.rpm, telemetry.maxRpm)) {
-      (final rpm?, final maxRpm?) when maxRpm > 0 =>
-        (rpm / maxRpm).clamp(0.0, 1.0),
-      _ => 0.0,
-    };
+    final rpm = telemetry.rpm;
+    final maxRpm = telemetry.maxRpm;
+    final hasRpm = rpm != null &&
+        rpm.isFinite &&
+        rpm >= 0 &&
+        maxRpm != null &&
+        maxRpm.isFinite &&
+        maxRpm > 0;
+    final rpmRatio = hasRpm ? (rpm / maxRpm).clamp(0.0, 1.0) : null;
+    final speed = telemetry.speedKph;
+    final hasSpeed = speed != null && speed.isFinite && speed >= 0;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: DrivePalette.asphaltRaised,
-        border: Border.all(color: DrivePalette.mutedInk.withValues(alpha: 0.35)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: ClipRect(
-        child: Stack(
-          children: <Widget>[
-            _MiniMapLayer(state: telemetry.miniMap),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: <Widget>[
-                  Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 220;
+        return Container(
+          decoration: BoxDecoration(
+            color: DrivePalette.asphaltRaised,
+            border: Border.all(color: DrivePalette.mutedInk.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: ClipRect(
+            child: Stack(
+              children: <Widget>[
+                _MiniMapLayer(state: telemetry.miniMap),
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
                     children: <Widget>[
-                      const Expanded(
-                        child: Text(
-                          'FH6 · DASH',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: DrivePalette.mutedInk,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
+                      Row(
+                        children: <Widget>[
+                          if (!compact)
+                            const Expanded(
+                              child: Text(
+                                'FH6 · DASH',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: DrivePalette.mutedInk,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                            )
+                          else
+                            const Spacer(),
+                          const SizedBox(width: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              telemetry.isDemo
+                                  ? 'DEMO DATA'
+                                  : telemetry.isLive
+                                  ? 'TELEMETRY LIVE'
+                                  : 'WAITING FOR DRIVE',
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: telemetry.isLive
+                                    ? DrivePalette.ink
+                                    : DrivePalette.amber,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      _RevBand(
+                        key: const ValueKey<String>('rev-band'),
+                        value: rpmRatio,
+                      ),
+                      const SizedBox(height: 5),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: DrivePalette.ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        telemetry.isDemo
-                            ? 'DEMO DATA'
-                            : telemetry.isLive
-                            ? 'TELEMETRY LIVE'
-                            : 'WAITING FOR DRIVE',
-                        style: TextStyle(
-                          color: telemetry.isLive
-                              ? DrivePalette.ink
-                              : DrivePalette.amber,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  Text(
+                                    telemetry.gear ?? '—',
+                                    style: const TextStyle(
+                                      color: DrivePalette.ink,
+                                      fontSize: 64,
+                                      height: 0.9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const Text(
+                                    'GEAR',
+                                    style: TextStyle(
+                                      color: DrivePalette.mutedInk,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 24),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: <Widget>[
+                                  Text(
+                                    hasSpeed ? speed.round().toString() : '—',
+                                    style: const TextStyle(
+                                      color: DrivePalette.ink,
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const Text(
+                                    'km/h',
+                                    style: TextStyle(
+                                      color: DrivePalette.mutedInk,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.center,
+                        children: <Widget>[
+                          _Indicator(
+                            label: 'SHIFT',
+                            active: rpmRatio != null &&
+                                rpmRatio >= 0.8 &&
+                                telemetry.isLive &&
+                                !telemetry.isDemo,
+                          ),
+                          const _Indicator(label: 'SLIP —'),
+                          const _Indicator(label: 'LIGHTS —'),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _RevBand(value: rpmRatio),
-                  const SizedBox(height: 5),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      telemetry.rpm == null
-                          ? '—'
-                          : '${_formatNumber(telemetry.rpm!)} RPM',
-                      style: const TextStyle(
-                        color: DrivePalette.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Text(
-                              telemetry.gear ?? '—',
-                              style: const TextStyle(
-                                color: DrivePalette.ink,
-                                fontSize: 64,
-                                height: 0.9,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const Text(
-                              'GEAR',
-                              style: TextStyle(
-                                color: DrivePalette.mutedInk,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 24),
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            Text(
-                              telemetry.speedKph == null
-                                  ? '—'
-                                  : telemetry.speedKph!.round().toString(),
-                              style: const TextStyle(
-                                color: DrivePalette.ink,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const Text(
-                              'km/h',
-                              style: TextStyle(
-                                color: DrivePalette.mutedInk,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 5,
-                    alignment: WrapAlignment.center,
-                    children: <Widget>[
-                      _Indicator(
-                        label: 'SHIFT',
-                        active: rpmRatio >= 0.8 && telemetry.isLive,
-                      ),
-                      const _Indicator(label: 'SLIP —'),
-                      const _Indicator(label: 'LIGHTS —'),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -163,14 +190,16 @@ final class DashboardPanel extends StatelessWidget {
 }
 
 final class _RevBand extends StatelessWidget {
-  const _RevBand({required this.value});
+  const _RevBand({required this.value, super.key});
 
-  final double value;
+  final double? value;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Engine RPM ${(value * 100).round()} percent',
+      label: value == null
+          ? 'Engine RPM unavailable'
+          : 'Engine RPM ${(value! * 100).round()} percent',
       child: Container(
         height: 13,
         padding: const EdgeInsets.all(2),
@@ -181,9 +210,9 @@ final class _RevBand extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
-            widthFactor: value,
+            widthFactor: value ?? 0,
             child: ColoredBox(
-              color: value >= 0.8 ? DrivePalette.amber : DrivePalette.ink,
+              color: (value ?? 0) >= 0.8 ? DrivePalette.amber : DrivePalette.ink,
             ),
           ),
         ),
@@ -200,22 +229,25 @@ final class _Indicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: active ? DrivePalette.amber : DrivePalette.asphalt,
-        border: Border.all(
-          color: active ? DrivePalette.ink : DrivePalette.mutedInk,
-          width: active ? 2 : 1,
+    return Semantics(
+      label: label == 'SHIFT' ? 'SHIFT ${active ? 'on' : 'off'}' : label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? DrivePalette.amber : DrivePalette.asphalt,
+          border: Border.all(
+            color: active ? DrivePalette.ink : DrivePalette.mutedInk,
+            width: active ? 2 : 1,
+          ),
         ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: active ? DrivePalette.asphalt : DrivePalette.mutedInk,
-          fontSize: 9,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 0.7,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? DrivePalette.asphalt : DrivePalette.mutedInk,
+            fontSize: 9,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.7,
+          ),
         ),
       ),
     );
@@ -252,7 +284,7 @@ final class _MiniMapLayer extends StatelessWidget {
               if (state.isDemo)
                 const Positioned(
                   left: 12,
-                  bottom: 48,
+                  bottom: 44,
                   child: Text(
                     'DEMO TRAIL',
                     style: TextStyle(
@@ -278,7 +310,10 @@ final class _TrailPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (points.length < 2) return;
+    if (points.length < 2 ||
+        points.any((point) => !point.dx.isFinite || !point.dy.isFinite)) {
+      return;
+    }
     final path = Path();
     final first = points.first;
     path.moveTo(first.dx * size.width, first.dy * size.height);
