@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Net.Sockets;
+using SimRacingController.Bridge.Cli;
 using SimRacingController.Bridge.Core.Telemetry;
 using SimRacingController.Bridge.Gamepad;
 
@@ -14,13 +16,44 @@ if (args.Length == 1 && string.Equals(args[0], "gamepad-smoke", StringComparison
     return await RunGamepadSmokeAsync();
 }
 
+if (args.Length > 0 && string.Equals(args[0], "drive", StringComparison.OrdinalIgnoreCase))
+{
+    if (args.Length != 3 ||
+        !IPAddress.TryParse(args[1], out var phoneIp) ||
+        !uint.TryParse(args[2], out var sessionId) ||
+        sessionId == 0)
+    {
+        Console.Error.WriteLine("Usage: SimRacingController.Bridge.Cli drive <phoneIp> <sessionId>");
+        Console.Error.WriteLine("sessionId must be a nonzero unsigned 32-bit integer.");
+        return 2;
+    }
+
+    using var driveCancellation = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        driveCancellation.Cancel();
+    };
+
+    try
+    {
+        await DriveCommand.RunAsync(phoneIp, sessionId, driveCancellation.Token);
+    }
+    catch (OperationCanceledException) when (driveCancellation.IsCancellationRequested)
+    {
+        Console.WriteLine("Drive session stopped; controls neutralized.");
+    }
+
+    return 0;
+}
+
 var port = defaultPort;
 if (args.Length > 1 ||
     (args.Length == 1 &&
      (!int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
       port is < 1 or > 65535)))
 {
-    Console.Error.WriteLine("Usage: SimRacingController.Bridge.Cli [port] | gamepad-smoke");
+    Console.Error.WriteLine("Usage: SimRacingController.Bridge.Cli [port] | gamepad-smoke | drive <phoneIp> <sessionId>");
     Console.Error.WriteLine($"Default port: {defaultPort}. Valid ports: 1-65535.");
     Console.Error.WriteLine("gamepad-smoke runs a finite virtual Xbox 360 controller verification sequence.");
     return 2;

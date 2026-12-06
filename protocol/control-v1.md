@@ -104,6 +104,24 @@ There is no input loop. Automated tests use fake devices and never create a real
 
 A successful CLI exit proves that ViGEm accepted creation/report/disconnect calls; it does **not** prove Windows Game Controllers display or FH6 gameplay behavior.
 
+## Manual `drive` session
+
+Start the combined controller and dashboard bridge on the private laptop network:
+
+```powershell
+dotnet run --project 'bridge\src\SimRacingController.Bridge.Cli\SimRacingController.Bridge.Cli.csproj' -- drive <phoneIp> <sessionId>
+```
+
+`sessionId` must be a nonzero unsigned 32-bit integer and must match the phone session. Ports are:
+
+- UDP `20128`: phone SRC1 control frames to the laptop.
+- UDP `20127`: FH6 Data Out to the laptop. Configure **Settings > HUD and Gameplay > Data Out** with IP `127.0.0.1` and port `20127`; avoid ports `5200-5300`.
+- UDP `20129`: laptop dashboard JSON to the phone, throttled to at most 20 messages per second.
+
+The dashboard message has `type: "telemetry"`, `status` of `live`, `paused`, `stale`, or `unavailable`, and `timestampMs`. Live messages include numeric `rpm`, `maxRpm`, `speedKph`, `positionX`, and `positionZ`, plus the formatted `gear`. Every value except `type`, `status`, and `timestampMs` is `null` when status is not live, so stale telemetry cannot masquerade as a current zero reading.
+
+Wrong-session and older/duplicate control packets are ignored. Controls neutralize after 250 ms without a newer valid frame and again on Ctrl+C/disposal. FH6 and GUI behavior still require physical verification.
+
 ## Security limitation
 
 `sessionId` is only a correlation/routing value. It is **not authentication**, and SRC1 v1 provides no encryption, message authentication, integrity protection, or replay protection. Sequence filtering rejects stale numeric sequences but does not establish who sent a packet.
