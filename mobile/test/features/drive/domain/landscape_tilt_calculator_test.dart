@@ -29,12 +29,12 @@ void main() {
 
     test('normalizes angle wraparound without a full-lock jump', () {
       final calculator = LandscapeTiltCalculator(
-        neutral: const TiltSample(x: 10, y: 0, z: -0.01),
+        neutral: const TiltSample(x: 0.01, y: 0, z: -10),
         fullLockDegrees: 45,
       );
 
       final steering = calculator.steeringFor(
-        const TiltSample(x: -10, y: 0, z: -0.01),
+        const TiltSample(x: -0.01, y: 0, z: -10),
       );
 
       expect(steering.abs(), lessThan(0.1));
