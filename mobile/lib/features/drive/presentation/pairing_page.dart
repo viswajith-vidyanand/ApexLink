@@ -210,6 +210,17 @@ class _PairingPageState extends State<PairingPage>
     }
   }
 
+  Future<void> _showSupport() async {
+    await showMotorsportDialog<void>(
+      context: context,
+      builder: (_) => _SupportDialog(
+        onOpenStudio: widget.onOpenSettings == null
+            ? null
+            : () => widget.onOpenSettings!.call(),
+      ),
+    );
+  }
+
   void _onLaunch() {
     if (_busy) return;
     if (_connectedHost != null) {
@@ -334,12 +345,24 @@ class _PairingPageState extends State<PairingPage>
             ],
           ),
         ),
-        if (widget.onOpenSettings != null)
-          SpinningSettingsButton(
-            onPressed: widget.onOpenSettings!,
-            tooltip: 'App settings',
-            size: const Size(40, 40),
+        PressScale(
+          child: IconButton(
+            key: const ValueKey<String>('support-button'),
+            onPressed: _showSupport,
+            tooltip: 'Support & Logs',
+            icon: const Icon(Icons.help_outline, size: 18),
+            style: IconButton.styleFrom(
+              foregroundColor: DrivePalette.pitWhite,
+              backgroundColor: DrivePalette.pitElevated,
+              side: const BorderSide(color: DrivePalette.gunmetal),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              minimumSize: const Size(40, 40),
+              padding: EdgeInsets.zero,
+            ),
           ),
+        ),
       ],
     );
   }
@@ -1061,6 +1084,254 @@ class _PairingPageState extends State<PairingPage>
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Support & Error Log modal from the Stitch connect hub: auto-attach-log
+/// toggle, error description, and a send button that morphs to its sent
+/// state for ~1.1s before the card dismisses (mock timing).
+final class _SupportDialog extends StatefulWidget {
+  const _SupportDialog({this.onOpenStudio});
+
+  final VoidCallback? onOpenStudio;
+
+  @override
+  State<_SupportDialog> createState() => _SupportDialogState();
+}
+
+class _SupportDialogState extends State<_SupportDialog> {
+  final TextEditingController _errorController = TextEditingController();
+  bool _autoLog = true;
+  bool _sent = false;
+
+  @override
+  void dispose() {
+    _errorController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_sent) return;
+    setState(() => _sent = true);
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final buildText = _buildLabel.isEmpty ? 'dev' : _buildLabel;
+    final sendFg = _sent ? DrivePalette.onThrottle : const Color(0xFF2B0004);
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: DrivePalette.pitSlate,
+          border: Border.all(color: DrivePalette.gunmetal),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.support_agent,
+                  size: 18,
+                  color: DrivePalette.brakeRedBright,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Support & Error Log',
+                    style: TextStyle(
+                      color: DrivePalette.pitWhite,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                PressScale(
+                  child: IconButton(
+                    key: const ValueKey<String>('support-close-button'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    tooltip: 'Close support',
+                    icon: const Icon(Icons.close, size: 16),
+                    style: IconButton.styleFrom(
+                      foregroundColor: DrivePalette.pitWhite,
+                      backgroundColor: DrivePalette.pitElevated,
+                      side: const BorderSide(color: DrivePalette.gunmetal),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      minimumSize: const Size(32, 32),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: DrivePalette.trackWell,
+                border: Border.all(
+                  color: DrivePalette.gunmetal.withValues(alpha: 0.6),
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text(
+                          'Auto-attach log',
+                          style: TextStyle(
+                            color: DrivePalette.pitWhite,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _autoLog
+                              ? 'v1.0 · $buildText · 0 drops'
+                              : 'Log excluded',
+                          style: TextStyle(
+                            color: _autoLog
+                                ? DrivePalette.throttleBright
+                                : DrivePalette.slateMuted,
+                            fontSize: 10,
+                            fontFamily: 'Space Mono',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    key: const ValueKey<String>('support-autolog-switch'),
+                    value: _autoLog,
+                    onChanged: (value) => setState(() => _autoLog = value),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'WHAT ERROR DID YOU RUN INTO?',
+              style: TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'Space Mono',
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const ValueKey<String>('support-error-field'),
+              controller: _errorController,
+              minLines: 3,
+              maxLines: 3,
+              style: const TextStyle(
+                color: DrivePalette.pitWhite,
+                fontSize: 12,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Describe the connection or controller error...',
+                hintStyle: const TextStyle(
+                  color: DrivePalette.slateMuted,
+                  fontSize: 12,
+                ),
+                filled: true,
+                fillColor: DrivePalette.trackWell,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: DrivePalette.gunmetal),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: DrivePalette.gunmetal),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: DrivePalette.brakeRedBright,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            PressScale(
+              durationMs: 200,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _sent ? null : _send,
+                child: AnimatedContainer(
+                  duration: DriveMotion.duration(context, 200),
+                  curve: DriveMotion.easeOut,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _sent
+                        ? DrivePalette.throttleGreen
+                        : DrivePalette.brakeRedBright,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        _sent ? Icons.check_circle : Icons.send,
+                        size: 18,
+                        color: sendFg,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _sent
+                            ? (_autoLog ? 'LOG & REPORT SENT' : 'REPORT SENT')
+                            : 'SEND LOG & ERROR',
+                        style: TextStyle(
+                          color: sendFg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (widget.onOpenStudio != null) ...<Widget>[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onOpenStudio!.call();
+                },
+                child: const Text(
+                  'CONTROLLER STUDIO',
+                  style: TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'Space Mono',
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

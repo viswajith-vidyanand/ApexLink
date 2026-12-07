@@ -133,6 +133,37 @@ void main() {
     },
   );
 
+  testWidgets('hub support button opens support log modal and send morphs', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DriveScreen(
+          telemetry: DashboardTelemetry.unavailable(),
+          startWithPairing: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey<String>('support-button')));
+    // Timed pumps, not pumpAndSettle: the pair screen's looping laser and
+    // breathe animations behind the dialog never settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Support & Error Log'), findsOneWidget);
+
+    await tester.tap(find.text('SEND LOG & ERROR'));
+    await tester.pump();
+    expect(find.text('LOG & REPORT SENT'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Support & Error Log'), findsNothing);
+  });
+
   testWidgets(
     'opens on the scan-to-pair screen and enters the controller after pairing',
     (tester) async {
