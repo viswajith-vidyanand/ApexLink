@@ -37,9 +37,14 @@ jobs:
           cache: true
 
       - name: Decode release keystore (if configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No release keystore secret configured; falling back to debug signing."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
       - name: Test and build Android APK
@@ -110,15 +115,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          $candidates = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe',
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          )
           if (-not $iscc) {
-            $defaultPath = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-            if (Test-Path $defaultPath) {
-              $iscc = $defaultPath
-            }
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
           if (-not $iscc) {
             choco install innosetup -y --no-progress | Out-Null
-            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            throw 'ISCC.exe (Inno Setup) not found after installation.'
           }
           $rawVer = '${{ github.ref_name }}'
           $appVer = if ($rawVer -match '^v(\d+\.\d+\.\d+)') { $Matches[1] } else { '0.1.0' }
@@ -140,6 +150,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v4
         with:
@@ -174,7 +186,11 @@ jobs:
           cat SHA256SUMS.txt
 
       - uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fail_on_error: true
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.title }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
