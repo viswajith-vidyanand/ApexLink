@@ -7,6 +7,9 @@
 # Python test tooling
 .venv/
 
+# Build outputs (binaries ship via GitHub Releases, never the repo)
+dist/
+
 # IDE and OS
 .DS_Store
 Thumbs.db
