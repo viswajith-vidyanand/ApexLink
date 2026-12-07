@@ -6,6 +6,7 @@ void main() {
     test('returns center at the calibrated neutral pose', () {
       final calculator = LandscapeTiltCalculator(
         neutral: const TiltSample(x: 0, y: 0, z: 9.8),
+        axis: TiltAxis.rollXZ,
       );
 
       expect(calculator.steeringFor(const TiltSample(x: 0, y: 0, z: 9.8)), 0);
@@ -15,6 +16,7 @@ void main() {
       final calculator = LandscapeTiltCalculator(
         neutral: const TiltSample(x: 0, y: 0, z: 1),
         fullLockDegrees: 45,
+        axis: TiltAxis.rollXZ,
       );
 
       expect(
@@ -31,6 +33,7 @@ void main() {
       final calculator = LandscapeTiltCalculator(
         neutral: const TiltSample(x: 0.01, y: 0, z: -10),
         fullLockDegrees: 45,
+        axis: TiltAxis.rollXZ,
       );
 
       final steering = calculator.steeringFor(

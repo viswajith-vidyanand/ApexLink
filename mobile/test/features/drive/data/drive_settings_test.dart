@@ -73,16 +73,28 @@ void main() {
     () {
       expect(
         DriveSettings.fromJson(<String, dynamic>{'tiltAxis': 123}).tiltAxis,
-        TiltAxis.rollXZ,
+        TiltAxis.wheelXY,
       );
       expect(
         DriveSettings.fromJson(<String, dynamic>{'tiltAxis': true}).tiltAxis,
-        TiltAxis.rollXZ,
+        TiltAxis.wheelXY,
       );
       expect(
         DriveSettings.fromJson(<String, dynamic>{'tiltAxis': 'wheelXY'})
             .tiltAxis,
         TiltAxis.wheelXY,
+      );
+      // Legacy stored rollXZ (the old pitch-based default) migrates to the
+      // landscape wheel-roll axis.
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{'tiltAxis': 'rollXZ'})
+            .tiltAxis,
+        TiltAxis.wheelXY,
+      );
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{'deadZoneDegrees': 0.5})
+            .deadZoneDegrees,
+        1.5,
       );
       expect(
         DriveSettings.fromJson(<String, dynamic>{

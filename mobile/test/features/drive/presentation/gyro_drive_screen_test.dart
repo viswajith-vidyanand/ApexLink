@@ -7,41 +7,67 @@ import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calcu
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 
+const _neutralPose = TiltSample(x: 0, y: 1, z: 0);
+const _rolledRightPose = TiltSample(x: -1, y: 1, z: 0);
+
+Future<void> _feed(
+  WidgetTester tester,
+  StreamController<TiltSample> samples,
+  TiltSample sample,
+  int count,
+) async {
+  for (var i = 0; i < count; i++) {
+    samples.add(sample);
+    await tester.pump();
+  }
+}
+
 void main() {
-  testWidgets('gyro samples steer and recenter establishes a new neutral', (
-    tester,
-  ) async {
-    final samples = StreamController<TiltSample>();
-    addTearDown(samples.close);
-    final values = <double>[];
-    await tester.binding.setSurfaceSize(const Size(844, 390));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DriveScreen(
-          telemetry: DashboardTelemetry.demo(),
-          initialMode: SteeringMode.gyro,
-          tiltSamples: samples.stream,
-          onSteeringChanged: values.add,
+  testWidgets(
+    'gyro averages neutral calibration, steers smoothly, and CENTER recalibrates',
+    (tester) async {
+      final samples = StreamController<TiltSample>();
+      addTearDown(samples.close);
+      final values = <double>[];
+      await tester.binding.setSurfaceSize(const Size(844, 390));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DriveScreen(
+            telemetry: DashboardTelemetry.demo(),
+            initialMode: SteeringMode.gyro,
+            tiltSamples: samples.stream,
+            onSteeringChanged: values.add,
+          ),
         ),
-      ),
-    );
+      );
 
-    samples.add(const TiltSample(x: 0, y: 0, z: 1));
-    await tester.pump();
-    samples.add(const TiltSample(x: 1, y: 0, z: 1));
-    await tester.pump();
-    expect(values, isNotEmpty);
-    expect(values.last, closeTo(1.0, 0.001));
+      // No wheel in gyro mode; pedals own the screen edges.
+      expect(
+        find.byKey(const ValueKey<String>('steering-panel')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('throttle-pedal')),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('RECENTER'));
-    await tester.pump();
-    expect(values.last, 0.0);
+      // Neutral is established by averaging, not one noisy sample.
+      await _feed(tester, samples, _neutralPose, 12);
+      await _feed(tester, samples, _rolledRightPose, 20);
+      expect(values, isNotEmpty);
+      expect(values.last, closeTo(1.0, 0.03));
 
-    samples.add(const TiltSample(x: 1, y: 0, z: 1));
-    await tester.pump();
-    expect(values.last, 0.0);
-  });
+      await tester.tap(find.text('CENTER'));
+      await tester.pump();
+      expect(values.last, 0.0);
+
+      // After CENTER, the rolled pose becomes the new neutral.
+      await _feed(tester, samples, _rolledRightPose, 15);
+      expect(values.last, 0.0);
+    },
+  );
 
   testWidgets('valid tilt samples clear a previous sensor error', (
     tester,
@@ -62,11 +88,11 @@ void main() {
 
     samples.addError(StateError('sensor unavailable'));
     await tester.pump();
-    expect(find.text('SENSOR UNAVAILABLE'), findsOneWidget);
+    expect(find.text('CENTER'), findsNothing);
+    expect(find.text('—'), findsWidgets);
 
-    samples.add(const TiltSample(x: 0, y: 0, z: 1));
+    samples.add(_neutralPose);
     await tester.pump();
-    expect(find.text('SENSOR UNAVAILABLE'), findsNothing);
-    expect(find.text('RECENTER'), findsOneWidget);
+    expect(find.text('CENTER'), findsOneWidget);
   });
 }

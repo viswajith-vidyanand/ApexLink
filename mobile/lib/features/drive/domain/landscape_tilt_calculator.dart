@@ -15,7 +15,10 @@ enum TiltAxis {
     for (final value in TiltAxis.values) {
       if (value.name == name) return value;
     }
-    return TiltAxis.rollXZ;
+    // Landscape wheel grip rolls around the screen-normal (Z) axis, so the
+    // gravity angle must be measured in the X/Y plane. X/Z measures pitch
+    // (tipping the phone forward/back), which feels erratic as a wheel.
+    return TiltAxis.wheelXY;
   }
 }
 
@@ -36,8 +39,8 @@ final class LandscapeTiltCalculator {
   const LandscapeTiltCalculator({
     required this.neutral,
     this.fullLockDegrees = 45,
-    this.deadZoneDegrees = 0.5,
-    this.axis = TiltAxis.rollXZ,
+    this.deadZoneDegrees = 1.5,
+    this.axis = TiltAxis.wheelXY,
     this.invert = false,
   });
 

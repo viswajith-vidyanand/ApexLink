@@ -12,10 +12,10 @@ final class DriveSettings {
     this.sessionId = 42,
     this.steeringMode = SteeringMode.gyro,
     this.swapSides = false,
-    this.tiltAxis = TiltAxis.rollXZ,
+    this.tiltAxis = TiltAxis.wheelXY,
     this.invertSteering = false,
     this.fullLockDegrees = 45,
-    this.deadZoneDegrees = 0.5,
+    this.deadZoneDegrees = 1.5,
     this.nextSequence = 0,
     List<DeckSlot>? deckSlots,
   }) : deckSlots = List<DeckSlot>.unmodifiable(
@@ -105,13 +105,15 @@ final class DriveSettings {
         : 45.0;
 
     final deadZoneRaw = raw['deadZoneDegrees'];
+    // Values below 1° came from the old jitter-prone default; migrate them
+    // to the stable 1.5° dead zone. Explicit user choices >= 1° are kept.
     final deadZoneDegrees =
         deadZoneRaw is num &&
             deadZoneRaw.isFinite &&
             deadZoneRaw >= 0 &&
             deadZoneRaw <= 10
-        ? deadZoneRaw.toDouble()
-        : 0.5;
+        ? (deadZoneRaw.toDouble() < 1.0 ? 1.5 : deadZoneRaw.toDouble())
+        : 1.5;
 
     final seqRaw = raw['nextSequence'];
     final nextSequence = seqRaw is int && seqRaw >= 0 && seqRaw <= 0xFFFFFFFF
@@ -135,7 +137,12 @@ final class DriveSettings {
       sessionId: sessionId,
       steeringMode: steeringMode,
       swapSides: raw['swapSides'] == true,
-      tiltAxis: TiltAxis.fromName(tiltAxisRaw is String ? tiltAxisRaw : null),
+      // Migrate the legacy rollXZ default: stored rollXZ values came from
+      // the old pitch-based default, which feels erratic with a landscape
+      // wheel grip. Users can re-select FLAT TILT in settings if wanted.
+      tiltAxis: (tiltAxisRaw is String && tiltAxisRaw != 'rollXZ')
+          ? TiltAxis.fromName(tiltAxisRaw)
+          : TiltAxis.wheelXY,
       invertSteering: raw['invertSteering'] == true,
       fullLockDegrees: fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees,

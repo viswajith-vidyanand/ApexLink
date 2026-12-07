@@ -73,6 +73,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   TiltSample? _lastTiltSample;
   Object? _sensorError;
   double _steering = 0;
+  double _smoothedSteering = 0;
+  double _calibrationSumX = 0;
+  double _calibrationSumY = 0;
+  double _calibrationSumZ = 0;
+  int _calibrationCount = 0;
+  static const int _gyroCalibrationSamples = 12;
   double _throttle = 0;
   double _brake = 0;
   int _deckButtonMask = 0;
@@ -290,6 +296,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _tiltCalculator = null;
     _lastTiltSample = null;
     _sensorError = null;
+    _resetCalibration();
     final samples = widget.tiltSamples;
     if (samples == null) return;
     _tiltSubscription = samples.listen(
@@ -300,18 +307,60 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           setState(() => _sensorError = null);
         }
         if (_tiltCalculator == null) {
-          _rebuildTiltCalculator(sample);
+          if (!sample.isFinite) return;
+          // Average the first samples to establish a stable neutral pose
+          // instead of trusting one noisy accelerometer reading.
+          _calibrationSumX += sample.x;
+          _calibrationSumY += sample.y;
+          _calibrationSumZ += sample.z;
+          _calibrationCount++;
+          if (_calibrationCount < _gyroCalibrationSamples) {
+            _applyGyroSteering(0);
+            return;
+          }
+          final neutral = TiltSample(
+            x: _calibrationSumX / _calibrationCount,
+            y: _calibrationSumY / _calibrationCount,
+            z: _calibrationSumZ / _calibrationCount,
+          );
+          _resetCalibration();
+          _rebuildTiltCalculator(neutral);
         }
         if (_mode == SteeringMode.gyro) {
-          _setSteering(_tiltCalculator!.steeringFor(sample));
+          _applyGyroSteering(_tiltCalculator!.steeringFor(sample));
         }
       },
       onError: (Object error) {
         if (!mounted) return;
         setState(() => _sensorError = error);
+        _smoothedSteering = 0;
         _setSteering(0);
       },
     );
+  }
+
+  void _resetCalibration() {
+    _calibrationSumX = 0;
+    _calibrationSumY = 0;
+    _calibrationSumZ = 0;
+    _calibrationCount = 0;
+  }
+
+  /// Low-pass + slew-rate limiting for gyro output so hand shake and
+  /// linear-acceleration spikes cannot slam the steering full-lock.
+  void _applyGyroSteering(double raw) {
+    if (!_controlsEnabled) {
+      _smoothedSteering = 0;
+      _setSteering(0);
+      return;
+    }
+    final target = raw.clamp(-1.0, 1.0);
+    var next = _smoothedSteering + 0.35 * (target - _smoothedSteering);
+    final delta = (next - _smoothedSteering).clamp(-0.08, 0.08);
+    next = _smoothedSteering + delta;
+    if ((target - next).abs() < 0.001) next = target;
+    _smoothedSteering = next;
+    _setSteering(next);
   }
 
   void _rebuildTiltCalculator([TiltSample? neutralOverride]) {
@@ -327,10 +376,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   }
 
   void _recenter() {
-    final sample = _lastTiltSample;
-    if (sample != null) {
-      _rebuildTiltCalculator(sample);
-    }
+    // Re-run neutral averaging from the current pose and reset smoothing
+    // so the next samples re-center without a steering jump.
+    _tiltCalculator = null;
+    _resetCalibration();
+    _smoothedSteering = 0;
     _setSteering(0);
   }
 
@@ -392,6 +442,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _resetGeneration++;
     });
     _saveSettings(_settings.copyWith(steeringMode: mode));
+    _smoothedSteering = 0;
     _setSteering(0);
   }
 
@@ -444,6 +495,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   }
 
   void _neutralizeOutput() {
+    _smoothedSteering = 0;
     _steering = 0;
     _throttle = 0;
     _brake = 0;
@@ -555,6 +607,34 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final compact = compactHeight || constraints.maxWidth < 700;
             final spacing = compact ? 6.0 : 10.0;
 
+            final brakePedal = Expanded(
+              flex: 24,
+              child: PedalPad(
+                key: const ValueKey<String>('brake-pedal'),
+                label: 'BRAKE',
+                color: DrivePalette.racingCrimson,
+                restColor: DrivePalette.racingCrimsonDeep,
+                foreground: DrivePalette.pitWhite,
+                enabled: _controlsEnabled,
+                resetGeneration: _resetGeneration,
+                onChanged: _setBrake,
+              ),
+            );
+
+            final throttlePedal = Expanded(
+              flex: 24,
+              child: PedalPad(
+                key: const ValueKey<String>('throttle-pedal'),
+                label: 'THROTTLE',
+                color: DrivePalette.racingBlue,
+                restColor: DrivePalette.racingBlueDeep,
+                foreground: DrivePalette.pitWhite,
+                enabled: _controlsEnabled,
+                resetGeneration: _resetGeneration,
+                onChanged: _setThrottle,
+              ),
+            );
+
             final steeringPanel = Expanded(
               flex: 31,
               child: SteeringPanel(
@@ -570,8 +650,15 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             );
 
             final dashboardPanel = Expanded(
-              flex: 38,
-              child: DashboardPanel(telemetry: effectiveTelemetry),
+              flex: _mode == SteeringMode.gyro ? 52 : 38,
+              child: DashboardPanel(
+                key: const ValueKey<String>('dashboard-panel'),
+                telemetry: effectiveTelemetry,
+                steering: _steering,
+                showSteeringBar: _mode == SteeringMode.gyro,
+                steeringUnavailable: _sensorError != null,
+                onRecenter: _sensorError == null ? _recenter : null,
+              ),
             );
 
             final pedalsPanel = Expanded(
@@ -584,6 +671,42 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                 onBrakeChanged: _setBrake,
               ),
             );
+
+            // Gyro mode has no on-screen wheel: brake and throttle own the
+            // two screen edges (thumbs rest there while holding the phone),
+            // with the dashboard anchored in the center. Swap Sides mirrors
+            // the pedals. Other modes keep steering opposite the pedals.
+            final mainRowChildren = _mode == SteeringMode.gyro
+                ? _settings.swapSides
+                      ? <Widget>[
+                          throttlePedal,
+                          SizedBox(width: spacing),
+                          dashboardPanel,
+                          SizedBox(width: spacing),
+                          brakePedal,
+                        ]
+                      : <Widget>[
+                          brakePedal,
+                          SizedBox(width: spacing),
+                          dashboardPanel,
+                          SizedBox(width: spacing),
+                          throttlePedal,
+                        ]
+                : _settings.swapSides
+                ? <Widget>[
+                    pedalsPanel,
+                    SizedBox(width: spacing),
+                    dashboardPanel,
+                    SizedBox(width: spacing),
+                    steeringPanel,
+                  ]
+                : <Widget>[
+                    steeringPanel,
+                    SizedBox(width: spacing),
+                    dashboardPanel,
+                    SizedBox(width: spacing),
+                    pedalsPanel,
+                  ];
 
             return Padding(
               padding: EdgeInsets.all(spacing),
@@ -603,25 +726,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     compactWidth: compactWidth,
                   ),
                   SizedBox(height: spacing),
-                  Expanded(
-                    child: Row(
-                      children: _settings.swapSides
-                          ? <Widget>[
-                              pedalsPanel,
-                              SizedBox(width: spacing),
-                              dashboardPanel,
-                              SizedBox(width: spacing),
-                              steeringPanel,
-                            ]
-                          : <Widget>[
-                              steeringPanel,
-                              SizedBox(width: spacing),
-                              dashboardPanel,
-                              SizedBox(width: spacing),
-                              pedalsPanel,
-                            ],
-                    ),
-                  ),
+                  Expanded(child: Row(children: mainRowChildren)),
                   SizedBox(height: spacing),
                   ActionDeckBar(
                     slots: _settings.deckSlots,

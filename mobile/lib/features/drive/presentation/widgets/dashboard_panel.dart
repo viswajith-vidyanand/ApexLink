@@ -5,9 +5,22 @@ import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
 final class DashboardPanel extends StatelessWidget {
-  const DashboardPanel({required this.telemetry, super.key});
+  const DashboardPanel({
+    required this.telemetry,
+    this.steering = 0,
+    this.showSteeringBar = false,
+    this.steeringUnavailable = false,
+    this.onRecenter,
+    super.key,
+  });
 
   final DashboardTelemetry telemetry;
+
+  /// Live gyro steering (-1..1) shown only when [showSteeringBar] is true.
+  final double steering;
+  final bool showSteeringBar;
+  final bool steeringUnavailable;
+  final VoidCallback? onRecenter;
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +164,14 @@ final class DashboardPanel extends StatelessWidget {
                           ],
                         ],
                       ),
+                      if (showSteeringBar) ...<Widget>[
+                        const SizedBox(height: 6),
+                        _GyroSteeringBar(
+                          steering: steering,
+                          unavailable: steeringUnavailable,
+                          onRecenter: onRecenter,
+                        ),
+                      ],
                       Expanded(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
@@ -298,6 +319,129 @@ final class DashboardPanel extends StatelessWidget {
     return value.round().toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',
+    );
+  }
+}
+
+/// Slim gyro steering readout used in place of the on-screen wheel:
+/// a center-detent track with a marker, signed percentage, and CENTER.
+final class _GyroSteeringBar extends StatelessWidget {
+  const _GyroSteeringBar({
+    required this.steering,
+    required this.unavailable,
+    this.onRecenter,
+  });
+
+  final double steering;
+  final bool unavailable;
+  final VoidCallback? onRecenter;
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = steering.clamp(-1.0, 1.0);
+    final percent = (clamped * 100).round();
+    final percentText = unavailable
+        ? '—'
+        : '${percent > 0 ? '+' : ''}$percent%';
+    return Semantics(
+      label: unavailable
+          ? 'Steering sensor unavailable'
+          : 'Steering $percent percent',
+      child: Row(
+        children: <Widget>[
+          const Text(
+            'STEER',
+            style: TextStyle(
+              color: DrivePalette.slateMuted,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SizedBox(
+              height: 22,
+              child: Stack(
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: DrivePalette.trackWell,
+                        border: Border.all(color: DrivePalette.gunmetal),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 1.5,
+                      height: 12,
+                      color: DrivePalette.slateMuted.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment(clamped, 0),
+                    child: Container(
+                      width: 10,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: unavailable
+                            ? DrivePalette.gunmetal
+                            : DrivePalette.racingBlue,
+                        border: Border.all(
+                          color: DrivePalette.pitWhite.withValues(alpha: 0.65),
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 46,
+            child: Text(
+              percentText,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              style: TextStyle(
+                color: unavailable
+                    ? DrivePalette.cautionAmber
+                    : DrivePalette.pitWhite,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          if (onRecenter != null) ...<Widget>[
+            const SizedBox(width: 4),
+            TextButton(
+              onPressed: onRecenter,
+              style: TextButton.styleFrom(
+                foregroundColor: DrivePalette.pitWhite,
+                minimumSize: const Size(48, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text(
+                'CENTER',
+                style: TextStyle(
+                  color: DrivePalette.pitWhite,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

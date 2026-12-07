@@ -26,24 +26,33 @@ Future<void> pumpDriveScreen(
 }
 
 void main() {
-  testWidgets('driving regions place steering opposite the pedals', (
-    tester,
-  ) async {
-    await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
+  testWidgets(
+    'gyro layout splits brake and throttle to opposite edges without a wheel',
+    (tester) async {
+      await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
 
-    final steeringX = tester
-        .getTopLeft(find.byKey(const ValueKey<String>('steering-panel')))
-        .dx;
-    final pedalsX = tester
-        .getTopLeft(find.byKey(const ValueKey<String>('pedals-panel')))
-        .dx;
+      expect(
+        find.byKey(const ValueKey<String>('steering-panel')),
+        findsNothing,
+      );
+      final brakeX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('brake-pedal')))
+          .dx;
+      final dashboardX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('dashboard-panel')))
+          .dx;
+      final throttleX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('throttle-pedal')))
+          .dx;
 
-    expect(steeringX, lessThan(pedalsX));
-    expect(find.text('BRAKE'), findsOneWidget);
-    expect(find.text('THROTTLE'), findsOneWidget);
-    expect(find.text('DEMO DATA'), findsOneWidget);
-    expect(find.text('DEMO TRAIL'), findsOneWidget);
-  });
+      expect(brakeX, lessThan(dashboardX));
+      expect(dashboardX, lessThan(throttleX));
+      expect(find.text('BRAKE'), findsOneWidget);
+      expect(find.text('THROTTLE'), findsOneWidget);
+      expect(find.text('DEMO DATA'), findsOneWidget);
+      expect(find.text('DEMO TRAIL'), findsOneWidget);
+    },
+  );
 
   testWidgets('button steering releases back to center', (tester) async {
     final values = <double>[];

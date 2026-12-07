@@ -136,7 +136,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 
 | Feature | Details |
 | :--- | :--- |
-| **3 Steering Modes** | **`GYRO`** (`FLAT TILT X/Z` or `WHEEL TURN X/Y`, `25°–90°` lock, dead zone, steer invert, one-tap `RECENTER`), **`WHEEL`** (multi-touch drag wheel with elastic center return), and **`BUTTONS`** (multi-pointer hold left/right). |
+| **3 Steering Modes** | **`GYRO`** (no on-screen wheel: brake owns the left edge, throttle the right edge, slim steer bar + `CENTER` recalibration in the dash; averaged neutral calibration, smoothing, and a 1.5° dead zone keep it stable — `WHEEL TURN X/Y` default, `FLAT TILT X/Z` optional), **`WHEEL`** (multi-touch drag wheel with elastic center return), and **`BUTTONS`** (multi-pointer hold left/right). |
 | **Whole-Region Pedals** | Full vertical **Brake** (FIA crimson) and **Throttle** (racing blue) slide columns with calibrated ticks and leading fill caps — immediate linear travel (`0–100%`), resetting to `0%` on release. |
 | **Customizable Action Deck** | `2–6` configurable quick-hold slots along the bottom (`Forza Race`, `Drift / Clutch`, `Cruise / Explore` presets) plus **Full Pad** access to all 15 Xbox 360 buttons (`A`, `B`, `X`, `Y`, `LB`, `RB`, `LS`, `RS`, `D-Pad`, `View`, `Menu`, `Guide`). |
 | **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |

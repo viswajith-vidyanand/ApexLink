@@ -48,7 +48,7 @@ void main() {
     await g2.up();
   });
 
-  testWidgets('swap sides flips steering and pedals and persists choice', (tester) async {
+  testWidgets('swap sides mirrors gyro edge pedals and persists choice', (tester) async {
     final store = MemoryDriveSettingsStore();
     await tester.binding.setSurfaceSize(const Size(844, 390));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -63,10 +63,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Gyro mode: brake owns the left edge, throttle the right edge.
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey<String>('steering-panel'))).dx,
+      tester.getTopLeft(find.byKey(const ValueKey<String>('brake-pedal'))).dx,
       lessThan(
-        tester.getTopLeft(find.byKey(const ValueKey<String>('pedals-panel'))).dx,
+        tester.getTopLeft(find.byKey(const ValueKey<String>('throttle-pedal'))).dx,
       ),
     );
 
@@ -77,10 +78,11 @@ void main() {
     await tester.tap(find.text('SAVE'));
     await tester.pumpAndSettle();
 
+    // Swap Sides mirrors the edge pedals.
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey<String>('pedals-panel'))).dx,
+      tester.getTopLeft(find.byKey(const ValueKey<String>('throttle-pedal'))).dx,
       lessThan(
-        tester.getTopLeft(find.byKey(const ValueKey<String>('steering-panel'))).dx,
+        tester.getTopLeft(find.byKey(const ValueKey<String>('brake-pedal'))).dx,
       ),
     );
     final saved = await store.load();
