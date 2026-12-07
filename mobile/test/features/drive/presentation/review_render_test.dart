@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
+import 'package:sim_racing_controller/features/drive/presentation/deck_sheet.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
@@ -17,7 +19,8 @@ bool _fontsLoaded = false;
 Future<void> _loadSdkFontsIfCapturing() async {
   if (!_captureReview || _fontsLoaded) return;
   _fontsLoaded = true;
-  const fontsDir = r'C:\Users\Asus\dev\flutter\bin\cache\artifacts\material_fonts';
+  const fontsDir =
+      r'C:\Users\Asus\dev\flutter\bin\cache\artifacts\material_fonts';
   if (!Directory(fontsDir).existsSync()) return;
 
   final roboto = FontLoader('Roboto');
@@ -63,6 +66,10 @@ Future<void> _renderReviewShot(
         brightness: Brightness.dark,
         fontFamily: 'Roboto',
         scaffoldBackgroundColor: DrivePalette.asphalt,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: DrivePalette.throttleGreen,
+          brightness: Brightness.dark,
+        ),
       ),
       home: RepaintBoundary(key: boundaryKey, child: child),
     ),
@@ -74,20 +81,22 @@ Future<void> _renderReviewShot(
 
   await tester.runAsync(() async {
     final boundary =
-        boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        boundaryKey.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 2.0);
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     if (byteData == null) return;
     final outDir = Directory('../.impeccable/review');
     await outDir.create(recursive: true);
-    await File('${outDir.path}/$filename').writeAsBytes(
-      byteData.buffer.asUint8List(),
-    );
+    await File('${outDir.path}/$filename')
+        .writeAsBytes(byteData.buffer.asUint8List());
   });
 }
 
 void main() {
-  testWidgets('renders AMOLED Motorsport scan-to-pair launch screen', (tester) async {
+  testWidgets('renders AMOLED Motorsport scan-to-pair launch screen', (
+    tester,
+  ) async {
     await _renderReviewShot(
       tester,
       'mobile-pairing-scan.png',
@@ -99,72 +108,96 @@ void main() {
     );
   });
 
-  testWidgets('renders AMOLED Motorsport phone landscape view without overflow', (tester) async {
+  testWidgets('renders AMOLED Motorsport control deck editor screen', (
+    tester,
+  ) async {
     await _renderReviewShot(
       tester,
-      'mobile-phone-landscape.png',
+      'mobile-control-deck.png',
       size: const Size(844, 390),
-      child: DriveScreen(
-        telemetry: DashboardTelemetry.demo(),
-        initialMode: SteeringMode.gyro,
+      child: ControlDeckPage(
+        currentSlots: DeckPreset.horizonRace.slots,
+        onPadButtonsChanged: (_) {},
+        canEdit: true,
       ),
     );
   });
 
-  testWidgets('renders AMOLED Motorsport swapped touch-wheel view without overflow', (tester) async {
-    final store = MemoryDriveSettingsStore(
-      DriveSettings(swapSides: true, steeringMode: SteeringMode.wheel),
-    );
-    await _renderReviewShot(
-      tester,
-      'mobile-swapped-wheel.png',
-      size: const Size(844, 390),
-      child: DriveScreen(
-        telemetry: DashboardTelemetry(
-          rpm: 7250,
-          maxRpm: 8000,
-          gear: '5',
-          speedKph: 214,
-          isLive: true,
-          isDemo: false,
-          slip: true,
-          miniMap: const MiniMapState(
-            kind: MiniMapKind.trail,
-            points: <Offset>[
-              Offset(0.12, 0.82),
-              Offset(0.28, 0.62),
-              Offset(0.45, 0.66),
-              Offset(0.62, 0.36),
-              Offset(0.84, 0.22),
-            ],
-            visible: true,
-            isDemo: false,
-          ),
+  testWidgets(
+    'renders AMOLED Motorsport phone landscape view without overflow',
+    (tester) async {
+      await _renderReviewShot(
+        tester,
+        'mobile-phone-landscape.png',
+        size: const Size(844, 390),
+        child: DriveScreen(
+          telemetry: DashboardTelemetry.demo(),
+          initialMode: SteeringMode.gyro,
         ),
-        settingsStore: store,
-      ),
-    );
-  });
+      );
+    },
+  );
 
-  testWidgets('renders AMOLED Motorsport compact and tablet landscape views cleanly', (tester) async {
-    await _renderReviewShot(
-      tester,
-      'mobile-compact-568x320.png',
-      size: const Size(568, 320),
-      child: DriveScreen(
-        telemetry: DashboardTelemetry.unavailable(),
-        initialMode: SteeringMode.buttons,
-      ),
-    );
+  testWidgets(
+    'renders AMOLED Motorsport swapped touch-wheel view without overflow',
+    (tester) async {
+      final store = MemoryDriveSettingsStore(
+        DriveSettings(swapSides: true, steeringMode: SteeringMode.wheel),
+      );
+      await _renderReviewShot(
+        tester,
+        'mobile-swapped-wheel.png',
+        size: const Size(844, 390),
+        child: DriveScreen(
+          telemetry: DashboardTelemetry(
+            rpm: 7250,
+            maxRpm: 8000,
+            gear: '5',
+            speedKph: 214,
+            isLive: true,
+            isDemo: false,
+            slip: true,
+            miniMap: const MiniMapState(
+              kind: MiniMapKind.trail,
+              points: <Offset>[
+                Offset(0.12, 0.82),
+                Offset(0.28, 0.62),
+                Offset(0.45, 0.66),
+                Offset(0.62, 0.36),
+                Offset(0.84, 0.22),
+              ],
+              visible: true,
+              isDemo: false,
+            ),
+          ),
+          settingsStore: store,
+        ),
+      );
+    },
+  );
 
-    await _renderReviewShot(
-      tester,
-      'mobile-tablet-1024x768.png',
-      size: const Size(1024, 768),
-      child: DriveScreen(
-        telemetry: DashboardTelemetry.demo(),
-        initialMode: SteeringMode.wheel,
-      ),
-    );
-  });
+  testWidgets(
+    'renders AMOLED Motorsport compact and tablet landscape views cleanly',
+    (tester) async {
+      await _renderReviewShot(
+        tester,
+        'mobile-compact-568x320.png',
+        size: const Size(568, 320),
+        child: DriveScreen(
+          telemetry: DashboardTelemetry.unavailable(),
+          initialMode: SteeringMode.buttons,
+        ),
+      );
+
+      await _renderReviewShot(
+        tester,
+        'mobile-tablet-1024x768.png',
+        size: const Size(1024, 768),
+        child: DriveScreen(
+          telemetry: DashboardTelemetry.demo(),
+          initialMode: SteeringMode.wheel,
+        ),
+      );
+    },
+  );
 }

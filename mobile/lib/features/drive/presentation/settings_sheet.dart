@@ -19,22 +19,23 @@ Future<DriveSettingsResult?> showDriveSettingsSheet(
   BuildContext context, {
   required DriveSettings current,
 }) {
-  return showMidnightDialog<DriveSettingsResult>(
-    context: context,
-    builder: (context) => _DriveSettingsDialog(current: current),
+  return Navigator.of(context).push<DriveSettingsResult>(
+    MaterialPageRoute<DriveSettingsResult>(
+      builder: (context) => _DriveSettingsPage(current: current),
+    ),
   );
 }
 
-final class _DriveSettingsDialog extends StatefulWidget {
-  const _DriveSettingsDialog({required this.current});
+final class _DriveSettingsPage extends StatefulWidget {
+  const _DriveSettingsPage({required this.current});
 
   final DriveSettings current;
 
   @override
-  State<_DriveSettingsDialog> createState() => _DriveSettingsDialogState();
+  State<_DriveSettingsPage> createState() => _DriveSettingsPageState();
 }
 
-class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
+class _DriveSettingsPageState extends State<_DriveSettingsPage> {
   late bool _swapSides = widget.current.swapSides;
   late TiltAxis _tiltAxis = widget.current.tiltAxis;
   late bool _invertSteering = widget.current.invertSteering;
@@ -51,15 +52,9 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: DrivePalette.asphaltRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: DrivePalette.gunmetal),
-      ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 380),
+    return Scaffold(
+      backgroundColor: DrivePalette.surface,
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -67,21 +62,35 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Expanded(
-                    child: Text(
-                      'DRIVING ERGONOMICS & CALIBRATION',
-                      style: TextStyle(
-                        color: DrivePalette.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Close settings',
-                    icon: const Icon(Icons.close),
+                    tooltip: 'Back to controller',
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  const SizedBox(width: 4),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'DRIVING ERGONOMICS & CALIBRATION',
+                          style: TextStyle(
+                            color: DrivePalette.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        Text(
+                          'Configure sides, gyro axis, and steering feel',
+                          style: TextStyle(
+                            color: DrivePalette.mutedInk,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

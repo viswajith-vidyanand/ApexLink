@@ -10,12 +10,13 @@ Future<List<DeckSlot>?> showDeckSheet(
   bool canEdit = true,
 }) async {
   try {
-    return await showMidnightDialog<List<DeckSlot>>(
-      context: context,
-      builder: (context) => _DeckDialog(
-        currentSlots: currentSlots,
-        onPadButtonsChanged: onPadButtonsChanged,
-        canEdit: canEdit,
+    return await Navigator.of(context).push<List<DeckSlot>>(
+      MaterialPageRoute<List<DeckSlot>>(
+        builder: (context) => ControlDeckPage(
+          currentSlots: currentSlots,
+          onPadButtonsChanged: onPadButtonsChanged,
+          canEdit: canEdit,
+        ),
       ),
     );
   } finally {
@@ -23,11 +24,14 @@ Future<List<DeckSlot>?> showDeckSheet(
   }
 }
 
-final class _DeckDialog extends StatefulWidget {
-  const _DeckDialog({
+/// Full-screen control deck editor: hold-to-press Full Pad plus the
+/// quick-deck customizer (presets, add/edit/remove slots).
+final class ControlDeckPage extends StatefulWidget {
+  const ControlDeckPage({
     required this.currentSlots,
     required this.onPadButtonsChanged,
     required this.canEdit,
+    super.key,
   });
 
   final List<DeckSlot> currentSlots;
@@ -35,10 +39,10 @@ final class _DeckDialog extends StatefulWidget {
   final bool canEdit;
 
   @override
-  State<_DeckDialog> createState() => _DeckDialogState();
+  State<ControlDeckPage> createState() => _ControlDeckPageState();
 }
 
-class _DeckDialogState extends State<_DeckDialog> {
+class _ControlDeckPageState extends State<ControlDeckPage> {
   late List<DeckSlot> _slots = List<DeckSlot>.from(widget.currentSlots);
   bool _editMode = false;
   final Set<XboxButton> _heldButtons = <XboxButton>{};
@@ -162,15 +166,9 @@ class _DeckDialogState extends State<_DeckDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: DrivePalette.asphaltRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: DrivePalette.gunmetal),
-      ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 380),
+    return Scaffold(
+      backgroundColor: DrivePalette.surface,
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -178,15 +176,36 @@ class _DeckDialogState extends State<_DeckDialog> {
             children: <Widget>[
               Row(
                 children: <Widget>[
+                  IconButton(
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(widget.canEdit ? _slots : null),
+                    tooltip: 'Back to controller',
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  const SizedBox(width: 4),
                   const Expanded(
-                    child: Text(
-                      'HORIZON CONTROL DECK',
-                      style: TextStyle(
-                        color: DrivePalette.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'HORIZON CONTROL DECK',
+                          style: TextStyle(
+                            color: DrivePalette.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        Text(
+                          'Customize the quick deck or press the full pad',
+                          style: TextStyle(
+                            color: DrivePalette.mutedInk,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (widget.canEdit) ...<Widget>[
@@ -209,13 +228,6 @@ class _DeckDialogState extends State<_DeckDialog> {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  IconButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pop(widget.canEdit ? _slots : null),
-                    tooltip: 'Close control deck',
-                    icon: const Icon(Icons.close),
-                  ),
                 ],
               ),
               const SizedBox(height: 10),

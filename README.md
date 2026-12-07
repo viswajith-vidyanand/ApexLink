@@ -46,6 +46,11 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | ![Scan to Pair](docs/images/mobile-pairing-scan.png) |
 | *The app opens here: tap `SCAN QR CODE` and point the camera at the bridge's pairing code, or enter the laptop IPv4 + Session ID manually. A successful scan/connect hands off to the controller; the top-bar back arrow disconnects and returns here.* |
 
+| Control Deck Editor (`844×390`) |
+| :---: |
+| ![Control Deck Editor](docs/images/mobile-control-deck.png) |
+| *Full-screen editor behind the footer `DECK` button: hold-to-press Full Pad (all 15 Xbox buttons) plus the `CUSTOMIZE` tab — presets, add/edit/remove quick slots, then `SAVE DECK`. The gear icon opens the matching full-screen ergonomics & gyro calibration page.* |
+
 
 
 | Phone Landscape · Gyro Steering (`844×390`) | Swapped Sides · Touch Wheel (`844×390`) |
