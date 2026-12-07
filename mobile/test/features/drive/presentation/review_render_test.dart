@@ -132,7 +132,7 @@ void main() {
     await _renderReviewShot(
       tester,
       'mobile-pairing-scan.png',
-      size: const Size(844, 390),
+      size: const Size(390, 844),
       child: DriveScreen(
         telemetry: DashboardTelemetry.unavailable(),
         startWithPairing: true,

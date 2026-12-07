@@ -152,9 +152,6 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         _pairingVisible
             ? const <services.DeviceOrientation>[
                 services.DeviceOrientation.portraitUp,
-                services.DeviceOrientation.portraitDown,
-                services.DeviceOrientation.landscapeLeft,
-                services.DeviceOrientation.landscapeRight,
               ]
             : const <services.DeviceOrientation>[
                 services.DeviceOrientation.landscapeLeft,

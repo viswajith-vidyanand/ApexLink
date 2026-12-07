@@ -41,7 +41,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 
 ### Mobile Controller (Android & iOS)
 
-| Scan-to-Pair Launch Screen (`844×390`) |
+| Scan-to-Pair Launch Screen — Portrait (`390×844`) |
 | :---: |
 | ![Scan to Pair](docs/images/mobile-pairing-scan.png) |
 | *The app opens here: tap `SCAN QR CODE` and point the camera at the bridge's pairing code, or enter the laptop IPv4 + Session ID manually. A successful scan/connect hands off to the controller; the top-bar back arrow disconnects and returns here.* |
