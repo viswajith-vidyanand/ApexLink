@@ -195,6 +195,13 @@ public sealed class DriveSessionRunnerTests
                 TimeSpan.FromSeconds(3),
                 "loopback FH6 telemetry did not become live");
 
+            var latestSnapshot = SnapshotCopy().Last();
+            Assert.Equal("127.0.0.1", latestSnapshot.PairedPhoneAddress);
+            Assert.True(latestSnapshot.TelemetryPacketsReceived >= 1);
+            Assert.NotNull(latestSnapshot.ControlAgeSeconds);
+            Assert.True(latestSnapshot.ControlAgeSeconds < 5);
+            Assert.NotNull(latestSnapshot.TelemetryAgeSeconds);
+
             Assert.Equal(0.5, gamepad.Frames[0].Steering, 3);
         }
         finally

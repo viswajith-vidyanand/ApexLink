@@ -56,7 +56,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | Ready to Pair | Bridge Running (Live Gauges) | Slide-Over HUD Capture Drawer |
 | :---: | :---: | :---: |
 | ![Windows Bridge Ready](docs/images/desktop-bridge-stopped.png) | ![Windows Bridge Running](docs/images/desktop-bridge-running.png) | ![Windows Bridge HUD Capture](docs/images/desktop-bridge-capture.png) |
-| *Minimal connection strip, clickable `IP ... · COPY` chip, and collapsible `LOG` bar.* | *Real-time FH6 telemetry readout alongside live Xbox 360 steer trace, Brake, and Throttle bars.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler tucked cleanly out of sight.* |
+| *Connection strip, clickable `IP ... · COPY` chip, always-visible pairing QR, connected-device and active-game status strip, and collapsible `LOG` bar.* | *Bridge running: waiting for the phone to pair via QR, virtual Xbox 360 neutral, FH6 Data Out detection with packet counts.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler slid out over the gauges.* |
 
 ---
 
@@ -138,7 +138,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 | Feature | Details |
 | :--- | :--- |
 | **3 Steering Modes** | **`GYRO`** (no on-screen wheel: brake owns the left edge, throttle the right edge, slim steer bar + `CENTER` recalibration in the dash; averaged neutral calibration, smoothing, and a 1.5° dead zone keep it stable — `WHEEL TURN X/Y` default, `FLAT TILT X/Z` optional), **`WHEEL`** (multi-touch drag wheel with elastic center return), and **`BUTTONS`** (multi-pointer hold left/right). |
-| **Whole-Region Pedals** | Full vertical **Brake** (signal-red) and **Throttle** (signal-green) slide columns with calibrated ticks and leading fill caps — immediate linear travel (`0–100%`), resetting to `0%` on release. |
+| **Whole-Region Pedals** | Full vertical **Brake** (signal-red) and **Throttle** (signal-green) slide columns with calibrated ticks and leading fill caps — immediate linear travel (`0–100%`), resetting to `0%` on release. Each pedal has a **lock toggle** (top-right padlock): tap it while holding a value to freeze the pedal there (cruise throttle / held brake, amber percent + border); tap again to release to `0%`. Pause, disconnect, and mode resets always clear locks. |
 | **Customizable Action Deck** | `2–8` configurable quick-hold slots in the Stitch footer layout — primary pair left (`E-Brake`, `Shift -`), icon utility well in the middle (`Lights`, `Map`, `Cam`, `Menu`), primary pair right (`Shift +`, amber `Rewind`) — with `Forza Race`, `Drift / Clutch`, and `Cruise / Explore` presets plus **Full Pad** access to all 15 Xbox 360 buttons (`A`, `B`, `X`, `Y`, `LB`, `RB`, `LS`, `RS`, `D-Pad`, `View`, `Menu`, `Guide`). |
 | **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |
 | **Settings Persistence** | Last PC/Phone IPv4, `sessionId`, side swap, gyro calibration, action deck slots, and HUD crop coordinates persist locally on both devices. |

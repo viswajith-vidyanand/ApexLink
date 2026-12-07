@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ApexLink Bridge"
         Icon="Assets/app.ico"
-        Width="820" Height="590" MinWidth="740" MinHeight="540"
+        Width="820" Height="676" MinWidth="740" MinHeight="610"
         Background="#000000" Foreground="#F3EFEF"
         FontFamily="Segoe UI">
     <Window.Resources>
@@ -189,6 +189,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -280,7 +281,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="SESSION ID" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,0,0,5"/>
-                            <TextBox x:Name="SessionBox" AutomationProperties.Name="Session ID"/>
+                            <TextBox x:Name="SessionBox" AutomationProperties.Name="Session ID" TextChanged="SessionBox_TextChanged"/>
                         </StackPanel>
                         <Button x:Name="StartStopButton"
                                 Grid.Column="4"
@@ -315,8 +316,40 @@
                 </Grid>
             </Border>
 
+            <!-- Connected Device / Active Game / Pairing QR Strip -->
+            <Border Grid.Row="2" Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="1.15*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="CONNECTED DEVICE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}"/>
+                        <TextBlock x:Name="DeviceNameText" Text="No phone paired" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,4,0,3"/>
+                        <TextBlock x:Name="DeviceDetailText" Text="Start the bridge, then scan the QR code with ApexLink on your phone." FontSize="11" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Text="ACTIVE GAME" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}"/>
+                        <TextBlock x:Name="GameNameText" Text="No game detected" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,4,0,3"/>
+                        <TextBlock x:Name="GameDetailText" Text="Virtual Xbox 360 offline · FH6 Data Out UDP 20127" FontSize="11" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="White" CornerRadius="10" Padding="6" Cursor="Hand" MouseDown="PairThumb_MouseDown">
+                            <Image x:Name="PairQrThumb" Width="88" Height="88" Stretch="Uniform" AutomationProperties.Name="Pairing QR code thumbnail"/>
+                        </Border>
+                        <StackPanel Width="138" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="SCAN TO PAIR" FontSize="12" FontWeight="Bold"/>
+                            <TextBlock Text="ApexLink on your phone → Link → SCAN QR CODE. Click the code for a bigger view." FontSize="11" Foreground="{StaticResource Muted}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Live Motorsport Instrument Row -->
-            <Grid Grid.Row="2" Margin="0,0,0,12">
+            <Grid Grid.Row="3" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.05*"/>
                     <ColumnDefinition Width="12"/>
@@ -464,7 +497,7 @@
             </Grid>
 
             <!-- Collapsible Activity Log Strip -->
-            <Border Grid.Row="3" Background="{StaticResource Sunken}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="12,8">
+            <Border Grid.Row="4" Background="{StaticResource Sunken}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="12,8">
                 <StackPanel>
                     <DockPanel LastChildFill="True">
                         <Button x:Name="LogToggleButton"

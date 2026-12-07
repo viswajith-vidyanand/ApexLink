@@ -93,6 +93,7 @@ public static class DriveSessionRunner
 
         ulong acceptedPackets = 0;
         ulong ignoredPackets = 0;
+        ulong telemetryPacketsReceived = 0;
         ulong mapFramesSent = 0;
         uint mapSequence = 0;
         double lastSteering = 0;
@@ -170,6 +171,7 @@ public static class DriveSessionRunner
                 {
                     latestTelemetry = telemetry;
                     lastTelemetryTimestamp = Stopwatch.GetTimestamp();
+                    telemetryPacketsReceived++;
                 }
 
                 telemetryReceive = telemetrySocket.ReceiveAsync(cancellationToken).AsTask();
@@ -274,7 +276,15 @@ public static class DriveSessionRunner
                     Rpm: live ? latestTelemetry!.CurrentEngineRpm : null,
                     Gear: live ? Fh6GearFormatter.Format(latestTelemetry!.Gear) : null,
                     SpeedKph: live ? latestTelemetry!.SpeedMetersPerSecond * 3.6f : null,
-                    MapFramesSent: mapFramesSent));
+                    MapFramesSent: mapFramesSent,
+                    PairedPhoneAddress: pairedPhoneAddress?.ToString(),
+                    ControlAgeSeconds: lastControlTimestamp == 0
+                        ? null
+                        : Stopwatch.GetElapsedTime(lastControlTimestamp).TotalSeconds,
+                    TelemetryAgeSeconds: latestTelemetry is null
+                        ? null
+                        : Stopwatch.GetElapsedTime(lastTelemetryTimestamp).TotalSeconds,
+                    TelemetryPacketsReceived: telemetryPacketsReceived));
                 nextStatusPublish = now + TimeSpan.FromMilliseconds(100);
             }
         }

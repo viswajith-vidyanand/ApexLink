@@ -4,7 +4,9 @@ import 'package:sim_racing_controller/features/drive/presentation/drive_theme.da
 import 'package:sim_racing_controller/features/drive/presentation/widgets/pedal_pad.dart';
 
 void main() {
-  testWidgets('pedal follows vertical touch and releases to zero', (tester) async {
+  testWidgets('pedal follows vertical touch and releases to zero', (
+    tester,
+  ) async {
     final values = <double>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -33,6 +35,53 @@ void main() {
     expect(values.last, closeTo(0.25, 0.03));
 
     await gesture.up();
+    await tester.pump();
+    expect(values.last, 0.0);
+  });
+
+  testWidgets('lock toggle holds pedal value after release until unlocked', (
+    tester,
+  ) async {
+    final values = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 120,
+            height: 240,
+            child: PedalPad(
+              label: 'THROTTLE',
+              color: DrivePalette.route,
+              foreground: DrivePalette.ink,
+              onChanged: values.add,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final lock = find.byKey(const ValueKey<String>('pedal-lock-THROTTLE'));
+    expect(lock, findsOneWidget);
+
+    // Press to ~50%, tap lock with a second finger, then release: the
+    // value must stay locked instead of springing back to zero.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PedalPad)),
+    );
+    await tester.pump();
+    expect(values.last, closeTo(0.5, 0.03));
+
+    await tester.tap(lock);
+    await tester.pump();
+    expect(values.last, closeTo(0.5, 0.03));
+
+    await gesture.up();
+    await tester.pump();
+    expect(values.last, closeTo(0.5, 0.03));
+    expect(find.text('50%'), findsOneWidget);
+
+    // Unlocking releases the pedal to zero.
+    await tester.tap(lock);
     await tester.pump();
     expect(values.last, 0.0);
   });

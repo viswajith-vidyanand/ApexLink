@@ -14,4 +14,8 @@ public sealed record DriveSessionSnapshot(
     float? Rpm,
     string? Gear,
     float? SpeedKph,
-    ulong MapFramesSent);
+    ulong MapFramesSent,
+    string? PairedPhoneAddress = null,
+    double? ControlAgeSeconds = null,
+    double? TelemetryAgeSeconds = null,
+    ulong TelemetryPacketsReceived = 0);

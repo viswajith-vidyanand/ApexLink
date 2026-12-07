@@ -79,6 +79,7 @@ final class PedalPad extends StatefulWidget {
 class _PedalPadState extends State<PedalPad> {
   int? _activePointer;
   double _value = 0;
+  bool _locked = false;
 
   @override
   void didUpdateWidget(PedalPad oldWidget) {
@@ -87,11 +88,17 @@ class _PedalPadState extends State<PedalPad> {
         oldWidget.resetGeneration != widget.resetGeneration) {
       _activePointer = null;
       _value = 0;
+      _locked = false;
     }
   }
 
   void _update(PointerEvent event, double height) {
-    if (!mounted || !widget.enabled || _activePointer != event.pointer) return;
+    if (!mounted ||
+        !widget.enabled ||
+        _locked ||
+        _activePointer != event.pointer) {
+      return;
+    }
     final next = pedalTravel(event.localPosition.dy, height: height);
     setState(() => _value = next);
     widget.onChanged?.call(next);
@@ -101,22 +108,34 @@ class _PedalPadState extends State<PedalPad> {
     if (!mounted || _activePointer != event.pointer) return;
     setState(() {
       _activePointer = null;
-      _value = 0;
+      if (!_locked) _value = 0;
     });
-    widget.onChanged?.call(0);
+    if (!_locked) widget.onChanged?.call(0);
   }
 
   void _adjust(double delta) {
-    if (!widget.enabled) return;
+    if (!widget.enabled || _locked) return;
     final next = (_value + delta).clamp(0.0, 1.0);
     setState(() => _value = next);
     widget.onChanged?.call(next);
   }
 
+  /// Freezes the pedal at its current value (cruise throttle / held brake)
+  /// until tapped again. Pause, disconnect, and mode resets unlock via
+  /// didUpdateWidget so a lock can never stick through a safety reset.
+  void _toggleLock() {
+    if (!widget.enabled) return;
+    setState(() => _locked = !_locked);
+    if (!_locked) {
+      _value = 0;
+      widget.onChanged?.call(0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final percentage = (_value * 100).round();
-    final engaged = _activePointer != null || _value > 0;
+    final engaged = _locked || _activePointer != null || _value > 0;
     final labelColor = widget.enabled
         ? widget.color
         : widget.color.withValues(alpha: 0.5);
@@ -136,7 +155,13 @@ class _PedalPadState extends State<PedalPad> {
           return Listener(
             behavior: HitTestBehavior.opaque,
             onPointerDown: (event) {
-              if (!widget.enabled || _activePointer != null) return;
+              if (!widget.enabled || _locked || _activePointer != null) return;
+              // The lock toggle occupies the bottom-right corner; don't
+              // let taps on it also press the pedal.
+              if (event.localPosition.dx >= constraints.maxWidth - 44 &&
+                  event.localPosition.dy >= constraints.maxHeight - 48) {
+                return;
+              }
               _activePointer = event.pointer;
               _update(event, constraints.maxHeight);
             },
@@ -153,7 +178,11 @@ class _PedalPadState extends State<PedalPad> {
                 decoration: BoxDecoration(
                   color: DrivePalette.trackWell,
                   border: Border.all(
-                    color: engaged ? widget.foreground : widget.color,
+                    color: _locked
+                        ? DrivePalette.cautionAmber
+                        : engaged
+                        ? widget.foreground
+                        : widget.color,
                     width: engaged ? 2 : 1.5,
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -232,7 +261,9 @@ class _PedalPadState extends State<PedalPad> {
                                   '$percentage%',
                                   maxLines: 1,
                                   style: TextStyle(
-                                    color: widget.foreground,
+                                    color: _locked
+                                        ? DrivePalette.cautionAmber
+                                        : widget.foreground,
                                     fontSize: 32,
                                     fontWeight: FontWeight.w800,
                                     fontFeatures: const <FontFeature>[
@@ -243,6 +274,47 @@ class _PedalPadState extends State<PedalPad> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 10,
+                        right: 6,
+                        child: Semantics(
+                          button: true,
+                          enabled: widget.enabled,
+                          toggled: _locked,
+                          label: _locked
+                              ? 'Unlock ${widget.label}'
+                              : 'Lock ${widget.label} at current value',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: widget.enabled ? _toggleLock : null,
+                            child: Container(
+                              key: ValueKey<String>(
+                                'pedal-lock-${widget.label}',
+                              ),
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: DrivePalette.pitElevated.withValues(
+                                  alpha: 0.92,
+                                ),
+                                border: Border.all(
+                                  color: _locked
+                                      ? DrivePalette.cautionAmber
+                                      : DrivePalette.gunmetal,
+                                ),
+                              ),
+                              child: Icon(
+                                _locked ? Icons.lock : Icons.lock_open_outlined,
+                                size: 17,
+                                color: _locked
+                                    ? DrivePalette.cautionAmber
+                                    : DrivePalette.slateMuted,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],

@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private bool closingAfterStop;
     private string? lastGear;
     private DispatcherTimer? copyResetTimer;
+    private DispatcherTimer? qrRefreshTimer;
     private DispatcherTimer? bootSweepTimer;
     private int bootSweepStep;
     private readonly List<Border> revLeds = [];
@@ -110,6 +111,7 @@ public partial class MainWindow : Window
         LightsSampleBox.IsChecked = saved.LightsSampleEnabled;
         LightsXBox.Text = saved.LightsPixelX.ToString();
         LightsYBox.Text = saved.LightsPixelY.ToString();
+        RefreshPairQrThumb();
 
         if (!IsViGEmBusInstalled())
         {
@@ -163,6 +165,7 @@ public partial class MainWindow : Window
         if (laptopAddresses.Count <= 1) return;
         selectedIpIndex = (selectedIpIndex + 1) % laptopAddresses.Count;
         UpdateLaptopIpPill();
+        RefreshPairQrThumb();
         Log($"Selected laptop IPv4 {laptopAddresses[selectedIpIndex]}.");
         if (PairOverlay.Visibility == Visibility.Visible)
         {
@@ -216,14 +219,12 @@ public partial class MainWindow : Window
     private void PairBackdrop_MouseDown(object sender, MouseButtonEventArgs e) =>
         PairOverlay.Visibility = Visibility.Collapsed;
 
-    private void RefreshPairQr()
+    private BitmapImage? BuildPairQrImage(out string host, out uint session)
     {
-        var host = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
-        if (!uint.TryParse(SessionBox.Text.Trim(), out var session) || session == 0)
+        host = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
+        if (!uint.TryParse(SessionBox.Text.Trim(), out session) || session == 0)
         {
-            ShowValidation("Enter a valid Session ID to generate a pairing QR code.");
-            PairOverlay.Visibility = Visibility.Collapsed;
-            return;
+            return null;
         }
 
         var payload = JsonSerializer.Serialize(new { app = "ApexLink", v = 1, host, session });
@@ -238,10 +239,53 @@ public partial class MainWindow : Window
         image.StreamSource = stream;
         image.EndInit();
         image.Freeze();
+        return image;
+    }
+
+    private void RefreshPairQr()
+    {
+        var image = BuildPairQrImage(out var host, out var session);
+        if (image is null)
+        {
+            ShowValidation("Enter a valid Session ID to generate a pairing QR code.");
+            PairOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
 
         PairQrImage.Source = image;
+        PairQrThumb.Source = image;
         PairInfoText.Text = $"Host {host} · Session {session}";
         Log($"Pairing QR refreshed for {host} (session {session}).");
+    }
+
+    private void RefreshPairQrThumb()
+    {
+        var image = BuildPairQrImage(out _, out _);
+        if (image is not null)
+        {
+            PairQrThumb.Source = image;
+        }
+    }
+
+    private void PairThumb_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        RefreshPairQr();
+        if (PairQrImage.Source is not null)
+        {
+            PairOverlay.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void SessionBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        qrRefreshTimer?.Stop();
+        qrRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        qrRefreshTimer.Tick += (_, _) =>
+        {
+            qrRefreshTimer?.Stop();
+            RefreshPairQrThumb();
+        };
+        qrRefreshTimer.Start();
     }
 
     private void ToggleCaptureDrawer_Click(object sender, RoutedEventArgs e) =>
@@ -472,6 +516,31 @@ public partial class MainWindow : Window
 
         PacketStatsText.Text = $"{snapshot.ControlPacketsAccepted} packets in · {snapshot.MapFramesSent} map frames";
 
+        var paired = !string.IsNullOrWhiteSpace(snapshot.PairedPhoneAddress);
+        DeviceNameText.Text = paired
+            ? $"Phone · {snapshot.PairedPhoneAddress}"
+            : "Waiting for phone…";
+        DeviceNameText.Foreground = (Brush)FindResource(paired ? "Route" : "Muted");
+        DeviceDetailText.Text = paired
+            ? $"Session {SessionBox.Text.Trim()} · last packet {FormatAge(snapshot.ControlAgeSeconds)} · {snapshot.ControlPacketsAccepted:N0} packets"
+            : "Scan the pairing QR code with ApexLink on your phone.";
+
+        GameNameText.Text = snapshot.TelemetryState switch
+        {
+            Fh6TelemetryFreshness.Live => "Forza Horizon 6 · LIVE",
+            Fh6TelemetryFreshness.NotRacingOrPaused => "Forza Horizon 6 · PAUSED",
+            Fh6TelemetryFreshness.Stale => "Forza Horizon 6 · STALE",
+            _ => snapshot.TelemetryPacketsReceived > 0
+                ? "Forza Horizon 6 · CONNECTING…"
+                : "No game detected",
+        };
+        GameNameText.Foreground = (Brush)FindResource(
+            snapshot.TelemetryState == Fh6TelemetryFreshness.Live
+                ? "Route"
+                : snapshot.TelemetryPacketsReceived > 0 ? "Amber" : "Muted");
+        GameDetailText.Text =
+            $"Virtual Xbox 360 {(snapshot.ControlsNeutral ? "NEUTRAL" : "ACTIVE")} · FH6 packets {snapshot.TelemetryPacketsReceived:N0} · last {FormatAge(snapshot.TelemetryAgeSeconds)}";
+
         var live = snapshot.TelemetryState == Fh6TelemetryFreshness.Live;
         TelemetryStateText.Text = snapshot.TelemetryState switch
         {
@@ -547,6 +616,13 @@ public partial class MainWindow : Window
             }
         }
     }
+
+    private static string FormatAge(double? ageSeconds) =>
+        ageSeconds is null
+            ? "—"
+            : ageSeconds.Value < 1
+                ? $"{ageSeconds.Value * 1000:0} ms ago"
+                : $"{ageSeconds.Value:0.0} s ago";
 
     private static Color LerpColor(Color from, Color to, double t)
     {
@@ -659,6 +735,17 @@ public partial class MainWindow : Window
 
         DriverStateBadge.Text = running ? "READY" : "OFFLINE";
         DriverStateBadge.Foreground = (Brush)FindResource(running ? "Route" : "Muted");
+
+        DeviceNameText.Text = running ? "Waiting for phone…" : "No phone paired";
+        DeviceNameText.Foreground = (Brush)FindResource(running ? "Ink" : "Muted");
+        DeviceDetailText.Text = running
+            ? "Scan the pairing QR code with ApexLink on your phone."
+            : "Start the bridge, then scan the QR code with ApexLink on your phone.";
+        GameNameText.Text = running ? "Listening for Forza Horizon 6…" : "No game detected";
+        GameNameText.Foreground = (Brush)FindResource(running ? "Ink" : "Muted");
+        GameDetailText.Text = running
+            ? "Virtual Xbox 360 ready · FH6 Data Out UDP 20127"
+            : "Virtual Xbox 360 offline · FH6 Data Out UDP 20127";
 
         PhoneIpBox.IsEnabled = !running;
         SessionBox.IsEnabled = !running;
