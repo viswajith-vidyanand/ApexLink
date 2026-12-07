@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 24x24 helmet icon scaled 2.25x (54dp) centered inside the 66dp adaptive safe zone -->
+    <group
+        android:translateX="27"
+        android:translateY="27"
+        android:scaleX="2.25"
+        android:scaleY="2.25">
+        <path
+            android:fillColor="#2B0004"
+            android:pathData="M12,11.390625C12,10.734375 11.625,10.171875 11.015625,9.890625L5.4375,7.546875C3.9375,9.234375 3.140625,11.25 2.625,12.984375L10.40625,12.984375C11.296875,12.984375 12,12.28125 12,11.390625z M21.9375,11.203125C21.5625,6.796875 17.390625,3.75 12.984375,4.03125 10.453125,4.171875 8.53125,4.96875 7.03125,6.046875L11.8125,8.0625C13.125,8.625 13.96875,9.9375 13.96875,11.390625 13.96875,13.359375 12.375,15 10.359375,15L2.203125,15C2.015625,16.3125 2.015625,17.203125 2.015625,17.203125L2.015625,18C2.015625,19.078125 2.90625,20.015625 3.984375,20.015625L14.015625,20.015625C18.65625,20.015625 22.40625,15.984375 21.9375,11.203125z" />
+    </group>
+</vector>
