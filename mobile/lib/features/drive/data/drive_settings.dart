@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
 import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
@@ -75,16 +76,16 @@ final class DriveSettings {
     if (raw is! Map<String, dynamic>) return DriveSettings();
 
     final hostRaw = raw['host'];
-    final host = hostRaw is String &&
+    final host =
+        hostRaw is String &&
             InternetAddress.tryParse(hostRaw.trim())?.type ==
                 InternetAddressType.IPv4
         ? hostRaw.trim()
         : '127.0.0.1';
 
     final sessionRaw = raw['sessionId'];
-    final sessionId = sessionRaw is int &&
-            sessionRaw >= 1 &&
-            sessionRaw <= 0xFFFFFFFF
+    final sessionId =
+        sessionRaw is int && sessionRaw >= 1 && sessionRaw <= 0xFFFFFFFF
         ? sessionRaw
         : 42;
 
@@ -95,7 +96,8 @@ final class DriveSettings {
     );
 
     final fullLockRaw = raw['fullLockDegrees'];
-    final fullLockDegrees = fullLockRaw is num &&
+    final fullLockDegrees =
+        fullLockRaw is num &&
             fullLockRaw.isFinite &&
             fullLockRaw >= 20 &&
             fullLockRaw <= 90
@@ -103,7 +105,8 @@ final class DriveSettings {
         : 45.0;
 
     final deadZoneRaw = raw['deadZoneDegrees'];
-    final deadZoneDegrees = deadZoneRaw is num &&
+    final deadZoneDegrees =
+        deadZoneRaw is num &&
             deadZoneRaw.isFinite &&
             deadZoneRaw >= 0 &&
             deadZoneRaw <= 10
@@ -119,17 +122,20 @@ final class DriveSettings {
     final parsedSlots = <DeckSlot>[];
     if (rawSlots is List) {
       for (final item in rawSlots) {
+        if (parsedSlots.length >= 6) break;
         final slot = DeckSlot.fromJson(item);
         if (slot != null) parsedSlots.add(slot);
       }
     }
+
+    final tiltAxisRaw = raw['tiltAxis'];
 
     return DriveSettings(
       host: host,
       sessionId: sessionId,
       steeringMode: steeringMode,
       swapSides: raw['swapSides'] == true,
-      tiltAxis: TiltAxis.fromName(raw['tiltAxis'] as String?),
+      tiltAxis: TiltAxis.fromName(tiltAxisRaw is String ? tiltAxisRaw : null),
       invertSteering: raw['invertSteering'] == true,
       fullLockDegrees: fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees,
@@ -160,28 +166,46 @@ final class MemoryDriveSettingsStore implements DriveSettingsStore {
 }
 
 final class FileDriveSettingsStore implements DriveSettingsStore {
-  FileDriveSettingsStore({File? file}) : _file = file ?? _defaultFile();
+  FileDriveSettingsStore({
+    File? file,
+    Future<Directory> Function()? supportDirectoryProvider,
+  }) : _explicitFile = file,
+       _supportDirectoryProvider =
+           supportDirectoryProvider ?? getApplicationSupportDirectory;
 
-  final File _file;
+  final File? _explicitFile;
+  final Future<Directory> Function() _supportDirectoryProvider;
 
-  static File _defaultFile() {
+  Future<File>? _resolvedFile;
+  Future<void> _pendingSave = Future<void>.value();
+  int _tempCounter = 0;
+
+  Future<File> _targetFile() {
+    final explicit = _explicitFile;
+    if (explicit != null) return Future<File>.value(explicit);
+    return _resolvedFile ??= _resolveDefaultFile();
+  }
+
+  Future<File> _resolveDefaultFile() async {
     if (Platform.isWindows) {
       final localAppData = Platform.environment['LOCALAPPDATA'];
       if (localAppData != null && localAppData.isNotEmpty) {
         return File('$localAppData\\SimRacingController\\mobile-settings.json');
       }
     }
+    final support = await _supportDirectoryProvider();
     return File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}'
-      'sim_racing_controller_settings.json',
+      '${support.path}${Platform.pathSeparator}SimRacingController'
+      '${Platform.pathSeparator}mobile-settings.json',
     );
   }
 
   @override
   Future<DriveSettings> load() async {
     try {
-      if (!await _file.exists()) return DriveSettings();
-      final text = await _file.readAsString();
+      final file = await _targetFile();
+      if (!await file.exists()) return DriveSettings();
+      final text = await file.readAsString();
       return DriveSettings.fromJson(jsonDecode(text));
     } on Object {
       return DriveSettings();
@@ -189,12 +213,35 @@ final class FileDriveSettingsStore implements DriveSettingsStore {
   }
 
   @override
-  Future<void> save(DriveSettings settings) async {
+  Future<void> save(DriveSettings settings) {
+    final job = _pendingSave.then((_) => _writeAtomically(settings));
+    _pendingSave = job.then((_) {}, onError: (Object _) {});
+    return job;
+  }
+
+  Future<void> _writeAtomically(DriveSettings settings) async {
+    File? temp;
     try {
-      await _file.parent.create(recursive: true);
-      await _file.writeAsString(jsonEncode(settings.toJson()));
+      final file = await _targetFile();
+      await file.parent.create(recursive: true);
+      temp = File('${file.path}.${_tempCounter++}.tmp');
+      await temp.writeAsString(jsonEncode(settings.toJson()), flush: true);
+      try {
+        await temp.rename(file.path);
+      } on FileSystemException {
+        if (await file.exists()) await file.delete();
+        await temp.rename(file.path);
+      }
     } on Object {
       // Persistence failures degrade gracefully without blocking driving controls.
+    } finally {
+      try {
+        if (temp != null && await temp.exists()) {
+          await temp.delete();
+        }
+      } on Object {
+        // Best-effort cleanup of the serialized temp file.
+      }
     }
   }
 }

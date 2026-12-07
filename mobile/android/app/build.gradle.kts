@@ -4,7 +4,33 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseKeystorePath =
+    providers.gradleProperty("androidKeystorePath").orNull ?: System.getenv("ANDROID_KEYSTORE_PATH")
+val releaseKeyAlias =
+    providers.gradleProperty("androidKeyAlias").orNull ?: System.getenv("ANDROID_KEY_ALIAS")
+val releaseStorePassword =
+    providers.gradleProperty("androidStorePassword").orNull ?: System.getenv("ANDROID_STORE_PASSWORD")
+val releaseKeyPassword =
+    providers.gradleProperty("androidKeyPassword").orNull ?: System.getenv("ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseKeystorePath,
+    releaseKeyAlias,
+    releaseStorePassword,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     namespace = "com.simracing.sim_racing_controller"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -31,9 +57,11 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Production CI sets ANDROID_KEYSTORE_PATH / ANDROID_KEY_ALIAS /
+            // ANDROID_STORE_PASSWORD / ANDROID_KEY_PASSWORD secrets. Without
+            // them, fall back to debug signing so local release-mode runs work;
+            // such artifacts must never be published as production builds.
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
         }
     }
 }

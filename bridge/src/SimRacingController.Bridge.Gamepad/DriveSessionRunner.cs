@@ -42,8 +42,11 @@ public static class DriveSessionRunner
         ArgumentNullException.ThrowIfNull(phoneIp);
 
         using var gamepad = new VigemVirtualGamepad();
+        // The control socket is intentionally still bound to any interface in
+        // this slice; RunCoreAsync's configured-phone source filter is the
+        // control. Binding it to the selected laptop LAN IP is future work.
         using var controlSocket = new UdpClient(ControlListenPort);
-        using var telemetrySocket = new UdpClient(TelemetryListenPort);
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, TelemetryListenPort));
         using var phoneSocket = new UdpClient();
         var phoneTelemetryEndpoint = new IPEndPoint(phoneIp, PhoneTelemetryPort);
         var phoneMapEndpoint = new IPEndPoint(phoneIp, PhoneMapCapturePort);
@@ -105,22 +108,25 @@ public static class DriveSessionRunner
             Report($"Mini-map capture stream: UDP {phoneMapEndpoint.Port} at 4 Hz.");
         }
         Report("WARNING: sessionId filters packets but is not authentication. Use a private trusted LAN only.");
-        Report("Press Ctrl+C or Stop to end; controls will be neutralized.");
+        Report("Ctrl+C or Stop ends the session; controls will be neutralized.");
 
         var controlReceive = controlSocket.ReceiveAsync(cancellationToken).AsTask();
         var telemetryReceive = telemetrySocket.ReceiveAsync(cancellationToken).AsTask();
         var tickDelay = Task.Delay(50, cancellationToken);
+        Task<byte[]?>? mapCaptureTask = null;
 
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var tickElapsed = false;
             var completed = await Task.WhenAny(controlReceive, telemetryReceive, tickDelay).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (completed == controlReceive)
             {
                 var result = await controlReceive.ConfigureAwait(false);
-                if (ControlFrameV1Codec.TryDecode(result.Buffer, out var frame, out _) &&
+                if (result.RemoteEndPoint.Address.Equals(phoneTelemetryEndpoint.Address) &&
+                    ControlFrameV1Codec.TryDecode(result.Buffer, out var frame, out _) &&
                     input.TryAccept(frame!))
                 {
                     gamepad.Submit(frame!);
@@ -142,7 +148,8 @@ public static class DriveSessionRunner
             else if (completed == telemetryReceive)
             {
                 var result = await telemetryReceive.ConfigureAwait(false);
-                if (Fh6TelemetryParser.TryParse(result.Buffer, out var telemetry, out _))
+                if (IPAddress.IsLoopback(result.RemoteEndPoint.Address) &&
+                    Fh6TelemetryParser.TryParse(result.Buffer, out var telemetry, out _))
                 {
                     latestTelemetry = telemetry;
                     lastTelemetryTimestamp = Stopwatch.GetTimestamp();
@@ -153,6 +160,7 @@ public static class DriveSessionRunner
             else if (completed == tickDelay)
             {
                 tickDelay = Task.Delay(50, cancellationToken);
+                tickElapsed = true;
             }
 
             var controlAge = lastControlTimestamp == 0
@@ -194,29 +202,43 @@ public static class DriveSessionRunner
                 nextBroadcast = now + TimeSpan.FromMilliseconds(50);
             }
 
-            if (captureMapPacket is not null && now >= nextMapBroadcast)
+            if (tickElapsed)
             {
-                nextMapBroadcast = now + TimeSpan.FromMilliseconds(250);
-                try
+                if (mapCaptureTask is { IsCompleted: true })
                 {
-                    var packet = captureMapPacket(sessionId, ++mapSequence);
-                    if (packet is { Length: > 0 })
+                    try
                     {
-                        await phoneSocket.SendAsync(packet, phoneMapEndpoint, cancellationToken).ConfigureAwait(false);
-                        mapFramesSent++;
+                        var packet = await mapCaptureTask.ConfigureAwait(false);
+                        if (packet is { Length: > 0 })
+                        {
+                            await phoneSocket.SendAsync(packet, phoneMapEndpoint, cancellationToken).ConfigureAwait(false);
+                            mapFramesSent++;
+                        }
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (now >= nextCaptureWarning)
+                        {
+                            Report($"Mini-map capture skipped ({ex.Message}); controller remains active.");
+                            nextCaptureWarning = now + TimeSpan.FromSeconds(5);
+                        }
+                    }
+                    finally
+                    {
+                        mapCaptureTask = null;
                     }
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+
+                if (captureMapPacket is not null && mapCaptureTask is null && now >= nextMapBroadcast)
                 {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    if (now >= nextCaptureWarning)
-                    {
-                        Report($"Mini-map capture skipped ({ex.Message}); controller remains active.");
-                        nextCaptureWarning = now + TimeSpan.FromSeconds(5);
-                    }
+                    var capture = captureMapPacket;
+                    nextMapBroadcast = now + TimeSpan.FromMilliseconds(250);
+                    var captureSequence = ++mapSequence;
+                    mapCaptureTask = Task.Run(() => capture(sessionId, captureSequence));
                 }
             }
 

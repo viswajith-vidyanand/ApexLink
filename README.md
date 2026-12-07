@@ -19,7 +19,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 
 - **Ergonomic landscape zones:** Steering owns one side, dynamic crimson **Brake** and cobalt **Throttle** touch columns own the opposite side, and live **Forza Horizon 6** gear/RPM/speed telemetry anchors the center — with one-tap **Swap Sides** for left- or right-hand preference.
 - **Native Windows Virtual Xbox 360 Bridge:** Pairs directly over UDP to emulate a standard Xbox 360 gamepad via **ViGEmBus** (`SimRacingController.Bridge.Desktop`), so Forza Horizon 6 recognizes your phone out of the box without Steam Input hacks.
-- **Truthful live telemetry:** 14-segment tachometer LED array, gear shift pop, `km/h` speed, `SHIFT`, `SLIP`, optional `LIGHTS`, and faded mini-map (`UDP 20130` screen capture or automatic `POS TRAIL` coordinate ribbon). Unknown, stale, or paused states always display `—` rather than misleading zeros.
+- **Truthful live telemetry:** 14-segment tachometer LED array, gear shift pop, `km/h` speed, `SHIFT`, `SLIP`, optional `LIGHTS`, and faded mini-map (`UDP 20130` screen capture or automatic `POS TRAIL` coordinate ribbon). Unknown, stale, or paused states display muted `N/A` (gear/speed) or `—` (RPM/indicators) rather than misleading zeros.
 - **Unified mobile + desktop aesthetic:** The Windows companion matches the phone app token-for-token with Carbon (`#111318`) chrome, 12-segment FIA tachometer LEDs, boot gauge sweep, dual-instrument FH6/Xbox 360 gauges, tactile press animations, clickable IP copying, and a slide-over `HUD CAPTURE` drawer.
 
 ---
@@ -59,7 +59,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | **Windows 10/11 (x64) Portable** | **[SimRacingController-Bridge-win-x64.exe](../../releases/latest/download/SimRacingController-Bridge-win-x64.exe)** | Standalone single-file Windows `.exe` with zero installation — if ViGEmBus is missing on launch, click the built-in **`GET VIGEMBUS`** button in the app. |
 | **Android Phone / Tablet** | **[SimRacingController-android.apk](../../releases/latest/download/SimRacingController-android.apk)** | Download directly on your Android device, tap to open, and allow **Install unknown apps** when prompted. |
 
-> *Notes: Release workflow `.apk` files use standard Android debug-key signing for direct sideloading (`mobile/android/app/build.gradle.kts` — swap in your own keystore before publishing to Google Play). For **iOS**, build `mobile/` on macOS with Xcode.*
+> *Notes: Release workflow `.apk` files use your configured Android release keystore when the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, and `ANDROID_KEY_PASSWORD` secrets are present; otherwise they fall back to debug signing for local/sideload test builds and must not be published to Google Play. For **iOS**, build `mobile/` on macOS with Xcode.*
 >
 > **All builds & past versions:** Browse **[Releases](../../releases)** or **[Actions → Release Builds](../../actions/workflows/release.yml)**.
 
@@ -98,8 +98,8 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 ### 1. Start the Windows Bridge
 1. Open **Sim Racing Bridge** from the Start Menu / Desktop (or double-click portable **`SimRacingController-Bridge-win-x64.exe`**).
 2. Click the **`IP ... · COPY`** chip in the top-right to copy your PC's LAN IPv4 (use `↻` if your laptop has multiple network adapters).
-3. Enter your phone's Wi-Fi IPv4 into **PHONE IPv4** and pick a matching numeric **SESSION ID** (`1–4294967295`, default `42`).
-4. Click **`START BRIDGE`**. Confirm the badge turns green (`RUNNING`) and the collapsible log reports `Virtual Xbox 360 controller ready.`
+3. Enter your phone's Wi-Fi IPv4 into **PHONE IPv4** and use the numeric **SESSION ID** shown by the bridge (generated on first run and remembered locally; `1–4294967295`).
+4. Click **`START BRIDGE`**. Confirm the badge turns blue (`RUNNING`) and the collapsible log reports `Virtual Xbox 360 controller ready.`
 
 > **Windows Firewall:** **`SimRacingController-Setup-win-x64.exe`** opens Private Wi-Fi **UDP `20127`** (FH6 Data Out) and **UDP `20128`** (phone control) automatically. If using the portable `.exe`, allow those ports on Private networks when prompted.
 
@@ -129,7 +129,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 | **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |
 | **Settings Persistence** | Last PC/Phone IPv4, `sessionId`, side swap, gyro calibration, action deck slots, and HUD crop coordinates persist locally on both devices. |
 
-> **Security Notice:** `sessionId` is a routing/correlation ID, **not authentication or encryption**. Control (`SRC1`), telemetry JSON, and map capture (`SRM1`) packets travel as plaintext UDP — use this controller strictly on a **private, trusted local Wi-Fi network**.
+> **Security Notice:** `sessionId` is a routing/correlation ID, **not authentication or encryption**. The bridge filters control packets to the configured phone source and FH6 telemetry to loopback, but control/map packets still travel as plaintext UDP — use this controller strictly on a **private, trusted local Wi-Fi network**.
 
 ---
 

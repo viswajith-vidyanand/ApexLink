@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   bridge:
     runs-on: windows-latest
@@ -43,3 +46,6 @@ jobs:
 
       - name: Run Flutter unit and widget tests
         run: flutter test
+
+      - name: Build Android release APK (compile check)
+        run: flutter build apk --release

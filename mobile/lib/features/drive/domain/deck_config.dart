@@ -1,11 +1,7 @@
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 
 final class DeckSlot {
-  const DeckSlot({
-    required this.id,
-    required this.label,
-    required this.button,
-  });
+  const DeckSlot({required this.id, required this.label, required this.button});
 
   final String id;
   final String label;
@@ -29,7 +25,8 @@ final class DeckSlot {
     if (raw is! Map<String, dynamic>) return null;
     final id = raw['id'];
     final label = raw['label'];
-    final button = XboxButton.fromName(raw['button'] as String?);
+    final buttonRaw = raw['button'];
+    final button = XboxButton.fromName(buttonRaw is String ? buttonRaw : null);
     if (id is! String || id.isEmpty || label is! String || button == null) {
       return null;
     }

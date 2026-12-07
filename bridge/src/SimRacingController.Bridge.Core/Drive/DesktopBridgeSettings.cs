@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace SimRacingController.Bridge.Core.Drive;
@@ -14,6 +16,9 @@ public sealed record DesktopBridgeSettings(
     int LightsPixelX,
     int LightsPixelY)
 {
+    private static readonly string DefaultSessionId =
+        RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString(CultureInfo.InvariantCulture);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -21,7 +26,7 @@ public sealed record DesktopBridgeSettings(
 
     public static DesktopBridgeSettings Default => new(
         PhoneIp: "127.0.0.1",
-        SessionId: "42",
+        SessionId: DefaultSessionId,
         CaptureEnabled: false,
         MapLeft: HudCaptureSettings.Default.MapLeft,
         MapTop: HudCaptureSettings.Default.MapTop,
@@ -81,6 +86,7 @@ public sealed record DesktopBridgeSettings(
     {
         ArgumentNullException.ThrowIfNull(settings);
         var path = string.IsNullOrWhiteSpace(filePath) ? GetDefaultFilePath() : filePath;
+        string? tempPath = null;
         try
         {
             var directory = Path.GetDirectoryName(path);
@@ -90,12 +96,32 @@ public sealed record DesktopBridgeSettings(
             }
 
             var json = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(path, json);
+            var tempDirectory = string.IsNullOrWhiteSpace(directory) ? "." : directory;
+            tempPath = Path.Combine(tempDirectory, $".tmp-{Guid.NewGuid():N}");
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, path, overwrite: true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+        finally
+        {
+            if (tempPath is not null)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                    // Best-effort cleanup must not change TrySave's bool result.
+                }
+            }
         }
     }
 }

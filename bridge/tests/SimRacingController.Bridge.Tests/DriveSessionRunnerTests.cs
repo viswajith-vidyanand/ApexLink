@@ -1,9 +1,11 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using SimRacingController.Bridge.Core.Control;
 using SimRacingController.Bridge.Core.Drive;
+using SimRacingController.Bridge.Core.Telemetry;
 using SimRacingController.Bridge.Gamepad;
 
 namespace SimRacingController.Bridge.Tests;
@@ -87,6 +89,317 @@ public sealed class DriveSessionRunnerTests
         Assert.True(mapFrame.LightsOn);
     }
 
+    [Fact]
+    public async Task RunCoreAsync_IgnoresControlFromNonPhoneSourceAndTelemetryFromNonLoopback()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var snapshots = new List<DriveSessionSnapshot>();
+        var snapshotsLock = new object();
+        List<DriveSessionSnapshot> SnapshotCopy()
+        {
+            lock (snapshotsLock)
+            {
+                return [.. snapshots];
+            }
+        }
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var telemetryPort = ((IPEndPoint)telemetrySocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellationToken: cancellation.Token,
+            report: null,
+            onStatus: snapshot =>
+            {
+                lock (snapshotsLock)
+                {
+                    snapshots.Add(snapshot);
+                }
+            },
+            captureMapPacket: null);
+
+        try
+        {
+            var nonLoopbackAddress = FindNonLoopbackLocalAddress();
+            using var wrongSourceSender = nonLoopbackAddress is null
+                ? null
+                : new UdpClient(new IPEndPoint(nonLoopbackAddress, 0));
+
+            if (nonLoopbackAddress is not null && wrongSourceSender is not null)
+            {
+                var wrongSourceControlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                    sequence: 99,
+                    sessionId: 42,
+                    timestampMs: 1,
+                    steering: -1,
+                    throttle: 1,
+                    brake: 1,
+                    buttons: 0));
+                await wrongSourceSender.SendAsync(
+                    wrongSourceControlBytes,
+                    new IPEndPoint(nonLoopbackAddress, controlPort));
+                await wrongSourceSender.SendAsync(
+                    Fh6PacketFactory.CreateValidPacket(),
+                    new IPEndPoint(nonLoopbackAddress, telemetryPort));
+
+                await WaitUntilAsync(
+                    () => SnapshotCopy().Any(s =>
+                        s.ControlPacketsIgnored >= 1 || s.ControlPacketsAccepted >= 1),
+                    TimeSpan.FromSeconds(3),
+                    "wrong-source packets were not processed");
+                await Task.Delay(400);
+
+                Assert.Empty(gamepad.Frames);
+                Assert.DoesNotContain(
+                    SnapshotCopy(),
+                    s => s.TelemetryState == Fh6TelemetryFreshness.Live);
+                Assert.Contains(
+                    SnapshotCopy(),
+                    s => s.ControlPacketsIgnored >= 1);
+            }
+
+            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                sequence: 10,
+                sessionId: 42,
+                timestampMs: 2,
+                steering: 0.5,
+                throttle: 0.75,
+                brake: 0,
+                buttons: (uint)ControlButtons.A));
+            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
+            await sender.SendAsync(
+                Fh6PacketFactory.CreateValidPacket(),
+                new IPEndPoint(IPAddress.Loopback, telemetryPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "correct-source control frame was not forwarded");
+            await WaitUntilAsync(
+                () => SnapshotCopy().Any(s =>
+                    s.TelemetryState == Fh6TelemetryFreshness.Live),
+                TimeSpan.FromSeconds(3),
+                "loopback FH6 telemetry did not become live");
+
+            Assert.Equal(0.5, gamepad.Frames[0].Steering, 3);
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_SlowMapCaptureDoesNotBlockNeutralization()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+        using var captureEntered = new ManualResetEventSlim(false);
+        using var releaseCapture = new ManualResetEventSlim(false);
+
+        var captureCalls = 0;
+        var captureReturned = false;
+        Func<uint, uint, byte[]?> slowCapture = (sid, seq) =>
+        {
+            Interlocked.Increment(ref captureCalls);
+            captureEntered.Set();
+            releaseCapture.Wait(TimeSpan.FromSeconds(10));
+            Volatile.Write(ref captureReturned, true);
+            return MapCapturePacketV1.Encode(sid, seq, [0xFF, 0xD8, 0xFF, 0xD9], lightsOn: true);
+        };
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellationToken: cancellation.Token,
+            captureMapPacket: slowCapture);
+
+        try
+        {
+            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                sequence: 10,
+                sessionId: 42,
+                timestampMs: 1,
+                steering: 0.5,
+                throttle: 0.75,
+                brake: 0,
+                buttons: 0));
+            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "control frame was not forwarded before slow capture");
+            Assert.True(
+                captureEntered.Wait(TimeSpan.FromSeconds(3)),
+                "slow map capture was not started");
+
+            await WaitUntilAsync(
+                () => gamepad.NeutralizeCount >= 1,
+                TimeSpan.FromSeconds(3),
+                "slow map capture blocked fail-safe neutralization");
+
+            Assert.False(Volatile.Read(ref captureReturned));
+            Assert.False(runnerTask.IsCompleted);
+
+            await Task.Delay(600);
+            Assert.Equal(1, Volatile.Read(ref captureCalls));
+            Assert.False(runnerTask.IsCompleted);
+        }
+        finally
+        {
+            releaseCapture.Set();
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_ThrowingMapCaptureDoesNotCrashSessionOrBlockNeutralization()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var reports = new List<string>();
+        var reportsLock = new object();
+        List<string> ReportCopy()
+        {
+            lock (reportsLock)
+            {
+                return [.. reports];
+            }
+        }
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellationToken: cancellation.Token,
+            report: message =>
+            {
+                lock (reportsLock)
+                {
+                    reports.Add(message);
+                }
+            },
+            captureMapPacket: (_, _) => throw new InvalidOperationException("capture boom"));
+
+        try
+        {
+            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                sequence: 10,
+                sessionId: 42,
+                timestampMs: 1,
+                steering: 0.5,
+                throttle: 0.75,
+                brake: 0,
+                buttons: 0));
+            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "control frame was not forwarded before throwing capture");
+            await WaitUntilAsync(
+                () => gamepad.NeutralizeCount >= 1,
+                TimeSpan.FromSeconds(3),
+                "throwing map capture blocked neutralization");
+            await WaitUntilAsync(
+                () => ReportCopy().Any(m => m.Contains("Mini-map capture skipped", StringComparison.Ordinal)),
+                TimeSpan.FromSeconds(3),
+                "throwing map capture failure was not reported");
+
+            Assert.False(runnerTask.IsCompleted);
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    private static IPAddress? FindNonLoopbackLocalAddress() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+            .Select(unicast => unicast.Address)
+            .FirstOrDefault(address =>
+                address.AddressFamily == AddressFamily.InterNetwork &&
+                !IPAddress.IsLoopback(address) &&
+                !address.ToString().StartsWith("169.254.", StringComparison.Ordinal));
+
+    private static async Task WaitUntilAsync(
+        Func<bool> condition,
+        TimeSpan timeout,
+        string description)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        throw new TimeoutException($"Timed out waiting for: {description}.");
+    }
+
     private static async Task<JsonDocument> ReceiveLiveTelemetryAsync(UdpClient receiver, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
@@ -107,13 +420,49 @@ public sealed class DriveSessionRunnerTests
 
     private sealed class RecordingVirtualGamepad : IVirtualGamepad
     {
-        public List<ControlFrame> Frames { get; } = [];
-        public int NeutralizeCount { get; private set; }
+        private readonly object sync = new();
+        private readonly List<ControlFrame> frames = [];
+        private int neutralizeCount;
+
+        public List<ControlFrame> Frames
+        {
+            get
+            {
+                lock (sync)
+                {
+                    return [.. frames];
+                }
+            }
+        }
+
+        public int NeutralizeCount
+        {
+            get
+            {
+                lock (sync)
+                {
+                    return neutralizeCount;
+                }
+            }
+        }
+
         public bool IsReady => true;
 
-        public void Submit(ControlFrame frame) => Frames.Add(frame);
+        public void Submit(ControlFrame frame)
+        {
+            lock (sync)
+            {
+                frames.Add(frame);
+            }
+        }
 
-        public void Neutralize() => NeutralizeCount++;
+        public void Neutralize()
+        {
+            lock (sync)
+            {
+                neutralizeCount++;
+            }
+        }
 
         public void Dispose()
         {
