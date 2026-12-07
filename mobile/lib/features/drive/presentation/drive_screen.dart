@@ -201,16 +201,41 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _hapticLight() {
+    if (!_settings.hapticsEnabled) return;
+    try {
+      services.HapticFeedback.lightImpact();
+    } on Object {
+      // Haptics are best-effort on unsupported devices.
+    }
+  }
+
+  void _hapticMedium() {
+    if (!_settings.hapticsEnabled) return;
+    try {
+      services.HapticFeedback.mediumImpact();
+    } on Object {
+      // Haptics are best-effort on unsupported devices.
+    }
+  }
+
+  void _hapticSelection() {
+    if (!_settings.hapticsEnabled) return;
+    try {
+      services.HapticFeedback.selectionClick();
+    } on Object {
+      // Haptics are best-effort on unsupported devices.
+    }
+  }
+
   void _handleTelemetry(DashboardTelemetry telemetry) {
     if (!mounted) return;
     final gear = telemetry.gear;
     if (gear != null && gear != _lastHapticGear) {
-      if (_lastHapticGear != null && _settings.hapticGearShift) {
-        try {
-          services.HapticFeedback.mediumImpact();
-        } on Object {
-          // Haptics are best-effort on unsupported devices.
-        }
+      if (_lastHapticGear != null &&
+          _settings.hapticsEnabled &&
+          _settings.hapticGearShift) {
+        _hapticMedium();
       }
       _lastHapticGear = gear;
     }
@@ -219,6 +244,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
 
   void _setSteerPad({required bool left, required bool pressed}) {
     if (!_controlsEnabled && pressed) return;
+    if (pressed) _hapticLight();
     setState(() {
       if (left) {
         _leftSteerPressed = pressed;
@@ -236,6 +262,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
 
   void _setDeckSlotPressed(DeckSlot slot, bool pressed) {
     if (!_controlsEnabled && pressed) return;
+    if (pressed) _hapticLight();
     setState(() {
       if (pressed) {
         _pressedDeckSlots[slot.id] = true;
@@ -377,6 +404,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         _latestMapCapture = null;
         _connectionLabel = 'UDP OPEN · SESSION ${settings.sessionId}';
       });
+      _hapticMedium();
       return true;
     } on Object catch (error) {
       await session?.close();
@@ -635,6 +663,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _resetGeneration++;
     });
     _saveSettings(_settings.copyWith(steeringMode: mode));
+    _hapticSelection();
     _smoothedSteering = 0;
     _setSteering(0);
   }
@@ -931,6 +960,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         foreground: DrivePalette.pitWhite,
         enabled: _controlsEnabled,
         resetGeneration: _resetGeneration,
+        hapticsEnabled: _settings.hapticsEnabled,
         onChanged: _setBrake,
       ),
       'gas' => PedalPad(
@@ -943,6 +973,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         enabled: _controlsEnabled,
         resetGeneration: _resetGeneration,
         exponential: _settings.exponentialThrottle,
+        hapticsEnabled: _settings.hapticsEnabled,
         onChanged: _setThrottle,
       ),
       'deck' => _deckOpenButton(),

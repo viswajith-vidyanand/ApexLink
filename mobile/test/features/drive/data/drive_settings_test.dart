@@ -32,6 +32,7 @@ void main() {
       final initial = await store.load();
       expect(initial.host, '127.0.0.1');
       expect(initial.sessionId, 42);
+      expect(initial.hapticsEnabled, isTrue);
 
       final custom = DriveSettings(
         host: '192.168.1.55',
@@ -43,6 +44,7 @@ void main() {
         fullLockDegrees: 60,
         deadZoneDegrees: 1.5,
         nextSequence: 900,
+        hapticsEnabled: false,
         deckSlots: DeckPreset.driftManual.slots,
       );
       await store.save(custom);
@@ -57,6 +59,7 @@ void main() {
       expect(loaded.fullLockDegrees, 60);
       expect(loaded.deadZoneDegrees, 1.5);
       expect(loaded.nextSequence, 900);
+      expect(loaded.hapticsEnabled, isFalse);
       expect(
         loaded.deckSlots.map((s) => s.label),
         DeckPreset.driftManual.slots.map((s) => s.label),

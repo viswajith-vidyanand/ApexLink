@@ -58,6 +58,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
   late bool _invertSteering = widget.current.invertSteering;
   late double _fullLockDegrees = widget.current.fullLockDegrees;
   late double _deadZoneDegrees = widget.current.deadZoneDegrees;
+  late bool _hapticsEnabled = widget.current.hapticsEnabled;
   late bool _hapticGearShift = widget.current.hapticGearShift;
   late bool _exponentialThrottle = widget.current.exponentialThrottle;
   late bool _autoReconnect = widget.current.autoReconnect;
@@ -101,6 +102,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
     invertSteering: _invertSteering,
     fullLockDegrees: _fullLockDegrees,
     deadZoneDegrees: _deadZoneDegrees,
+    hapticsEnabled: _hapticsEnabled,
     hapticGearShift: _hapticGearShift,
     exponentialThrottle: _exponentialThrottle,
     shiftRedlineRpm: (int.tryParse(_redlineController.text.trim()) ?? 0).clamp(
@@ -936,9 +938,17 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
             title: 'Pedal Response & Haptics',
             children: <Widget>[
               _switchRow(
+                key: const ValueKey<String>('haptics-master-switch'),
+                label: 'Haptic Feedback',
+                value: _hapticsEnabled,
+                onChanged: (v) => setState(() => _hapticsEnabled = v),
+              ),
+              _switchRow(
                 label: 'Haptic Gear Shift',
                 value: _hapticGearShift,
-                onChanged: (v) => setState(() => _hapticGearShift = v),
+                onChanged: _hapticsEnabled
+                    ? (v) => setState(() => _hapticGearShift = v)
+                    : (_) {},
               ),
               _switchRow(
                 label: 'Exponential Throttle',
@@ -1175,6 +1185,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
     required String label,
     required bool value,
     required ValueChanged<bool> onChanged,
+    Key? key,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1195,7 +1206,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
               ),
             ),
           ),
-          Switch(value: value, onChanged: onChanged),
+          Switch(key: key, value: value, onChanged: onChanged),
         ],
       ),
     );

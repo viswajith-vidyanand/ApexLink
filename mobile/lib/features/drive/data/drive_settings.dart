@@ -18,6 +18,7 @@ final class DriveSettings {
     this.fullLockDegrees = 45,
     this.deadZoneDegrees = 1.5,
     this.nextSequence = 0,
+    this.hapticsEnabled = true,
     this.hapticGearShift = true,
     this.exponentialThrottle = false,
     this.shiftRedlineRpm = 0,
@@ -72,6 +73,10 @@ final class DriveSettings {
   final double fullLockDegrees;
   final double deadZoneDegrees;
   final int nextSequence;
+
+  /// Master switch for all controller haptics (gear shift, button
+  /// presses, pedal lock/full-lock clicks, connect/mode feedback).
+  final bool hapticsEnabled;
   final bool hapticGearShift;
   final bool exponentialThrottle;
 
@@ -95,6 +100,7 @@ final class DriveSettings {
     double? fullLockDegrees,
     double? deadZoneDegrees,
     int? nextSequence,
+    bool? hapticsEnabled,
     bool? hapticGearShift,
     bool? exponentialThrottle,
     int? shiftRedlineRpm,
@@ -114,6 +120,7 @@ final class DriveSettings {
       fullLockDegrees: fullLockDegrees ?? this.fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees ?? this.deadZoneDegrees,
       nextSequence: nextSequence ?? this.nextSequence,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hapticGearShift: hapticGearShift ?? this.hapticGearShift,
       exponentialThrottle: exponentialThrottle ?? this.exponentialThrottle,
       shiftRedlineRpm: shiftRedlineRpm ?? this.shiftRedlineRpm,
@@ -135,6 +142,7 @@ final class DriveSettings {
     'fullLockDegrees': fullLockDegrees,
     'deadZoneDegrees': deadZoneDegrees,
     'nextSequence': nextSequence,
+    'hapticsEnabled': hapticsEnabled,
     'hapticGearShift': hapticGearShift,
     'exponentialThrottle': exponentialThrottle,
     'shiftRedlineRpm': shiftRedlineRpm,
@@ -242,6 +250,7 @@ final class DriveSettings {
       fullLockDegrees: fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees,
       nextSequence: nextSequence,
+      hapticsEnabled: raw['hapticsEnabled'] != false,
       hapticGearShift: raw['hapticGearShift'] != false,
       exponentialThrottle: raw['exponentialThrottle'] == true,
       shiftRedlineRpm: shiftRedlineRpm,

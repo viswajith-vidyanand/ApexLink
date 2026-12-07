@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
@@ -63,6 +64,7 @@ final class PedalPad extends StatefulWidget {
     this.enabled = true,
     this.resetGeneration = 0,
     this.exponential = false,
+    this.hapticsEnabled = false,
     super.key,
   });
 
@@ -71,6 +73,9 @@ final class PedalPad extends StatefulWidget {
 
   /// Applies an exponential (v^1.5) response curve to reported travel.
   final bool exponential;
+
+  /// Enables lock-toggle and full-lock haptic clicks on this pedal.
+  final bool hapticsEnabled;
   final Color color;
   final Color? restColor;
   final Color foreground;
@@ -107,8 +112,16 @@ class _PedalPadState extends State<PedalPad> {
     }
     final raw = pedalTravel(event.localPosition.dy, height: height);
     final next = widget.exponential ? math.pow(raw, 1.5).toDouble() : raw;
+    final crossedFullLock = _value < 0.99 && next >= 0.99;
     setState(() => _value = next);
     widget.onChanged?.call(next);
+    if (crossedFullLock && widget.hapticsEnabled) {
+      try {
+        services.HapticFeedback.lightImpact();
+      } on Object {
+        // Haptics are best-effort on unsupported devices.
+      }
+    }
   }
 
   void _release(PointerEvent event) {
@@ -132,6 +145,13 @@ class _PedalPadState extends State<PedalPad> {
   /// didUpdateWidget so a lock can never stick through a safety reset.
   void _toggleLock() {
     if (!widget.enabled) return;
+    if (widget.hapticsEnabled) {
+      try {
+        services.HapticFeedback.mediumImpact();
+      } on Object {
+        // Haptics are best-effort on unsupported devices.
+      }
+    }
     setState(() => _locked = !_locked);
     if (!_locked) {
       _value = 0;
