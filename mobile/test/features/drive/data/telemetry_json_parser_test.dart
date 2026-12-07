@@ -43,10 +43,26 @@ void main() {
     expect(telemetry.miniMap.visible, isFalse);
   });
 
+  test('unavailable status reports no signal', () {
+    final telemetry = parseDashboardTelemetry(
+      '{"type":"telemetry","status":"unavailable","timestampMs":0}',
+      trailPoints: const <Offset>[],
+    );
+
+    expect(telemetry, isNotNull);
+    expect(telemetry!.hasSignal, isFalse);
+    expect(telemetry.isLive, isFalse);
+    expect(telemetry.gear, isNull);
+    expect(telemetry.speedKph, isNull);
+  });
+
   test('malformed or irrelevant messages are ignored', () {
     expect(parseDashboardTelemetry('not json', trailPoints: const []), isNull);
     expect(
-      parseDashboardTelemetry('{"type":"other","status":"live"}', trailPoints: const []),
+      parseDashboardTelemetry(
+        '{"type":"other","status":"live"}',
+        trailPoints: const [],
+      ),
       isNull,
     );
   });

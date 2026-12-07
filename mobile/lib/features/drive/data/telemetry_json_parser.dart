@@ -22,6 +22,7 @@ DashboardTelemetry? parseDashboardTelemetry(
         isLive: false,
         isDemo: false,
         isStale: status == 'stale',
+        hasSignal: status != 'unavailable',
         slip: null,
         handbrake: null,
         lights: null,

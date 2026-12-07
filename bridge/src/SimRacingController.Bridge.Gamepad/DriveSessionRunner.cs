@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using SimRacingController.Bridge.Core.Control;
@@ -38,6 +39,16 @@ public static class DriveSessionRunner
     public static void RequestTestPattern() =>
         Interlocked.Exchange(ref _testPatternRequested, 1);
 
+    /// <summary>
+    /// FH6 Data Out runs on this same PC, but users commonly point it at the
+    /// PC's LAN IP instead of 127.0.0.1. Accept telemetry from loopback or
+    /// any local interface address; reject everything else.
+    /// </summary>
+    internal static bool IsLocalTelemetrySource(
+        IPAddress address,
+        IReadOnlySet<IPAddress> localAddresses) =>
+        localAddresses.Contains(address);
+
     public static Task RunAsync(
         IPAddress phoneIp,
         uint sessionId,
@@ -66,7 +77,7 @@ public static class DriveSessionRunner
         // this slice; RunCoreAsync's configured-phone source filter is the
         // control. Binding it to the selected laptop LAN IP is future work.
         using var controlSocket = new UdpClient(ControlListenPort);
-        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, TelemetryListenPort));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Any, TelemetryListenPort));
         using var phoneSocket = new UdpClient();
         var phoneTelemetryEndpoint = new IPEndPoint(phoneIp, PhoneTelemetryPort);
         var phoneMapEndpoint = new IPEndPoint(phoneIp, PhoneMapCapturePort);
@@ -143,6 +154,17 @@ public static class DriveSessionRunner
     {
         var input = new DriveInputProcessor(sessionId, TimeSpan.FromMilliseconds(250));
         var freshness = new Fh6TelemetryFreshnessEvaluator(TimeSpan.FromSeconds(1));
+        var localAddresses = new HashSet<IPAddress> { IPAddress.Loopback };
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            foreach (var unicast in adapter.GetIPProperties().UnicastAddresses)
+            {
+                if (unicast.Address.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    localAddresses.Add(unicast.Address);
+                }
+            }
+        }
         Fh6Telemetry? latestTelemetry = null;
         long lastControlTimestamp = 0;
         long lastTelemetryTimestamp = 0;
@@ -157,6 +179,8 @@ public static class DriveSessionRunner
         ulong acceptedPackets = 0;
         ulong ignoredPackets = 0;
         ulong telemetryPacketsReceived = 0;
+        var firstTelemetryReported = false;
+        var noTelemetryWarned = false;
         var testPatternEnd = TimeSpan.Zero;
         ulong mapFramesSent = 0;
         uint mapSequence = 0;
@@ -248,12 +272,17 @@ public static class DriveSessionRunner
             else if (completed == telemetryReceive)
             {
                 var result = await telemetryReceive.ConfigureAwait(false);
-                if (IPAddress.IsLoopback(result.RemoteEndPoint.Address) &&
+                if (IsLocalTelemetrySource(result.RemoteEndPoint.Address, localAddresses) &&
                     Fh6TelemetryParser.TryParse(result.Buffer, out var telemetry, out _))
                 {
                     latestTelemetry = telemetry;
                     lastTelemetryTimestamp = Stopwatch.GetTimestamp();
                     telemetryPacketsReceived++;
+                    if (!firstTelemetryReported)
+                    {
+                        firstTelemetryReported = true;
+                        Report("FH6 Data Out packets receiving — phone dashboard telemetry path is open.");
+                    }
                 }
 
                 telemetryReceive = telemetrySocket.ReceiveAsync(cancellationToken).AsTask();
@@ -319,6 +348,13 @@ public static class DriveSessionRunner
 
             if (now >= nextBroadcast)
             {
+                if (telemetryPacketsReceived == 0 && !noTelemetryWarned &&
+                    now >= TimeSpan.FromSeconds(10))
+                {
+                    noTelemetryWarned = true;
+                    Report("No FH6 Data Out packets yet. In game: Settings > HUD and Gameplay > Data Out ON, IP 127.0.0.1 or this PC's IP, port 20127.");
+                }
+
                 var bytes = Encoding.UTF8.GetBytes(
                     TelemetryStatusJson.Serialize(latestTelemetry, state));
                 try

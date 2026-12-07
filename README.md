@@ -21,7 +21,7 @@
 
 1. **Install:** Download the **Windows Setup** file above on your PC and the **Android APK** on your phone (iPhone: build from source — see [Download & Install](#download--install)). Put both devices on the same Wi-Fi, phone hotspot, or USB tether.
 2. **Start the bridge:** Open **ApexLink Bridge** on Windows (click **CALIBRATE** or **`PIN`** if you want to set a specific phone IPv4 or change the **Session PIN**), and click **CONNECT** (status transitions `Listening`, then `Connected · …` once the phone pairs; use **PAUSE** / **RESUME** or **STOP** anytime). Your virtual Xbox 360 controller is now active for **any XInput PC game or browser game**.
-3. **Enable Forza telemetry *(optional — Forza only)*:** In Forza Horizon 4/5/6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1`, port `20127`.
+3. **Enable Forza telemetry *(optional — Forza only)*:** In Forza Horizon 4/5/6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1` (or this PC's LAN IP — both are accepted), port `20127`.
 4. **Connect & drive:** Open **ApexLink** on your phone — it opens on the **Connect Hub** (`Scan QR` / `LAN Scan` / `Manual IP`). Tap **`PAIR VIA QR CODE`** and scan the bridge's sidebar QR, pick your PC from **`LAN SCAN`**, or enter the PC IPv4 + Session ID manually and tap **`LAUNCH RACING CONTROLLER`**. Pick **GYRO / WHEEL / BUTTONS** and drive. *(For browser games such as LibreCorsa, click the game page once, tap any deck button like **`E-Brake`** or **`Shift +`** on your phone to wake the browser's Gamepad API, and select **`Controller`** as the active device.)*
 
 > Stuck? The [full setup guide](#quick-setup-guide) covers firewall prompts, multiple network adapters, and the optional mini-map capture.
@@ -132,7 +132,7 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 ### 2. Forza, PC Games & Browser Games (e.g. LibreCorsa)
 - **Forza Horizon (optional live phone telemetry):** Navigate to **Settings → HUD and Gameplay → Data Out**:
   - **Data Out:** `On`
-  - **Data Out IP Address:** `127.0.0.1`
+  - **Data Out IP Address:** `127.0.0.1` (or this PC's LAN IP)
   - **Data Out IP Port:** `20127` *(avoid ports `5200–5300`, which Forza uses internally for its outgoing socket)*
 - **Any XInput PC game:** Works automatically as Xbox 360 Controller Slot 1 via **ViGEmBus** (`Left Stick X` = steer, `RT` = throttle, `LT` = brake, plus all 15 action deck buttons). Telemetry `UDP 20127` is optional; games without telemetry still receive full controls while the phone shows `—` waiting telemetry.
 - **Browser games (`https://librecorsa.org/play`, etc.):**

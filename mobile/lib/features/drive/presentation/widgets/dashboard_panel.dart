@@ -83,6 +83,8 @@ final class DashboardPanel extends StatelessWidget {
         ? 'DEMO DATA'
         : telemetry.isLive
         ? 'TELEMETRY LIVE'
+        : !telemetry.hasSignal
+        ? 'NO FH6 SIGNAL'
         : telemetry.isStale
         ? 'TELEMETRY STALE'
         : 'WAITING FOR DRIVE';

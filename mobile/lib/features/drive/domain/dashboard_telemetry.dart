@@ -58,6 +58,7 @@ final class DashboardTelemetry {
     required this.isLive,
     required this.isDemo,
     this.isStale = false,
+    this.hasSignal = true,
     this.slip,
     this.handbrake,
     this.lights,
@@ -86,6 +87,7 @@ final class DashboardTelemetry {
     speedKph: null,
     isLive: false,
     isDemo: false,
+    hasSignal: false,
     slip: null,
     handbrake: null,
     lights: null,
@@ -100,6 +102,10 @@ final class DashboardTelemetry {
   final bool isLive;
   final bool isDemo;
   final bool isStale;
+
+  /// False when the bridge has not received any FH6 Data Out packets yet
+  /// (distinct from paused/not-racing, where packets flow but values idle).
+  final bool hasSignal;
   final bool? slip;
   final bool? handbrake;
   final bool? lights;
@@ -119,6 +125,7 @@ final class DashboardTelemetry {
       isLive: isLive,
       isDemo: isDemo,
       isStale: isStale,
+      hasSignal: hasSignal,
       slip: slip,
       handbrake: handbrake,
       lights: clearLights ? null : (lights ?? this.lights),

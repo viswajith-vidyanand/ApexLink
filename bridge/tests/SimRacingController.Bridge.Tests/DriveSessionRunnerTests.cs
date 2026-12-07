@@ -157,7 +157,21 @@ public sealed class DriveSessionRunnerTests
     }
 
     [Fact]
-    public async Task RunCoreAsync_PairsFirstPhoneSourceThenIgnoresOtherSourcesAndNonLoopbackTelemetry()
+    public void IsLocalTelemetrySource_AcceptsLoopbackAndLocalRejectsForeign()
+    {
+        var local = new HashSet<IPAddress>
+        {
+            IPAddress.Loopback,
+            IPAddress.Parse("192.168.1.10"),
+        };
+
+        Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Loopback, local));
+        Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("192.168.1.10"), local));
+        Assert.False(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("8.8.8.8"), local));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_PairsFirstPhoneSourceIgnoresOtherControlSourcesAndAcceptsLocalTelemetry()
     {
         var gamepad = new RecordingVirtualGamepad();
         using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
@@ -243,10 +257,15 @@ public sealed class DriveSessionRunnerTests
                     new IPEndPoint(nonLoopbackAddress, telemetryPort));
                 await Task.Delay(400);
 
+                // Control from the unpaired source is ignored, but FH6
+                // telemetry from this PC's own LAN address (game Data Out
+                // pointed at the LAN IP instead of 127.0.0.1) is accepted.
                 Assert.Single(gamepad.Frames);
-                Assert.DoesNotContain(
-                    SnapshotCopy(),
-                    s => s.TelemetryState == Fh6TelemetryFreshness.Live);
+                await WaitUntilAsync(
+                    () => SnapshotCopy().Any(s =>
+                        s.TelemetryState == Fh6TelemetryFreshness.Live),
+                    TimeSpan.FromSeconds(3),
+                    "LAN-address FH6 telemetry did not become live");
                 Assert.Contains(
                     SnapshotCopy(),
                     s => s.ControlPacketsIgnored >= 1);

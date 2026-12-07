@@ -107,7 +107,7 @@ void main() {
         telemetry: DashboardTelemetry.unavailable(),
       );
 
-      expect(find.text('WAITING FOR DRIVE'), findsOneWidget);
+      expect(find.text('NO FH6 SIGNAL'), findsOneWidget);
       expect(find.text('DEMO DATA'), findsNothing);
       expect(find.textContaining('0 RPM'), findsNothing);
 
