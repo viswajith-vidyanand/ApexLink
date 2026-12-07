@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/control_session.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.dart';
 import 'package:sim_racing_controller/features/drive/data/map_capture_client.dart';
+import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
+import 'package:sim_racing_controller/features/drive/domain/steering_angle_filter.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
@@ -78,7 +81,13 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   double _calibrationSumY = 0;
   double _calibrationSumZ = 0;
   int _calibrationCount = 0;
+  double _calibrationGyroSumY = 0;
+  double _calibrationGyroSumZ = 0;
   static const int _gyroCalibrationSamples = 12;
+  final SteeringAngleFilter _steeringFilter = SteeringAngleFilter();
+  double _neutralAngleRad = 0;
+  double _gyroBiasRate = 0;
+  int _lastMotionTimestampMs = 0;
   double _throttle = 0;
   double _brake = 0;
   int _deckButtonMask = 0;
@@ -297,6 +306,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _lastTiltSample = null;
     _sensorError = null;
     _resetCalibration();
+    _steeringFilter.reset();
+    _lastMotionTimestampMs = 0;
+    _gyroBiasRate = 0;
     final samples = widget.tiltSamples;
     if (samples == null) return;
     _tiltSubscription = samples.listen(
@@ -313,6 +325,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           _calibrationSumX += sample.x;
           _calibrationSumY += sample.y;
           _calibrationSumZ += sample.z;
+          _calibrationGyroSumY += sample.gyroY;
+          _calibrationGyroSumZ += sample.gyroZ;
           _calibrationCount++;
           if (_calibrationCount < _gyroCalibrationSamples) {
             _applyGyroSteering(0);
@@ -323,11 +337,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             y: _calibrationSumY / _calibrationCount,
             z: _calibrationSumZ / _calibrationCount,
           );
+          _gyroBiasRate =
+              (_settings.tiltAxis == TiltAxis.wheelXY
+                  ? _calibrationGyroSumZ
+                  : _calibrationGyroSumY) /
+              _calibrationCount;
           _resetCalibration();
           _rebuildTiltCalculator(neutral);
+          _lastMotionTimestampMs = sample.timestampMs;
         }
         if (_mode == SteeringMode.gyro) {
-          _applyGyroSteering(_tiltCalculator!.steeringFor(sample));
+          _applyFusedGyroSteering(sample);
         }
       },
       onError: (Object error) {
@@ -343,7 +363,44 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _calibrationSumX = 0;
     _calibrationSumY = 0;
     _calibrationSumZ = 0;
+    _calibrationGyroSumY = 0;
+    _calibrationGyroSumZ = 0;
     _calibrationCount = 0;
+  }
+
+  double _angleForSample(TiltSample sample) {
+    return _settings.tiltAxis == TiltAxis.wheelXY
+        ? math.atan2(sample.y, sample.x)
+        : math.atan2(sample.x, sample.z);
+  }
+
+  /// Fuses gyroscope rotation with slow accelerometer correction so that
+  /// translating/panning the phone does not steer — only rotating it does.
+  void _applyFusedGyroSteering(TiltSample sample) {
+    final rate =
+        (_settings.tiltAxis == TiltAxis.wheelXY ? sample.gyroZ : sample.gyroY) -
+        _gyroBiasRate;
+    final dtSeconds = _lastMotionTimestampMs == 0 || sample.timestampMs == 0
+        ? 0.0167
+        : ((sample.timestampMs - _lastMotionTimestampMs) / 1000).clamp(
+            0.0,
+            0.1,
+          );
+    _lastMotionTimestampMs = sample.timestampMs;
+    final filtered = _steeringFilter.update(
+      accelAngleRad: _angleForSample(sample),
+      gyroRateRadPerSec: rate,
+      dtSeconds: dtSeconds,
+    );
+    final deltaDegrees =
+        wrapAngleRadians(filtered - _neutralAngleRad) * 180 / math.pi;
+    var raw = gyroSteering(
+      deltaDegrees,
+      fullLockDegrees: _settings.fullLockDegrees,
+      deadZoneDegrees: _settings.deadZoneDegrees,
+    );
+    if (_settings.invertSteering) raw = -raw;
+    _applyGyroSteering(raw);
   }
 
   /// Low-pass + slew-rate limiting for gyro output so hand shake and
@@ -373,6 +430,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       axis: _settings.tiltAxis,
       invert: _settings.invertSteering,
     );
+    _neutralAngleRad = _angleForSample(neutral);
+    _steeringFilter.reset();
   }
 
   void _recenter() {
@@ -380,6 +439,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     // so the next samples re-center without a steering jump.
     _tiltCalculator = null;
     _resetCalibration();
+    _steeringFilter.reset();
+    _lastMotionTimestampMs = 0;
     _smoothedSteering = 0;
     _setSteering(0);
   }
@@ -495,6 +556,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   }
 
   void _neutralizeOutput() {
+    _steeringFilter.reset();
+    _lastMotionTimestampMs = 0;
     _smoothedSteering = 0;
     _steering = 0;
     _throttle = 0;

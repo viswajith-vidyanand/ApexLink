@@ -23,13 +23,36 @@ enum TiltAxis {
 }
 
 final class TiltSample {
-  const TiltSample({required this.x, required this.y, required this.z});
+  const TiltSample({
+    required this.x,
+    required this.y,
+    required this.z,
+    this.gyroX = 0,
+    this.gyroY = 0,
+    this.gyroZ = 0,
+    this.timestampMs = 0,
+  });
 
+  /// Accelerometer gravity vector (m/s²).
   final double x;
   final double y;
   final double z;
 
-  bool get isFinite => x.isFinite && y.isFinite && z.isFinite;
+  /// Gyroscope angular velocity (rad/s), zero when unavailable.
+  final double gyroX;
+  final double gyroY;
+  final double gyroZ;
+
+  /// Monotonic sample timestamp in milliseconds (0 when unknown).
+  final int timestampMs;
+
+  bool get isFinite =>
+      x.isFinite &&
+      y.isFinite &&
+      z.isFinite &&
+      gyroX.isFinite &&
+      gyroY.isFinite &&
+      gyroZ.isFinite;
 }
 
 /// Converts gravity-relative tilt into a stable steering angle without

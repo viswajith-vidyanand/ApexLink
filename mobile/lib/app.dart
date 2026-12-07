@@ -6,7 +6,7 @@ import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calcu
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
-final Stream<TiltSample> _tiltSamples = accelerometerTiltSamples();
+final Stream<TiltSample> _tiltSamples = motionTiltSamples();
 final DriveSettingsStore _settingsStore = FileDriveSettingsStore();
 
 final class SimRacingApp extends StatelessWidget {
