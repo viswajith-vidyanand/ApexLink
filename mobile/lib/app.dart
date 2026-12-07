@@ -146,6 +146,7 @@ final class SimRacingApp extends StatelessWidget {
         telemetry: DashboardTelemetry.demo(),
         tiltSamples: _tiltSamples,
         settingsStore: _settingsStore,
+        startWithPairing: true,
       ),
     );
   }

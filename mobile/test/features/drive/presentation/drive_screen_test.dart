@@ -131,6 +131,58 @@ void main() {
     },
   );
 
+  testWidgets(
+    'opens on the scan-to-pair screen and enters the controller after pairing',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(844, 390));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DriveScreen(
+            telemetry: DashboardTelemetry.unavailable(),
+            startWithPairing: true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Launch gate: pairing first, no controller controls yet, no offline
+      // skip on the first-run screen.
+      expect(find.text('SCAN TO PAIR'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('scan-qr-button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsNothing);
+      expect(find.text('CONTINUE OFFLINE'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('host-field')),
+        '127.0.0.1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('session-field')),
+        '42',
+      );
+      await tester.tap(find.text('CONNECT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+
+      // Paired: the controller deck takes over.
+      expect(find.text('SCAN TO PAIR'), findsNothing);
+      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('throttle-pedal')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    },
+  );
+
   testWidgets('rapid connection taps cannot open overlapping sessions', (
     tester,
   ) async {
@@ -148,17 +200,22 @@ void main() {
 
     await tester.tap(connectButton);
     await tester.pumpAndSettle();
-    expect(find.text('CONNECT TO LAPTOP'), findsOneWidget);
+    expect(find.text('SCAN TO PAIR'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'CONNECT'));
-    await tester.pumpAndSettle();
-    expect(find.text('CONNECT TO LAPTOP'), findsNothing);
-    expect(find.text('CONNECTING…'), findsOneWidget);
-
-    await tester.tap(connectButton);
-    await tester.pumpAndSettle();
-    expect(find.text('CONNECT TO LAPTOP'), findsNothing);
-    expect(find.text('CONNECTING…'), findsOneWidget);
+    await tester.tap(find.text('CONNECT'));
+    await tester.pump();
+    await tester.pump();
+    // Still on the pairing page, busy: the spinner replaces the CONNECT
+    // label (so pumpAndSettle would never settle), and further taps on
+    // the disabled scan/connect actions must be no-ops.
+    expect(find.text('SCAN TO PAIR'), findsOneWidget);
+    expect(find.text('CONNECT'), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('scan-qr-button')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(find.text('SCAN TO PAIR'), findsOneWidget);
 
     // Let the real socket connect settle, then dispose the screen so the
     // session and its periodic timer are torn down.

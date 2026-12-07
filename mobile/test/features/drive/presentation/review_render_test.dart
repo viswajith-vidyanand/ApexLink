@@ -87,6 +87,18 @@ Future<void> _renderReviewShot(
 }
 
 void main() {
+  testWidgets('renders AMOLED Motorsport scan-to-pair launch screen', (tester) async {
+    await _renderReviewShot(
+      tester,
+      'mobile-pairing-scan.png',
+      size: const Size(844, 390),
+      child: DriveScreen(
+        telemetry: DashboardTelemetry.unavailable(),
+        startWithPairing: true,
+      ),
+    );
+  });
+
   testWidgets('renders AMOLED Motorsport phone landscape view without overflow', (tester) async {
     await _renderReviewShot(
       tester,

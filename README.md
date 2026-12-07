@@ -22,7 +22,7 @@
 1. **Install:** Download the **Windows Setup** file above on your PC and the **Android APK** on your phone (iPhone: build from source — see [Download & Install](#download--install)). Put both devices on the same private Wi-Fi.
 2. **Start the bridge:** Open **ApexLink Bridge** on Windows, enter your phone's Wi-Fi IPv4, keep the generated **Session ID**, and click **START BRIDGE** (badge turns green `RUNNING`).
 3. **Enable telemetry:** In Forza Horizon 6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1`, port `20127`.
-4. **Connect & drive:** Open **ApexLink** on your phone, tap the **Link** icon, enter the PC IPv4 from the bridge's `IP … · COPY` chip plus the same Session ID, tap **CONNECT**, pick **GYRO / WHEEL / BUTTONS**, and drive.
+4. **Connect & drive:** Open **ApexLink** on your phone — it opens on the **scan-to-pair** screen. Tap **`SCAN QR CODE`** and point the camera at the bridge's code (or type the PC IPv4 + Session ID manually) and tap **CONNECT**. Pairing hands off to the controller; pick **GYRO / WHEEL / BUTTONS** and drive. (The top-bar back arrow disconnects and returns to the pair screen.)
 
 > Stuck? The [full setup guide](#quick-setup-guide) covers firewall prompts, multiple network adapters, and the optional mini-map capture.
 
@@ -40,6 +40,13 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 ## Snapshots
 
 ### Mobile Controller (Android & iOS)
+
+| Scan-to-Pair Launch Screen (`844×390`) |
+| :---: |
+| ![Scan to Pair](docs/images/mobile-pairing-scan.png) |
+| *The app opens here: tap `SCAN QR CODE` and point the camera at the bridge's pairing code, or enter the laptop IPv4 + Session ID manually. A successful scan/connect hands off to the controller; the top-bar back arrow disconnects and returns here.* |
+
+
 
 | Phone Landscape · Gyro Steering (`844×390`) | Swapped Sides · Touch Wheel (`844×390`) |
 | :---: | :---: |

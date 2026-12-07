@@ -14,6 +14,7 @@ import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/deck_sheet.dart';
+import 'package:sim_racing_controller/features/drive/presentation/pairing_page.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/settings_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
@@ -35,6 +36,7 @@ final class DriveScreen extends StatefulWidget {
     this.settingsStore,
     this.enableMapCapture = true,
     this.defaultHost = '127.0.0.1',
+    this.startWithPairing = false,
     super.key,
   });
 
@@ -50,6 +52,11 @@ final class DriveScreen extends StatefulWidget {
   final DriveSettingsStore? settingsStore;
   final bool enableMapCapture;
   final String defaultHost;
+
+  /// When true the app opens on the scan-to-pair screen and only shows
+  /// the controller after a successful connection (or an explicit
+  /// offline skip when re-opened from the controller).
+  final bool startWithPairing;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -101,6 +108,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _controlsEnabled = true;
   bool _locked = false;
   bool _connecting = false;
+  late bool _pairingVisible = widget.startWithPairing;
+  bool _pairingCanSkip = false;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
 
@@ -199,21 +208,33 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     try {
       if (_controlSession != null) {
         await _disconnect();
-        return;
       }
-      final connection = await showConnectionDialog(
-        context,
-        initialHost: _settings.host,
-        initialSessionId: _settings.sessionId,
-      );
-      if (connection == null || !mounted) return;
-      await _connect(connection);
+      if (!mounted) return;
+      setState(() {
+        _pairingVisible = true;
+        _pairingCanSkip = true;
+      });
     } finally {
       _connecting = false;
     }
   }
 
-  Future<void> _connect(ConnectionSettings settings) async {
+  Future<bool> _connectAndEnter(ConnectionSettings settings) async {
+    if (_connecting) return false;
+    _connecting = true;
+    try {
+      final ok = await _connect(settings);
+      if (ok && mounted) {
+        _recenter();
+        setState(() => _pairingVisible = false);
+      }
+      return ok;
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  Future<bool> _connect(ConnectionSettings settings) async {
     setState(() => _connectionLabel = 'CONNECTING…');
     ControlSession? session;
     Fh6TelemetryClient? client;
@@ -238,7 +259,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         await session.close();
         await client.close();
         await mapClient?.close();
-        return;
+        return false;
       }
       _controlSession = session;
       _telemetryClient = client;
@@ -264,15 +285,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         _latestMapCapture = null;
         _connectionLabel = 'UDP OPEN · SESSION ${settings.sessionId}';
       });
+      return true;
     } on Object catch (error) {
       await session?.close();
       await client?.close();
       await mapClient?.close();
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _connectionLabel = 'CONNECTION ERROR');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not open the connection: $error')),
       );
+      return false;
     }
   }
 
@@ -670,6 +693,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_pairingVisible) {
+      return PairingPage(
+        initialHost: _settings.host,
+        initialSessionId: _settings.sessionId,
+        allowSkip: _pairingCanSkip,
+        onSkip: _pairingCanSkip
+            ? () => setState(() => _pairingVisible = false)
+            : null,
+        onConnect: _connectAndEnter,
+      );
+    }
     final effectiveTelemetry = _effectiveTelemetry();
     return Scaffold(
       backgroundColor: DrivePalette.surface,
