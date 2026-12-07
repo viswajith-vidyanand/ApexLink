@@ -30,6 +30,26 @@ public static class TelemetryStatusJson
                 writer.WriteNumber("speedKph", latest.SpeedMetersPerSecond * 3.6f);
                 writer.WriteNumber("positionX", latest.PositionX);
                 writer.WriteNumber("positionZ", latest.PositionZ);
+
+                if (TryComputeSlip(latest, out var slip))
+                {
+                    writer.WriteBoolean("slip", slip);
+                }
+                else
+                {
+                    writer.WriteNull("slip");
+                }
+
+                writer.WriteBoolean("handbrake", latest.HandBrake > 0);
+
+                if (float.IsFinite(latest.Fuel) && latest.Fuel is >= 0f and <= 1f)
+                {
+                    writer.WriteNumber("fuel", latest.Fuel);
+                }
+                else
+                {
+                    writer.WriteNull("fuel");
+                }
             }
             else
             {
@@ -39,6 +59,9 @@ public static class TelemetryStatusJson
                 writer.WriteNull("speedKph");
                 writer.WriteNull("positionX");
                 writer.WriteNull("positionZ");
+                writer.WriteNull("slip");
+                writer.WriteNull("handbrake");
+                writer.WriteNull("fuel");
             }
 
             writer.WriteEndObject();
@@ -46,5 +69,34 @@ public static class TelemetryStatusJson
         }
 
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static bool TryComputeSlip(Fh6Telemetry telemetry, out bool slip)
+    {
+        float[] ratios =
+        [
+            telemetry.TireSlipRatioFrontLeft,
+            telemetry.TireSlipRatioFrontRight,
+            telemetry.TireSlipRatioRearLeft,
+            telemetry.TireSlipRatioRearRight,
+        ];
+
+        var hasSlip = false;
+        foreach (var ratio in ratios)
+        {
+            if (!float.IsFinite(ratio))
+            {
+                slip = false;
+                return false;
+            }
+
+            if (MathF.Abs(ratio) > 1.0f)
+            {
+                hasSlip = true;
+            }
+        }
+
+        slip = hasSlip;
+        return true;
     }
 }

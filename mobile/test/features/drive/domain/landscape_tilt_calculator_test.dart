@@ -50,5 +50,28 @@ void main() {
         0,
       );
     });
+
+    test('supports upright wheelXY axis and steering inversion', () {
+      final calculator = LandscapeTiltCalculator(
+        neutral: const TiltSample(x: 9.8, y: 0, z: 0),
+        fullLockDegrees: 45,
+        axis: TiltAxis.wheelXY,
+      );
+      expect(
+        calculator.steeringFor(const TiltSample(x: 9.8, y: 9.8, z: 0)),
+        closeTo(1.0, 0.0001),
+      );
+
+      final inverted = LandscapeTiltCalculator(
+        neutral: const TiltSample(x: 9.8, y: 0, z: 0),
+        fullLockDegrees: 45,
+        axis: TiltAxis.wheelXY,
+        invert: true,
+      );
+      expect(
+        inverted.steeringFor(const TiltSample(x: 9.8, y: 9.8, z: 0)),
+        closeTo(-1.0, 0.0001),
+      );
+    });
   });
 }

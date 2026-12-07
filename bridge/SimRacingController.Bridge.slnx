@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SimRacingController.Bridge.Cli/SimRacingController.Bridge.Cli.csproj" />
     <Project Path="src/SimRacingController.Bridge.Core/SimRacingController.Bridge.Core.csproj" />
+    <Project Path="src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj" />
     <Project Path="src/SimRacingController.Bridge.Gamepad/SimRacingController.Bridge.Gamepad.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -4,6 +4,9 @@
 .vs/
 *.user
 
+# Python test tooling
+.venv/
+
 # IDE and OS
 .DS_Store
 Thumbs.db

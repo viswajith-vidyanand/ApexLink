@@ -30,20 +30,22 @@ final class Fh6TelemetryClient {
 
   void _handleEvent(RawSocketEvent event) {
     if (event != RawSocketEvent.read) return;
-    final datagram = _socket.receive();
-    if (datagram == null) return;
-    try {
-      final source = utf8.decode(datagram.data);
-      final decoded = jsonDecode(source);
-      if (decoded is Map<String, dynamic> && decoded['status'] == 'live') {
-        final x = decoded['positionX'];
-        final z = decoded['positionZ'];
-        if (x is num && z is num) _trail.add(x.toDouble(), z.toDouble());
+    while (true) {
+      final datagram = _socket.receive();
+      if (datagram == null) break;
+      try {
+        final source = utf8.decode(datagram.data);
+        final decoded = jsonDecode(source);
+        if (decoded is Map<String, dynamic> && decoded['status'] == 'live') {
+          final x = decoded['positionX'];
+          final z = decoded['positionZ'];
+          if (x is num && z is num) _trail.add(x.toDouble(), z.toDouble());
+        }
+        final telemetry = parseDashboardTelemetry(source, trailPoints: _trail.points);
+        if (telemetry != null) _controller.add(telemetry);
+      } on FormatException {
+        // Malformed datagrams are ignored without stopping the listener.
       }
-      final telemetry = parseDashboardTelemetry(source, trailPoints: _trail.points);
-      if (telemetry != null) _controller.add(telemetry);
-    } on FormatException {
-      // Malformed datagrams are ignored without stopping the listener.
     }
   }
 

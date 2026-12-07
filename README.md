@@ -1,0 +1,187 @@
+<div align="center">
+
+# Sim Racing Controller
+
+**Turn your Android or iPhone into a low-glare landscape steering wheel, analog pedal deck, and live Forza Horizon 6 telemetry instrument — paired over Wi-Fi to a native Windows virtual Xbox 360 bridge.**
+
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![Release Builds](../../actions/workflows/release.yml/badge.svg)](../../actions/workflows/release.yml)
+
+[Download APK & Windows Bridge](#download--install) · [Snapshots](#snapshots) · [Setup Guide](#quick-setup-guide) · [Controls & Safety](#controls--driving-ergonomics) · [Protocols](#architecture--wire-protocols)
+
+</div>
+
+---
+
+## Overview
+
+Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. **Sim Racing Controller** uses a unified **Classic Motorsport Dark** cockpit design built around deep carbon surfaces, FIA crimson braking & shift redlines, racing cobalt throttle & steering telemetry, and crisp multi-segment tachometer LED bars:
+
+- **Ergonomic landscape zones:** Steering owns one side, dynamic crimson **Brake** and cobalt **Throttle** touch columns own the opposite side, and live **Forza Horizon 6** gear/RPM/speed telemetry anchors the center — with one-tap **Swap Sides** for left- or right-hand preference.
+- **Native Windows Virtual Xbox 360 Bridge:** Pairs directly over UDP to emulate a standard Xbox 360 gamepad via **ViGEmBus** (`SimRacingController.Bridge.Desktop`), so Forza Horizon 6 recognizes your phone out of the box without Steam Input hacks.
+- **Truthful live telemetry:** 14-segment tachometer LED array, gear shift pop, `km/h` speed, `SHIFT`, `SLIP`, optional `LIGHTS`, and faded mini-map (`UDP 20130` screen capture or automatic `POS TRAIL` coordinate ribbon). Unknown, stale, or paused states always display `—` rather than misleading zeros.
+- **Unified mobile + desktop aesthetic:** The Windows companion matches the phone app token-for-token with Carbon (`#111318`) chrome, 12-segment FIA tachometer LEDs, boot gauge sweep, dual-instrument FH6/Xbox 360 gauges, tactile press animations, clickable IP copying, and a slide-over `HUD CAPTURE` drawer.
+
+---
+
+## Snapshots
+
+### Mobile Controller (Android & iOS)
+
+| Phone Landscape · Gyro Steering (`844×390`) | Swapped Sides · Touch Wheel (`844×390`) |
+| :---: | :---: |
+| ![Phone Landscape Gyro](docs/images/mobile-phone-landscape.png) | ![Swapped Touch Wheel](docs/images/mobile-swapped-wheel.png) |
+| *Gyro tilt steering (`DEMO DATA`), quick Horizon action deck, unified `GYRO \| WHEEL \| BUTTONS` rail.* | *Pedals swapped left, touch wheel right, live telemetry ribbon, active `SHIFT` and `SLIP` pills.* |
+
+| Compact Phone · Button Steering (`568×320`) | Tablet Landscape (`1024×768`) |
+| :---: | :---: |
+| ![Compact Button Mode](docs/images/mobile-compact-568x320.png) | ![Tablet Touch Wheel](docs/images/mobile-tablet-1024x768.png) |
+| *Holdable Left/Right steering with honest `—` waiting state and full touch targets.* | *Scaled layout cleanly preserved from compact phones up to tablets.* |
+
+### Windows Companion Bridge (`.NET 10` WPF)
+
+| Ready to Pair | Bridge Running (Live Gauges) | Slide-Over HUD Capture Drawer |
+| :---: | :---: | :---: |
+| ![Windows Bridge Ready](docs/images/desktop-bridge-stopped.png) | ![Windows Bridge Running](docs/images/desktop-bridge-running.png) | ![Windows Bridge HUD Capture](docs/images/desktop-bridge-capture.png) |
+| *Minimal connection strip, clickable `IP ... · COPY` chip, and collapsible `LOG` bar.* | *Real-time FH6 telemetry readout alongside live Xbox 360 steer trace, Brake, and Throttle bars.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler tucked cleanly out of sight.* |
+
+---
+
+## Download & Install
+
+> **Download, install, and drive — prebuilt `.exe` and `.apk` installers are published automatically to [GitHub Releases](../../releases) by the [Release Builds](../../actions/workflows/release.yml) workflow on every push to `main` or `v*` tag.**
+
+### Option 1: Direct Download (Recommended)
+
+| Platform | Download | What It Does |
+| :--- | :--- | :--- |
+| **Windows 10/11 (x64) Installer** | **[SimRacingController-Setup-win-x64.exe](../../releases/latest/download/SimRacingController-Setup-win-x64.exe)** | One-click Windows Setup: installs **Sim Racing Bridge** + CLI (no `.NET` install needed), installs the **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** driver *(BSD 3-Clause)* if missing, opens Private Wi-Fi Firewall UDP ports `20127–20128`, and creates Start Menu / Desktop shortcuts. |
+| **Windows 10/11 (x64) Portable** | **[SimRacingController-Bridge-win-x64.exe](../../releases/latest/download/SimRacingController-Bridge-win-x64.exe)** | Standalone single-file Windows `.exe` with zero installation — if ViGEmBus is missing on launch, click the built-in **`GET VIGEMBUS`** button in the app. |
+| **Android Phone / Tablet** | **[SimRacingController-android.apk](../../releases/latest/download/SimRacingController-android.apk)** | Download directly on your Android device, tap to open, and allow **Install unknown apps** when prompted. |
+
+> *Notes: Release workflow `.apk` files use standard Android debug-key signing for direct sideloading (`mobile/android/app/build.gradle.kts` — swap in your own keystore before publishing to Google Play). For **iOS**, build `mobile/` on macOS with Xcode.*
+>
+> **All builds & past versions:** Browse **[Releases](../../releases)** or **[Actions → Release Builds](../../actions/workflows/release.yml)**.
+
+### Option 2: Build from Source
+
+<details>
+<summary>Expand build commands for Windows Bridge (.NET 10) and Mobile APK (Flutter)</summary>
+
+#### Windows Bridge (`.NET 10 SDK` on Windows)
+```powershell
+# Run Desktop GUI directly
+dotnet run --project bridge\src\SimRacingController.Bridge.Desktop\SimRacingController.Bridge.Desktop.csproj -c Release
+
+# Or publish a standalone self-contained folder
+dotnet publish bridge\src\SimRacingController.Bridge.Desktop\SimRacingController.Bridge.Desktop.csproj `
+  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -o dist\windows-bridge
+```
+
+#### Android APK (`Flutter ^3.14` + Android SDK)
+```bash
+cd mobile
+flutter pub get
+flutter build apk --release
+# Output: mobile/build/app/outputs/flutter-apk/app-release.apk
+```
+
+</details>
+
+---
+
+## Quick Setup Guide
+
+Both devices must be on the **same private, trusted Wi-Fi LAN**.
+
+### 1. Start the Windows Bridge
+1. Open **Sim Racing Bridge** from the Start Menu / Desktop (or double-click portable **`SimRacingController-Bridge-win-x64.exe`**).
+2. Click the **`IP ... · COPY`** chip in the top-right to copy your PC's LAN IPv4 (use `↻` if your laptop has multiple network adapters).
+3. Enter your phone's Wi-Fi IPv4 into **PHONE IPv4** and pick a matching numeric **SESSION ID** (`1–4294967295`, default `42`).
+4. Click **`START BRIDGE`**. Confirm the badge turns green (`RUNNING`) and the collapsible log reports `Virtual Xbox 360 controller ready.`
+
+> **Windows Firewall:** **`SimRacingController-Setup-win-x64.exe`** opens Private Wi-Fi **UDP `20127`** (FH6 Data Out) and **UDP `20128`** (phone control) automatically. If using the portable `.exe`, allow those ports on Private networks when prompted.
+
+### 2. Enable Forza Horizon 6 Data Out
+In Forza Horizon 6, navigate to **Settings → HUD and Gameplay → Data Out**:
+- **Data Out:** `On`
+- **Data Out IP Address:** `127.0.0.1`
+- **Data Out IP Port:** `20127` *(avoid ports `5200–5300`, which FH6 uses internally for its outgoing socket)*
+
+### 3. Pair & Drive on Your Phone
+1. Launch **Sim Racing Controller** (locked cleanly in landscape).
+2. Tap the **Link** button (top-left), paste your PC's IPv4, verify the matching **Session ID**, and tap **`CONNECT`**.
+3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), tap the **Settings** gear if you want to **Swap Sides**, invert/calibrate gyro angle (`25°–90°`), and tap the **Lock** icon before grid start to prevent accidental taps mid-corner.
+
+### 4. *(Optional)* Stream In-Game Mini-Map & Headlight Status
+Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, enable **mini-map capture stream** (`UDP 20130`, `4 Hz`), and enter your HUD crop (`X/Y/Width/Height`) + optional headlight indicator pixel (`Light X/Y`), then press **`Test Capture Crop`**. Leaving it off automatically uses the built-in FH6 `POS TRAIL` ribbon.
+
+---
+
+## Controls & Driving Ergonomics
+
+| Feature | Details |
+| :--- | :--- |
+| **3 Steering Modes** | **`GYRO`** (`FLAT TILT X/Z` or `WHEEL TURN X/Y`, `25°–90°` lock, dead zone, steer invert, one-tap `RECENTER`), **`WHEEL`** (multi-touch drag wheel with elastic center return), and **`BUTTONS`** (multi-pointer hold left/right). |
+| **Whole-Region Pedals** | Full vertical **Brake** (FIA crimson) and **Throttle** (racing blue) slide columns with calibrated ticks and leading fill caps — immediate linear travel (`0–100%`), resetting to `0%` on release. |
+| **Customizable Action Deck** | `2–6` configurable quick-hold slots along the bottom (`Forza Race`, `Drift / Clutch`, `Cruise / Explore` presets) plus **Full Pad** access to all 15 Xbox 360 buttons (`A`, `B`, `X`, `Y`, `LB`, `RB`, `LS`, `RS`, `D-Pad`, `View`, `Menu`, `Guide`). |
+| **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |
+| **Settings Persistence** | Last PC/Phone IPv4, `sessionId`, side swap, gyro calibration, action deck slots, and HUD crop coordinates persist locally on both devices. |
+
+> **Security Notice:** `sessionId` is a routing/correlation ID, **not authentication or encryption**. Control (`SRC1`), telemetry JSON, and map capture (`SRM1`) packets travel as plaintext UDP — use this controller strictly on a **private, trusted local Wi-Fi network**.
+
+---
+
+## Architecture & Wire Protocols
+
+```text
++-------------------------------------+       UDP 20128 (SRC1, 32 B @ 60 Hz)       +----------------------------------------+
+|  Mobile App (Flutter: Android/iOS)  | -----------------------------------------> |  Windows Bridge (.NET 10 / WPF or CLI)   |
+|  - Gyro / Touch Wheel / Buttons     |                                            |  - SimRacingController.Bridge.Desktop  |
+|  - Analog Brake & Throttle Columns  |       UDP 20129 (Telemetry JSON @ 20 Hz)   |  - SimRacingController.Bridge.Cli      |
+|  - 15-Button Horizon Action Deck    | <----------------------------------------- |  - Virtual Xbox 360 via ViGEmBus       |
+|  - Live RPM/Gear/Speed + Mini-Map   |       UDP 20130 (SRM1 JPEG Capture @ 4 Hz) |  - 250 ms Fail-Safe Neutralizer        |
++-------------------------------------+ <----------------------------------------- +----------------------------------------+
+                                                                                                   ^
+                                                                                                   | UDP 20127 (FH6 Data Out, 324 B)
+                                                                                                   v
+                                                                                          Forza Horizon 6 (PC)
+```
+
+### Repository Structure
+- `mobile/` — Flutter mobile controller (`control_session.dart`, `fh6_telemetry_client.dart`, `map_capture_client.dart`, `drive_settings.dart`, Classic Motorsport Dark UI & widget/render tests).
+- `bridge/` — .NET 10 solution (`SimRacingController.Bridge.slnx`):
+  - `SimRacingController.Bridge.Core` — `SRC1` & `SRM1` binary codecs, FH6 324-byte parser, freshness/fail-safe evaluators, settings persistence.
+  - `SimRacingController.Bridge.Gamepad` — `VigemVirtualGamepad` (`Nefarius.ViGEm.Client`), `GamepadSmokeRunner`, and `DriveSessionRunner`.
+  - `SimRacingController.Bridge.Desktop` — Classic Motorsport Dark WPF companion (`820×590` minimal instrument UI + GDI crop capture).
+  - `SimRacingController.Bridge.Cli` — Headless CLI (`drive`, `gamepad-smoke`, standalone UDP `20127` monitor).
+  - `SimRacingController.Bridge.Tests` — xUnit unit and UDP loopback integration suite.
+- `protocol/` — Wire specs: [control-v1.md](protocol/control-v1.md), [fh6-data-out-v1.md](protocol/fh6-data-out-v1.md), and [map-capture-v1.md](protocol/map-capture-v1.md).
+- `tools/desktop_smoke.py` — Automated UI Automation (`pywinauto`) desktop smoke & snapshot check.
+- `PRODUCT.md` & `DESIGN.md` — Product specification and **Classic Motorsport Dark** design system.
+
+---
+
+## Verification & Development
+
+### Automated Test Commands
+```powershell
+# 1. .NET Core, Gamepad, and UDP Loopback Suite
+dotnet test bridge\SimRacingController.Bridge.slnx
+
+# 2. Windows Desktop Release Build & UIA Smoke Check
+dotnet build bridge\SimRacingController.Bridge.slnx -c Release
+.venv\Scripts\python.exe tools\desktop_smoke.py
+
+# 3. Flutter Static Analysis & Unit/Widget/Render Tests
+cd mobile
+flutter analyze
+flutter test
+```
+
+### Hardware Verification Notes
+Automated tests verify wire codecs (`SRC1`/`SRM1`), the 324-byte FH6 parser, freshness/fail-safe timing, virtual gamepad input mapping (with test doubles), UDP loopback sessions, Windows Desktop startup + ViGEmBus creation, and Flutter widget/layout rendering. Validate these on your physical hardware once paired:
+1. Open Windows **`joy.cpl`** during `gamepad-smoke` or live `drive` to watch physical Xbox 360 stick/trigger/button movement.
+2. Confirm Forza Horizon 6 gear mapping (`0 -> R`, `1 -> N`, `2+ -> raw - 1`) and your preferred phone gyro orientation (`FLAT TILT` vs `WHEEL TURN`) on track.
+3. Fine-tune `Map X/Y/Width/Height` and `Light X/Y` coordinates in the **`HUD CAPTURE`** drawer for your PC screen resolution and HUD scale.

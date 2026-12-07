@@ -2,6 +2,23 @@ import 'dart:math' as math;
 
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 
+enum TiltAxis {
+  rollXZ('FLAT TILT (X/Z)', 'Tilt phone top/bottom relative to gravity'),
+  wheelXY('WHEEL TURN (X/Y)', 'Turn upright phone like a steering wheel');
+
+  const TiltAxis(this.label, this.description);
+
+  final String label;
+  final String description;
+
+  static TiltAxis fromName(String? name) {
+    for (final value in TiltAxis.values) {
+      if (value.name == name) return value;
+    }
+    return TiltAxis.rollXZ;
+  }
+}
+
 final class TiltSample {
   const TiltSample({required this.x, required this.y, required this.z});
 
@@ -12,24 +29,38 @@ final class TiltSample {
   bool get isFinite => x.isFinite && y.isFinite && z.isFinite;
 }
 
-/// Converts gravity-relative roll into a stable steering angle without
-/// integrating gyroscope velocity. Axis direction is verified per device.
+/// Converts gravity-relative tilt into a stable steering angle without
+/// integrating gyroscope velocity. Supports both flat-tilt (X/Z) and upright
+/// steering-wheel (X/Y) axes plus optional inversion.
 final class LandscapeTiltCalculator {
   const LandscapeTiltCalculator({
     required this.neutral,
     this.fullLockDegrees = 45,
     this.deadZoneDegrees = 0.5,
+    this.axis = TiltAxis.rollXZ,
+    this.invert = false,
   });
 
   final TiltSample neutral;
   final double fullLockDegrees;
   final double deadZoneDegrees;
+  final TiltAxis axis;
+  final bool invert;
 
   double steeringFor(TiltSample sample) {
     if (!neutral.isFinite || !sample.isFinite) return 0.0;
 
-    final neutralAngle = math.atan2(neutral.x, neutral.z);
-    final sampleAngle = math.atan2(sample.x, sample.z);
+    final double neutralAngle;
+    final double sampleAngle;
+    switch (axis) {
+      case TiltAxis.rollXZ:
+        neutralAngle = math.atan2(neutral.x, neutral.z);
+        sampleAngle = math.atan2(sample.x, sample.z);
+      case TiltAxis.wheelXY:
+        neutralAngle = math.atan2(neutral.y, neutral.x);
+        sampleAngle = math.atan2(sample.y, sample.x);
+    }
+
     var deltaDegrees = (sampleAngle - neutralAngle) * 180 / math.pi;
     while (deltaDegrees > 180) {
       deltaDegrees -= 360;
@@ -38,10 +69,12 @@ final class LandscapeTiltCalculator {
       deltaDegrees += 360;
     }
 
-    return gyroSteering(
+    final raw = gyroSteering(
       deltaDegrees,
       fullLockDegrees: fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees,
     );
+    if (raw == 0.0) return 0.0;
+    return invert ? -raw : raw;
   }
 }

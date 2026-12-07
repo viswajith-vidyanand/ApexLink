@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
 final class ConnectionSettings {
   const ConnectionSettings({required this.host, required this.sessionId});
@@ -14,7 +15,7 @@ Future<ConnectionSettings?> showConnectionDialog(
   String initialHost = '127.0.0.1',
   int initialSessionId = 42,
 }) {
-  return showDialog<ConnectionSettings>(
+  return showMotorsportDialog<ConnectionSettings>(
     context: context,
     builder: (context) => _ConnectionDialog(
       initialHost: initialHost,
@@ -65,6 +66,11 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: DrivePalette.pitSlate,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: DrivePalette.gunmetal),
+      ),
       title: const Text('CONNECT TO LAPTOP'),
       content: Form(
         key: _formKey,

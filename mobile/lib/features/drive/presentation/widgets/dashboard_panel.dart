@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
@@ -21,16 +23,44 @@ final class DashboardPanel extends StatelessWidget {
     final speed = telemetry.speedKph;
     final hasSpeed = speed != null && speed.isFinite && speed >= 0;
 
+    final bool? shiftState =
+        telemetry.isLive && !telemetry.isDemo && rpmRatio != null
+        ? rpmRatio >= 0.8
+        : null;
+    final bool? slipState =
+        telemetry.isLive && !telemetry.isDemo ? telemetry.slip : null;
+    final bool? lightsState =
+        telemetry.isLive && !telemetry.isDemo ? telemetry.lights : null;
+    final miniMap = telemetry.miniMap;
+    final mapLabel = !miniMap.visible
+        ? null
+        : miniMap.isDemo
+        ? 'DEMO TRAIL'
+        : miniMap.kind == MiniMapKind.capture &&
+              miniMap.captureBytes != null &&
+              miniMap.captureBytes!.isNotEmpty
+        ? 'CAPTURE MAP'
+        : 'POS TRAIL';
+
+    final statusLabel = telemetry.isDemo
+        ? 'DEMO DATA'
+        : telemetry.isLive
+        ? 'TELEMETRY LIVE'
+        : telemetry.isStale
+        ? 'TELEMETRY STALE'
+        : 'WAITING FOR DRIVE';
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 220;
         return Container(
           decoration: BoxDecoration(
-            color: DrivePalette.asphaltRaised,
-            border: Border.all(color: DrivePalette.mutedInk.withValues(alpha: 0.35)),
-            borderRadius: BorderRadius.circular(4),
+            color: DrivePalette.pitSlate,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(8),
           ),
-          child: ClipRect(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7),
             child: Stack(
               children: <Widget>[
                 _MiniMapLayer(state: telemetry.miniMap),
@@ -46,7 +76,7 @@ final class DashboardPanel extends StatelessWidget {
                                 'FH6 · DASH',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: DrivePalette.mutedInk,
+                                  color: DrivePalette.slateMuted,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1,
@@ -58,48 +88,65 @@ final class DashboardPanel extends StatelessWidget {
                           const SizedBox(width: 6),
                           FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
-                              telemetry.isDemo
-                                  ? 'DEMO DATA'
-                                  : telemetry.isLive
-                                  ? 'TELEMETRY LIVE'
-                                  : telemetry.isStale
-                                  ? 'TELEMETRY STALE'
-                                  : 'WAITING FOR DRIVE',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: telemetry.isLive
-                                    ? DrivePalette.ink
-                                    : DrivePalette.amber,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
+                            child: AnimatedDefaultTextStyle(
+                              duration: DriveMotion.duration(context, 150),
+                              style: DefaultTextStyle.of(context).style
+                                  .copyWith(
+                                    color: telemetry.isLive
+                                        ? DrivePalette.racingBlue
+                                        : DrivePalette.cautionAmber,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.7,
+                                  ),
+                              child: Text(statusLabel, maxLines: 1),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 9),
-                      _RevBand(
+                      const SizedBox(height: 8),
+                      _RevLedBand(
                         key: const ValueKey<String>('rev-band'),
                         value: rpmRatio,
                       ),
-                      const SizedBox(height: 5),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              color: DrivePalette.ink,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                      const SizedBox(height: 6),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    color: DrivePalette.pitWhite,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          if (mapLabel != null) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Text(
+                              mapLabel,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: DrivePalette.slateMuted,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       Expanded(
                         child: FittedBox(
@@ -110,19 +157,61 @@ final class DashboardPanel extends StatelessWidget {
                               Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: <Widget>[
-                                  Text(
-                                    telemetry.gear ?? '—',
-                                    style: const TextStyle(
-                                      color: DrivePalette.ink,
-                                      fontSize: 64,
-                                      height: 0.9,
-                                      fontWeight: FontWeight.w800,
+                                  TweenAnimationBuilder<double>(
+                                    key: ValueKey<String?>(
+                                      'gear-${telemetry.gear}',
+                                    ),
+                                    tween: Tween<double>(
+                                      begin: telemetry.gear == null
+                                          ? 1.0
+                                          : 1.09,
+                                      end: 1.0,
+                                    ),
+                                    duration: DriveMotion.duration(
+                                      context,
+                                      180,
+                                    ),
+                                    curve: DriveMotion.easeOut,
+                                    builder: (context, scale, child) {
+                                      return Transform.scale(
+                                        scale: scale,
+                                        child: child,
+                                      );
+                                    },
+                                    child: Text(
+                                      telemetry.gear ?? '—',
+                                      style: TextStyle(
+                                        color: shiftState == true
+                                            ? DrivePalette.racingCrimson
+                                            : DrivePalette.pitWhite,
+                                        fontSize: 64,
+                                        height: 0.9,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(height: 3),
+                                  AnimatedContainer(
+                                    duration: DriveMotion.duration(
+                                      context,
+                                      130,
+                                    ),
+                                    width: 28,
+                                    height: 2.5,
+                                    decoration: BoxDecoration(
+                                      color: telemetry.gear == null
+                                          ? DrivePalette.gunmetal
+                                          : shiftState == true
+                                          ? DrivePalette.racingCrimson
+                                          : DrivePalette.racingBlue,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
                                   const Text(
                                     'GEAR',
                                     style: TextStyle(
-                                      color: DrivePalette.mutedInk,
+                                      color: DrivePalette.slateMuted,
                                       fontSize: 9,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1.5,
@@ -138,16 +227,20 @@ final class DashboardPanel extends StatelessWidget {
                                   Text(
                                     hasSpeed ? speed.round().toString() : '—',
                                     style: const TextStyle(
-                                      color: DrivePalette.ink,
+                                      color: DrivePalette.pitWhite,
                                       fontSize: 30,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: <FontFeature>[
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                   const Text(
                                     'km/h',
                                     style: TextStyle(
-                                      color: DrivePalette.mutedInk,
+                                      color: DrivePalette.slateMuted,
                                       fontSize: 10,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
@@ -162,14 +255,23 @@ final class DashboardPanel extends StatelessWidget {
                         alignment: WrapAlignment.center,
                         children: <Widget>[
                           _Indicator(
-                            label: 'SHIFT',
-                            active: rpmRatio != null &&
-                                rpmRatio >= 0.8 &&
-                                telemetry.isLive &&
-                                !telemetry.isDemo,
+                            name: 'SHIFT',
+                            state: shiftState,
+                            activeColor: DrivePalette.racingCrimson,
+                            activeInk: DrivePalette.pitWhite,
                           ),
-                          const _Indicator(label: 'SLIP —'),
-                          const _Indicator(label: 'LIGHTS —'),
+                          _Indicator(
+                            name: 'SLIP',
+                            state: slipState,
+                            activeColor: DrivePalette.cautionAmber,
+                            activeInk: DrivePalette.carbon,
+                          ),
+                          _Indicator(
+                            name: 'LIGHTS',
+                            state: lightsState,
+                            activeColor: DrivePalette.racingBlue,
+                            activeInk: DrivePalette.pitWhite,
+                          ),
                         ],
                       ),
                     ],
@@ -191,64 +293,144 @@ final class DashboardPanel extends StatelessWidget {
   }
 }
 
-final class _RevBand extends StatelessWidget {
-  const _RevBand({required this.value, super.key});
+final class _RevLedBand extends StatelessWidget {
+  const _RevLedBand({required this.value, super.key});
 
   final double? value;
 
   @override
   Widget build(BuildContext context) {
+    final target = value ?? 0.0;
     return Semantics(
       label: value == null
           ? 'Engine RPM unavailable'
           : 'Engine RPM ${(value! * 100).round()} percent',
-      child: Container(
-        height: 13,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          border: Border.all(color: DrivePalette.mutedInk),
-          color: DrivePalette.asphalt,
-        ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: value ?? 0,
-            child: ColoredBox(
-              color: (value ?? 0) >= 0.8 ? DrivePalette.amber : DrivePalette.ink,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: target),
+        duration: DriveMotion.duration(context, 65),
+        curve: DriveMotion.easeOut,
+        builder: (context, animatedRatio, _) {
+          const segmentCount = 14;
+          final clamped = animatedRatio.clamp(0.0, 1.0);
+          final exactLit = clamped * segmentCount;
+          return Container(
+            height: 15,
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.5),
+            decoration: BoxDecoration(
+              border: Border.all(color: DrivePalette.gunmetal),
+              borderRadius: BorderRadius.circular(4),
+              color: DrivePalette.trackWell,
             ),
-          ),
-        ),
+            child: Row(
+              children: <Widget>[
+                for (var i = 0; i < segmentCount; i++) ...<Widget>[
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: _segmentColor(i, exactLit, segmentCount),
+                        borderRadius: BorderRadius.circular(1.5),
+                      ),
+                    ),
+                  ),
+                  if (i != segmentCount - 1) const SizedBox(width: 2),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
+  }
+
+  static Color _segmentColor(int index, double exactLit, int count) {
+    final baseColor = index >= count - 2
+        ? DrivePalette.racingCrimson
+        : index >= count - 4
+        ? DrivePalette.cautionAmber
+        : index >= count - 7
+        ? DrivePalette.pitWhite
+        : DrivePalette.racingBlue;
+    final coverage = (exactLit - index).clamp(0.0, 1.0);
+    if (coverage <= 0.01) {
+      return const Color(0xFF191D26);
+    }
+    return Color.lerp(const Color(0xFF191D26), baseColor, coverage)!;
   }
 }
 
 final class _Indicator extends StatelessWidget {
-  const _Indicator({required this.label, this.active = false});
+  const _Indicator({
+    required this.name,
+    required this.state,
+    required this.activeColor,
+    required this.activeInk,
+  });
 
-  final String label;
-  final bool active;
+  final String name;
+  final bool? state;
+  final Color activeColor;
+  final Color activeInk;
 
   @override
   Widget build(BuildContext context) {
+    final known = state != null;
+    final active = state == true;
+    final text = known ? name : '$name —';
+    final semantic =
+        known ? '$name ${active ? 'on' : 'off'}' : '$name unavailable';
+
     return Semantics(
-      label: label == 'SHIFT' ? 'SHIFT ${active ? 'on' : 'off'}' : label,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        decoration: BoxDecoration(
-          color: active ? DrivePalette.amber : DrivePalette.asphalt,
-          border: Border.all(
-            color: active ? DrivePalette.ink : DrivePalette.mutedInk,
-            width: active ? 2 : 1,
+      label: semantic,
+      child: AnimatedScale(
+        scale: active ? 1.04 : 1.0,
+        duration: DriveMotion.duration(context, 130),
+        curve: DriveMotion.easeOut,
+        child: AnimatedContainer(
+          duration: DriveMotion.duration(context, 150),
+          curve: DriveMotion.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          decoration: BoxDecoration(
+            color: active ? activeColor : DrivePalette.trackWell,
+            border: Border.all(
+              color: active
+                  ? DrivePalette.pitWhite
+                  : known
+                  ? DrivePalette.pitWhite.withValues(alpha: 0.45)
+                  : DrivePalette.gunmetal,
+              width: active ? 1.5 : 1,
+            ),
+            borderRadius: BorderRadius.circular(4),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? DrivePalette.asphalt : DrivePalette.mutedInk,
-            fontSize: 9,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 0.7,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active
+                      ? activeInk
+                      : known
+                      ? DrivePalette.slateMuted
+                      : DrivePalette.gunmetal,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                text,
+                style: TextStyle(
+                  color: active
+                      ? activeInk
+                      : known
+                      ? DrivePalette.pitWhite
+                      : DrivePalette.slateMuted,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -263,44 +445,48 @@ final class _MiniMapLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final captureBytes = state.captureBytes;
+    final isCapture =
+        state.kind == MiniMapKind.capture &&
+        captureBytes != null &&
+        captureBytes.isNotEmpty;
+
     return Positioned.fill(
       child: IgnorePointer(
         child: AnimatedOpacity(
           opacity: state.visible ? 1 : 0,
-          duration: const Duration(milliseconds: 250),
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0.18,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) => const RadialGradient(
-                      colors: <Color>[Colors.white, Colors.transparent],
-                      stops: <double>[0.35, 1],
-                    ).createShader(bounds),
-                    child: CustomPaint(painter: _TrailPainter(state.points)),
-                  ),
-                ),
-              ),
-              if (state.isDemo)
-                const Positioned(
-                  left: 12,
-                  bottom: 44,
-                  child: Text(
-                    'DEMO TRAIL',
-                    style: TextStyle(
-                      color: DrivePalette.mutedInk,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-            ],
+          duration: DriveMotion.duration(context, 250),
+          child: Opacity(
+            opacity: isCapture ? 0.24 : 0.22,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const RadialGradient(
+                colors: <Color>[Colors.white, Colors.transparent],
+                stops: <double>[0.35, 1],
+              ).createShader(bounds),
+              child: isCapture
+                  ? _CaptureImage(bytes: captureBytes)
+                  : CustomPaint(painter: _TrailPainter(state.points)),
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+final class _CaptureImage extends StatelessWidget {
+  const _CaptureImage({required this.bytes});
+
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.memory(
+      bytes,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
     );
   }
 }
@@ -325,11 +511,17 @@ final class _TrailPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = DrivePalette.ink
+        ..color = DrivePalette.racingBlue
         ..style = PaintingStyle.stroke
         ..strokeWidth = 5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
+    );
+    final last = points.last;
+    canvas.drawCircle(
+      Offset(last.dx * size.width, last.dy * size.height),
+      4,
+      Paint()..color = DrivePalette.pitWhite,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 enum MiniMapKind { trail, capture }
@@ -8,6 +9,7 @@ final class MiniMapState {
     required this.points,
     required this.visible,
     required this.isDemo,
+    this.captureBytes,
   });
 
   factory MiniMapState.demoTrail() => const MiniMapState(
@@ -25,6 +27,14 @@ final class MiniMapState {
     isDemo: true,
   );
 
+  factory MiniMapState.capture(Uint8List bytes) => MiniMapState(
+    kind: MiniMapKind.capture,
+    points: const <Offset>[],
+    visible: bytes.isNotEmpty,
+    isDemo: false,
+    captureBytes: bytes,
+  );
+
   factory MiniMapState.unavailable() => const MiniMapState(
     kind: MiniMapKind.trail,
     points: <Offset>[],
@@ -36,6 +46,7 @@ final class MiniMapState {
   final List<Offset> points;
   final bool visible;
   final bool isDemo;
+  final Uint8List? captureBytes;
 }
 
 final class DashboardTelemetry {
@@ -47,6 +58,10 @@ final class DashboardTelemetry {
     required this.isLive,
     required this.isDemo,
     this.isStale = false,
+    this.slip,
+    this.handbrake,
+    this.lights,
+    this.fuel,
     required this.miniMap,
   });
 
@@ -57,6 +72,10 @@ final class DashboardTelemetry {
     speedKph: 186,
     isLive: false,
     isDemo: true,
+    slip: null,
+    handbrake: null,
+    lights: null,
+    fuel: null,
     miniMap: MiniMapState.demoTrail(),
   );
 
@@ -67,6 +86,10 @@ final class DashboardTelemetry {
     speedKph: null,
     isLive: false,
     isDemo: false,
+    slip: null,
+    handbrake: null,
+    lights: null,
+    fuel: null,
     miniMap: MiniMapState.unavailable(),
   );
 
@@ -77,5 +100,30 @@ final class DashboardTelemetry {
   final bool isLive;
   final bool isDemo;
   final bool isStale;
+  final bool? slip;
+  final bool? handbrake;
+  final bool? lights;
+  final double? fuel;
   final MiniMapState miniMap;
+
+  DashboardTelemetry copyWith({
+    bool? lights,
+    bool clearLights = false,
+    MiniMapState? miniMap,
+  }) {
+    return DashboardTelemetry(
+      rpm: rpm,
+      maxRpm: maxRpm,
+      gear: gear,
+      speedKph: speedKph,
+      isLive: isLive,
+      isDemo: isDemo,
+      isStale: isStale,
+      slip: slip,
+      handbrake: handbrake,
+      lights: clearLights ? null : (lights ?? this.lights),
+      fuel: fuel,
+      miniMap: miniMap ?? this.miniMap,
+    );
+  }
 }

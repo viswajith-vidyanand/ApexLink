@@ -22,6 +22,10 @@ DashboardTelemetry? parseDashboardTelemetry(
         isLive: false,
         isDemo: false,
         isStale: status == 'stale',
+        slip: null,
+        handbrake: null,
+        lights: null,
+        fuel: null,
         miniMap: MiniMapState.unavailable(),
       );
     }
@@ -33,6 +37,10 @@ DashboardTelemetry? parseDashboardTelemetry(
       speedKph: _finiteNumber(decoded['speedKph']),
       isLive: true,
       isDemo: false,
+      slip: _optionalBool(decoded['slip']),
+      handbrake: _optionalBool(decoded['handbrake']),
+      lights: _optionalBool(decoded['lights']),
+      fuel: _unitNumber(decoded['fuel']),
       miniMap: MiniMapState(
         kind: MiniMapKind.trail,
         points: List<Offset>.unmodifiable(trailPoints),
@@ -52,3 +60,11 @@ double? _finiteNumber(Object? value) {
   final result = value.toDouble();
   return result.isFinite ? result : null;
 }
+
+double? _unitNumber(Object? value) {
+  final result = _finiteNumber(value);
+  if (result == null || result < 0 || result > 1) return null;
+  return result;
+}
+
+bool? _optionalBool(Object? value) => value is bool ? value : null;

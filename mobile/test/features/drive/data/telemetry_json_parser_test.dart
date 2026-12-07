@@ -6,7 +6,7 @@ void main() {
     final telemetry = parseDashboardTelemetry(
       '{"type":"telemetry","status":"live","timestampMs":123,'
       '"rpm":6850.0,"maxRpm":8000.0,"gear":"4","speedKph":186.2,'
-      '"positionX":10.0,"positionZ":20.0}',
+      '"positionX":10.0,"positionZ":20.0,"slip":true,"handbrake":false,"fuel":0.6}',
       trailPoints: const <Offset>[Offset(0.1, 0.8), Offset(0.8, 0.2)],
     );
 
@@ -17,6 +17,9 @@ void main() {
     expect(telemetry.speedKph, closeTo(186.2, 0.001));
     expect(telemetry.isLive, isTrue);
     expect(telemetry.isDemo, isFalse);
+    expect(telemetry.slip, isTrue);
+    expect(telemetry.handbrake, isFalse);
+    expect(telemetry.fuel, closeTo(0.6, 0.001));
     expect(telemetry.miniMap.visible, isTrue);
     expect(telemetry.miniMap.isDemo, isFalse);
   });
@@ -25,7 +28,7 @@ void main() {
     final telemetry = parseDashboardTelemetry(
       '{"type":"telemetry","status":"stale","timestampMs":123,'
       '"rpm":6850.0,"maxRpm":8000.0,"gear":"4","speedKph":186.2,'
-      '"positionX":10.0,"positionZ":20.0}',
+      '"positionX":10.0,"positionZ":20.0,"slip":true,"handbrake":true}',
       trailPoints: const <Offset>[],
     );
 
@@ -35,6 +38,8 @@ void main() {
     expect(telemetry.rpm, isNull);
     expect(telemetry.gear, isNull);
     expect(telemetry.speedKph, isNull);
+    expect(telemetry.slip, isNull);
+    expect(telemetry.handbrake, isNull);
     expect(telemetry.miniMap.visible, isFalse);
   });
 

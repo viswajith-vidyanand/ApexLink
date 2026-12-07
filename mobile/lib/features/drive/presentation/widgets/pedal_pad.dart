@@ -23,8 +23,9 @@ final class PedalsPanel extends StatelessWidget {
         Expanded(
           child: PedalPad(
             label: 'BRAKE',
-            color: DrivePalette.critical,
-            foreground: DrivePalette.asphalt,
+            color: DrivePalette.racingCrimson,
+            restColor: DrivePalette.racingCrimsonDeep,
+            foreground: DrivePalette.pitWhite,
             enabled: enabled,
             resetGeneration: resetGeneration,
             onChanged: onBrakeChanged,
@@ -34,8 +35,9 @@ final class PedalsPanel extends StatelessWidget {
         Expanded(
           child: PedalPad(
             label: 'THROTTLE',
-            color: DrivePalette.route,
-            foreground: DrivePalette.ink,
+            color: DrivePalette.racingBlue,
+            restColor: DrivePalette.racingBlueDeep,
+            foreground: DrivePalette.pitWhite,
             enabled: enabled,
             resetGeneration: resetGeneration,
             onChanged: onThrottleChanged,
@@ -51,6 +53,7 @@ final class PedalPad extends StatefulWidget {
     required this.label,
     required this.color,
     required this.foreground,
+    this.restColor,
     this.onChanged,
     this.enabled = true,
     this.resetGeneration = 0,
@@ -59,6 +62,7 @@ final class PedalPad extends StatefulWidget {
 
   final String label;
   final Color color;
+  final Color? restColor;
   final Color foreground;
   final ValueChanged<double>? onChanged;
   final bool enabled;
@@ -107,6 +111,9 @@ class _PedalPadState extends State<PedalPad> {
   @override
   Widget build(BuildContext context) {
     final percentage = (_value * 100).round();
+    final engaged = _activePointer != null || _value > 0;
+    final restSurface = widget.restColor ?? widget.color.withValues(alpha: 0.32);
+
     return Semantics(
       slider: true,
       label: widget.label,
@@ -117,7 +124,8 @@ class _PedalPadState extends State<PedalPad> {
       onDecrease: () => _adjust(-0.05),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 110 || constraints.maxHeight < 230;
+          final compact =
+              constraints.maxWidth < 110 || constraints.maxHeight < 230;
           return Listener(
             behavior: HitTestBehavior.opaque,
             onPointerDown: (event) {
@@ -128,72 +136,110 @@ class _PedalPadState extends State<PedalPad> {
             onPointerMove: (event) => _update(event, constraints.maxHeight),
             onPointerUp: _release,
             onPointerCancel: _release,
-            child: Container(
-              padding: EdgeInsets.all(compact ? 8 : 14),
-              decoration: BoxDecoration(
-                color: widget.color,
-                border: Border.all(color: DrivePalette.ink, width: 2),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Stack(
-                children: <Widget>[
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: FractionallySizedBox(
-                      widthFactor: 1,
-                      heightFactor: _value,
-                      child: const ColoredBox(color: Color(0x24FFFFFF)),
-                    ),
+            child: AnimatedScale(
+              scale: engaged ? 0.985 : 1.0,
+              duration: DriveMotion.duration(context, 75),
+              curve: DriveMotion.easeOut,
+              child: AnimatedContainer(
+                duration: DriveMotion.duration(context, 100),
+                curve: DriveMotion.easeOut,
+                decoration: BoxDecoration(
+                  color: restSurface,
+                  border: Border.all(
+                    color: engaged
+                        ? widget.foreground
+                        : widget.color.withValues(alpha: 0.72),
+                    width: engaged ? 2.5 : 1.5,
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6.5),
+                  child: Stack(
                     children: <Widget>[
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: widget.foreground,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.8,
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _PedalScalePainter(
+                            tickColor: widget.foreground.withValues(alpha: 0.22),
                           ),
                         ),
                       ),
-                      if (!compact)
-                        Text(
-                          'SLIDE · RELEASE = 0',
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: widget.foreground,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      const Spacer(),
                       Align(
-                        alignment: Alignment.centerRight,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            '$percentage%',
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: widget.foreground,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
+                        alignment: Alignment.bottomCenter,
+                        child: AnimatedFractionallySizedBox(
+                          duration: DriveMotion.duration(context, 48),
+                          curve: DriveMotion.easeOut,
+                          widthFactor: 1,
+                          heightFactor: _value,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: widget.color,
+                              border: _value > 0.01
+                                  ? Border(
+                                      top: BorderSide(
+                                        color: widget.foreground,
+                                        width: 2.5,
+                                      ),
+                                    )
+                                  : null,
                             ),
                           ),
                         ),
                       ),
+                      Padding(
+                        padding: EdgeInsets.all(compact ? 8 : 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: widget.foreground,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.9,
+                                ),
+                              ),
+                            ),
+                            if (!compact)
+                              Text(
+                                'SLIDE · RELEASE = 0',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: widget.foreground.withValues(alpha: 0.76),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            const Spacer(),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '$percentage%',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: widget.foreground,
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           );
@@ -201,4 +247,29 @@ class _PedalPadState extends State<PedalPad> {
       ),
     );
   }
+}
+
+final class _PedalScalePainter extends CustomPainter {
+  const _PedalScalePainter({required this.tickColor});
+
+  final Color tickColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = tickColor
+      ..strokeWidth = 1.2;
+    for (final fraction in const <double>[0.25, 0.5, 0.75]) {
+      final y = size.height * fraction;
+      canvas.drawLine(
+        Offset(size.width - 14, y),
+        Offset(size.width, y),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PedalScalePainter oldDelegate) =>
+      oldDelegate.tickColor != tickColor;
 }

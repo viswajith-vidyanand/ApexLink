@@ -24,6 +24,33 @@ public sealed class TelemetryStatusJsonTests
         Assert.Equal(186.2, root.GetProperty("speedKph").GetDouble(), precision: 1);
         Assert.Equal(10, root.GetProperty("positionX").GetSingle());
         Assert.Equal(20, root.GetProperty("positionZ").GetSingle());
+        Assert.False(root.GetProperty("slip").GetBoolean());
+        Assert.False(root.GetProperty("handbrake").GetBoolean());
+        Assert.Equal(0.5, root.GetProperty("fuel").GetDouble(), precision: 2);
+    }
+
+    [Fact]
+    public void LiveStatusDetectsTireSlipAndHandbrakeAndDiscardsNonFiniteSlip()
+    {
+        var slipping = SampleTelemetry() with
+        {
+            TireSlipRatioRearLeft = -1.25f,
+            HandBrake = 200,
+        };
+        var slippingJson = TelemetryStatusJson.Serialize(slipping, Fh6TelemetryFreshness.Live);
+        using var slippingDoc = JsonDocument.Parse(slippingJson);
+        Assert.True(slippingDoc.RootElement.GetProperty("slip").GetBoolean());
+        Assert.True(slippingDoc.RootElement.GetProperty("handbrake").GetBoolean());
+
+        var nanSlip = SampleTelemetry() with
+        {
+            TireSlipRatioFrontLeft = float.NaN,
+            Fuel = float.PositiveInfinity,
+        };
+        var nanJson = TelemetryStatusJson.Serialize(nanSlip, Fh6TelemetryFreshness.Live);
+        using var nanDoc = JsonDocument.Parse(nanJson);
+        Assert.Equal(JsonValueKind.Null, nanDoc.RootElement.GetProperty("slip").ValueKind);
+        Assert.Equal(JsonValueKind.Null, nanDoc.RootElement.GetProperty("fuel").ValueKind);
     }
 
     [Theory]
@@ -43,6 +70,9 @@ public sealed class TelemetryStatusJsonTests
         Assert.Equal(JsonValueKind.Null, root.GetProperty("speedKph").ValueKind);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("positionX").ValueKind);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("positionZ").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("slip").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("handbrake").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("fuel").ValueKind);
     }
 
     private static Fh6Telemetry SampleTelemetry() => new(

@@ -1,0 +1,174 @@
+name: Release Builds
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag name (defaults to 'latest')"
+        required: false
+        default: "latest"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Test and build Android APK
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build apk --release
+
+      - name: Stage Android APK
+        run: |
+          mkdir -p dist
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk dist/SimRacingController-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimRacingController-android-apk
+          path: dist/SimRacingController-android.apk
+
+  windows-bridge:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run .NET tests
+        run: dotnet test bridge/SimRacingController.Bridge.slnx
+
+      - name: Publish self-contained Windows Bridge EXEs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path dist/windows-bridge | Out-Null
+          dotnet publish bridge/src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o dist/windows-bridge
+          dotnet publish bridge/src/SimRacingController.Bridge.Cli/SimRacingController.Bridge.Cli.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -o dist/windows-bridge
+          Copy-Item dist/windows-bridge/SimRacingController.Bridge.Desktop.exe dist/SimRacingController-Bridge-win-x64.exe -Force
+
+      - name: Download and verify official ViGEmBus driver installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+          $target = 'dist/windows-bridge/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $target
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $target).Hash.ToUpperInvariant()
+          $expected = '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A'
+          if ($actual -ne $expected) {
+            throw "ViGEmBus SHA256 mismatch! Expected $expected but got $actual."
+          }
+
+      - name: Build Windows Setup EXE with Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $defaultPath = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (Test-Path $defaultPath) {
+              $iscc = $defaultPath
+            }
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress | Out-Null
+            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          }
+          $rawVer = '${{ github.ref_name }}'
+          $appVer = if ($rawVer -match '^v(\d+\.\d+\.\d+)') { $Matches[1] } else { '0.1.0' }
+          & $iscc "/DAppVersion=$appVer" installer/SimRacingController.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimRacingController-Setup-win-x64
+          path: dist/SimRacingController-Setup-win-x64.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimRacingController-Bridge-win-x64
+          path: dist/SimRacingController-Bridge-win-x64.exe
+
+  publish-release:
+    needs: [android-apk, windows-bridge]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Resolve release metadata and update rolling latest tag on branch builds
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "title=Sim Racing Controller ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            TAG="${{ github.event.inputs.release_tag }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="latest"
+            fi
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "title=Sim Racing Controller ($TAG)" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -f "$TAG" "${{ github.sha }}"
+            git push --force origin "refs/tags/$TAG"
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.title }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ### Quick Download — Install & Play
+
+            1. **Windows PC:** Download **`SimRacingController-Setup-win-x64.exe`** and run the installer (bundles the app, Windows Firewall UDP rules, and ViGEmBus driver setup) — or grab **`SimRacingController-Bridge-win-x64.exe`** to run portable without installing.
+            2. **Android Phone:** Download **`SimRacingController-android.apk`** on your phone, tap to install, and allow **Install unknown apps** if prompted.
+            3. Connect both devices to the same private Wi-Fi, enable **Forza Horizon 6 Data Out** (`127.0.0.1:20127`), match Session IDs, and drive.
+          files: |
+            artifacts/SimRacingController-Setup-win-x64/SimRacingController-Setup-win-x64.exe
+            artifacts/SimRacingController-Bridge-win-x64/SimRacingController-Bridge-win-x64.exe
+            artifacts/SimRacingController-android-apk/SimRacingController-android.apk

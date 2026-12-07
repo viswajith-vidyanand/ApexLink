@@ -1,0 +1,17 @@
+using SimRacingController.Bridge.Core.Telemetry;
+
+namespace SimRacingController.Bridge.Core.Drive;
+
+public sealed record DriveSessionSnapshot(
+    ulong ControlPacketsAccepted,
+    ulong ControlPacketsIgnored,
+    double Steering,
+    double Throttle,
+    double Brake,
+    uint Buttons,
+    bool ControlsNeutral,
+    Fh6TelemetryFreshness TelemetryState,
+    float? Rpm,
+    string? Gear,
+    float? SpeedKph,
+    ulong MapFramesSent);

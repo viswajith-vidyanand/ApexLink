@@ -106,7 +106,7 @@ A successful CLI exit proves that ViGEm accepted creation/report/disconnect call
 
 ## Manual `drive` session
 
-Start the combined controller and dashboard bridge on the private laptop network:
+Start the combined controller and dashboard bridge on the private laptop network via the desktop companion (`SimRacingController.Bridge.Desktop`) or CLI:
 
 ```powershell
 dotnet run --project 'bridge\src\SimRacingController.Bridge.Cli\SimRacingController.Bridge.Cli.csproj' -- drive <phoneIp> <sessionId>
@@ -117,8 +117,9 @@ dotnet run --project 'bridge\src\SimRacingController.Bridge.Cli\SimRacingControl
 - UDP `20128`: phone SRC1 control frames to the laptop.
 - UDP `20127`: FH6 Data Out to the laptop. Configure **Settings > HUD and Gameplay > Data Out** with IP `127.0.0.1` and port `20127`; avoid ports `5200-5300`.
 - UDP `20129`: laptop dashboard JSON to the phone, throttled to at most 20 messages per second.
+- UDP `20130`: optional cropped mini-map & calibrated HUD indicator stream (`SRM1 v1`, 4 Hz, documented in [map-capture-v1.md](map-capture-v1.md)).
 
-The dashboard message has `type: "telemetry"`, `status` of `live`, `paused`, `stale`, or `unavailable`, and `timestampMs`. Live messages include numeric `rpm`, `maxRpm`, `speedKph`, `positionX`, and `positionZ`, plus the formatted `gear`. Every value except `type`, `status`, and `timestampMs` is `null` when status is not live, so stale telemetry cannot masquerade as a current zero reading.
+The dashboard message has `type: "telemetry"`, `status` of `live`, `paused`, `stale`, or `unavailable`, and `timestampMs`. Live messages include numeric `rpm`, `maxRpm`, `speedKph`, `positionX`, `positionZ`, optional `fuel`, boolean `handbrake`, derived boolean `slip` (true when any finite tire slip ratio magnitude exceeds `1.0`), and formatted `gear`. Every value except `type`, `status`, and `timestampMs` is `null` when status is not live, so stale telemetry cannot masquerade as a current zero reading.
 
 Wrong-session and older/duplicate control packets are ignored. Controls neutralize after 250 ms without a newer valid frame and again on Ctrl+C/disposal. FH6 and GUI behavior still require physical verification.
 
