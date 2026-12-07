@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <ProjectReference Include="..\SimRacingController.Bridge.Core\SimRacingController.Bridge.Core.csproj" />
     <ProjectReference Include="..\SimRacingController.Bridge.Gamepad\SimRacingController.Bridge.Gamepad.csproj" />
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />

@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion data is used to turn your phone into a steering wheel.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Camera access is used to scan the ApexLink pairing QR code on your PC.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Local network access connects your phone to Forza and the Windows controller bridge.</string>
 	<key>UIRequiresPersistentWiFi</key>

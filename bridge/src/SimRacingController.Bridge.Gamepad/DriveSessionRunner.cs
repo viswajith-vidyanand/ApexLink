@@ -114,6 +114,10 @@ public static class DriveSessionRunner
         var telemetryReceive = telemetrySocket.ReceiveAsync(cancellationToken).AsTask();
         var tickDelay = Task.Delay(50, cancellationToken);
         Task<byte[]?>? mapCaptureTask = null;
+        // QR pairing: the first valid-session control packet teaches us the
+        // phone's real source IP (used for telemetry return traffic); after
+        // that, only that source is accepted for this session.
+        IPAddress? pairedPhoneAddress = null;
 
         while (true)
         {
@@ -125,10 +129,23 @@ public static class DriveSessionRunner
             if (completed == controlReceive)
             {
                 var result = await controlReceive.ConfigureAwait(false);
-                if (result.RemoteEndPoint.Address.Equals(phoneTelemetryEndpoint.Address) &&
+                var sourceAddress = result.RemoteEndPoint.Address;
+                var sourceAllowed =
+                    pairedPhoneAddress is null || sourceAddress.Equals(pairedPhoneAddress);
+                if (sourceAllowed &&
                     ControlFrameV1Codec.TryDecode(result.Buffer, out var frame, out _) &&
                     input.TryAccept(frame!))
                 {
+                    if (pairedPhoneAddress is null)
+                    {
+                        pairedPhoneAddress = sourceAddress;
+                        phoneTelemetryEndpoint =
+                            new IPEndPoint(sourceAddress, phoneTelemetryEndpoint.Port);
+                        phoneMapEndpoint =
+                            new IPEndPoint(sourceAddress, phoneMapEndpoint.Port);
+                        Report($"Paired phone {sourceAddress} (telemetry will be sent here).");
+                    }
+
                     gamepad.Submit(frame!);
                     acceptedPackets++;
                     lastSteering = frame!.Steering;

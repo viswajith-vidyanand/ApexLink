@@ -231,6 +231,12 @@
                             Visibility="Collapsed"
                             Click="CycleIp_Click"
                             AutomationProperties.Name="Cycle laptop IPv4 address"/>
+                    <Button x:Name="PairQrButton"
+                            Style="{StaticResource PillButton}"
+                            Content="PAIR BY QR"
+                            Margin="0,0,8,0"
+                            Click="TogglePair_Click"
+                            AutomationProperties.Name="Show pairing QR code"/>
                     <Button x:Name="CaptureToggleButton"
                             Style="{StaticResource PillButton}"
                             Content="HUD CAPTURE"
@@ -573,6 +579,29 @@
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- QR Pairing Overlay -->
+        <Grid x:Name="PairOverlay" Visibility="Collapsed">
+            <Border Background="#B007080C" MouseDown="PairBackdrop_MouseDown"/>
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="360"
+                    Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}"
+                    BorderThickness="1" CornerRadius="8" Padding="22">
+                <StackPanel>
+                    <TextBlock Text="SCAN TO CONNECT" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Open ApexLink on your phone, tap the Link icon, then SCAN QR CODE. Start the bridge first, then connect from the phone."
+                               Foreground="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,14"/>
+                    <Border Background="White" CornerRadius="6" Padding="10" HorizontalAlignment="Center">
+                        <Image x:Name="PairQrImage" Width="240" Height="240" Stretch="Uniform"
+                               AutomationProperties.Name="Pairing QR code"/>
+                    </Border>
+                    <TextBlock x:Name="PairInfoText" HorizontalAlignment="Center"
+                               Foreground="{StaticResource Muted}" FontSize="12" Margin="0,12,0,14"/>
+                    <Button Content="CLOSE" Style="{StaticResource PillButton}" HorizontalAlignment="Center"
+                            MinWidth="120" Click="ClosePair_Click" AutomationProperties.Name="Close pairing QR code"/>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

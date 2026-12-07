@@ -113,6 +113,7 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 2. Click the **`IP ... · COPY`** chip in the top-right to copy your PC's LAN IPv4 (use `↻` if your laptop has multiple network adapters).
 3. Enter your phone's Wi-Fi IPv4 into **PHONE IPv4** and use the numeric **SESSION ID** shown by the bridge (generated on first run and remembered locally; `1–4294967295`).
 4. Click **`START BRIDGE`**. Confirm the badge turns blue (`RUNNING`) and the collapsible log reports `Virtual Xbox 360 controller ready.`
+5. Click **`PAIR BY QR`** to show a pairing code containing this PC's address and Session ID.
 
 > **Windows Firewall:** **`ApexLink-Setup-win-x64.exe`** opens Private Wi-Fi **UDP `20127`** (FH6 Data Out) and **UDP `20128`** (phone control) automatically. If using the portable `.exe`, allow those ports on Private networks when prompted.
 
@@ -124,7 +125,7 @@ In Forza Horizon 6, navigate to **Settings → HUD and Gameplay → Data Out**:
 
 ### 3. Pair & Drive on Your Phone
 1. Launch **ApexLink** (locked cleanly in landscape).
-2. Tap the **Link** button (top-left), paste your PC's IPv4, verify the matching **Session ID**, and tap **`CONNECT`**.
+2. Tap the **Link** button (top-left), tap **`SCAN QR CODE`**, and point the camera at the bridge's `PAIR BY QR` code — or type the PC IPv4 + Session ID manually — then tap **`CONNECT`**.
 3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), tap the **Settings** gear if you want to **Swap Sides**, invert/calibrate gyro angle (`25°–90°`), and tap the **Lock** icon before grid start to prevent accidental taps mid-corner.
 
 ### 4. *(Optional)* Stream In-Game Mini-Map & Headlight Status
@@ -142,7 +143,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 | **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |
 | **Settings Persistence** | Last PC/Phone IPv4, `sessionId`, side swap, gyro calibration, action deck slots, and HUD crop coordinates persist locally on both devices. |
 
-> **Security Notice:** `sessionId` is a routing/correlation ID, **not authentication or encryption**. The bridge filters control packets to the configured phone source and FH6 telemetry to loopback, but control/map packets still travel as plaintext UDP — use this controller strictly on a **private, trusted local Wi-Fi network**.
+> **Security Notice:** `sessionId` is a routing/correlation ID, **not authentication or encryption**. Pairing is by the session code shown on your PC (QR or typed); the bridge learns your phone's IP from its first valid packet and then accepts control only from that source, and FH6 telemetry only from loopback. Control/map packets still travel as plaintext UDP — use this controller strictly on a **private, trusted local Wi-Fi network**.
 
 ---
 

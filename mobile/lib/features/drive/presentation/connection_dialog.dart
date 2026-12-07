@@ -1,13 +1,66 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/qr_scanner_page.dart';
 
 final class ConnectionSettings {
   const ConnectionSettings({required this.host, required this.sessionId});
 
   final String host;
   final int sessionId;
+}
+
+/// Parses an ApexLink pairing payload. Supported formats:
+/// - JSON: `{"app":"ApexLink","v":1,"host":"192.168.1.20","session":123456}`
+/// - Deep link: `apexlink://connect?host=192.168.1.20&session=123456`
+/// - Pipe: `192.168.1.20|123456`
+///
+/// Returns null for anything else (including foreign QR codes).
+ConnectionSettings? parseApexLinkPairingPayload(String rawValue) {
+  final text = rawValue.trim();
+  if (text.isEmpty) return null;
+
+  String? host;
+  int? sessionId;
+
+  try {
+    final decoded = jsonDecode(text);
+    if (decoded is Map<String, dynamic>) {
+      final app = decoded['app'];
+      if (app is String && app != 'ApexLink') return null;
+      final decodedHost = decoded['host'];
+      if (decodedHost is String) host = decodedHost;
+      final decodedSession = decoded['session'];
+      if (decodedSession is num) sessionId = decodedSession.toInt();
+    }
+  } on FormatException {
+    // Not JSON; fall through to the other formats.
+  }
+
+  if (host == null || sessionId == null) {
+    final uri = Uri.tryParse(text);
+    if (uri != null && uri.scheme == 'apexlink') {
+      host ??= uri.queryParameters['host'];
+      sessionId ??= int.tryParse(uri.queryParameters['session'] ?? '');
+    }
+  }
+
+  if (host == null || sessionId == null) {
+    final parts = text.split('|');
+    if (parts.length == 2) {
+      host = parts[0].trim();
+      sessionId = int.tryParse(parts[1].trim());
+    }
+  }
+
+  if (host == null || sessionId == null) return null;
+  final address = InternetAddress.tryParse(host.trim());
+  if (address == null || address.type != InternetAddressType.IPv4) return null;
+  if (sessionId < 1 || sessionId > 0xFFFFFFFF) return null;
+
+  return ConnectionSettings(host: host.trim(), sessionId: sessionId);
 }
 
 Future<ConnectionSettings?> showConnectionDialog(
@@ -63,6 +116,23 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
     );
   }
 
+  Future<void> _scanQr() async {
+    final raw = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const QrScannerPage()),
+    );
+    if (raw == null || !mounted) return;
+    final parsed = parseApexLinkPairingPayload(raw);
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('That QR code is not an ApexLink pairing code.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop(parsed);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -91,7 +161,8 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
               keyboardType: TextInputType.number,
               validator: (value) {
                 final address = InternetAddress.tryParse(value?.trim() ?? '');
-                if (address == null || address.type != InternetAddressType.IPv4) {
+                if (address == null ||
+                    address.type != InternetAddressType.IPv4) {
                   return 'Enter a valid laptop IPv4 address.';
                 }
                 return null;
@@ -115,6 +186,16 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
             const Text(
               'Control 20128 · FH6 input 20127 · Dashboard 20129',
               style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey<String>('scan-qr-button'),
+                onPressed: _scanQr,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('SCAN QR CODE'),
+              ),
             ),
           ],
         ),

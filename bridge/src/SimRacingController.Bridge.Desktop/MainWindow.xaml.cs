@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,6 +14,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Nefarius.ViGEm.Client.Exceptions;
+using QRCoder;
 using SimRacingController.Bridge.Core.Drive;
 using SimRacingController.Bridge.Core.Telemetry;
 using SimRacingController.Bridge.Gamepad;
@@ -163,6 +165,10 @@ public partial class MainWindow : Window
         selectedIpIndex = (selectedIpIndex + 1) % laptopAddresses.Count;
         UpdateLaptopIpPill();
         Log($"Selected laptop IPv4 {laptopAddresses[selectedIpIndex]}.");
+        if (PairOverlay.Visibility == Visibility.Visible)
+        {
+            RefreshPairQr();
+        }
     }
 
     private void CopyIp_Click(object sender, RoutedEventArgs e)
@@ -188,6 +194,55 @@ public partial class MainWindow : Window
         {
             Log($"Clipboard unavailable ({ex.Message}); laptop IPv4 is {address}.");
         }
+    }
+
+    private void TogglePair_Click(object sender, RoutedEventArgs e)
+    {
+        if (PairOverlay.Visibility == Visibility.Visible)
+        {
+            PairOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        RefreshPairQr();
+        if (PairQrImage.Source is not null)
+        {
+            PairOverlay.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void ClosePair_Click(object sender, RoutedEventArgs e) =>
+        PairOverlay.Visibility = Visibility.Collapsed;
+
+    private void PairBackdrop_MouseDown(object sender, MouseButtonEventArgs e) =>
+        PairOverlay.Visibility = Visibility.Collapsed;
+
+    private void RefreshPairQr()
+    {
+        var host = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
+        if (!uint.TryParse(SessionBox.Text.Trim(), out var session) || session == 0)
+        {
+            ShowValidation("Enter a valid Session ID to generate a pairing QR code.");
+            PairOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var payload = JsonSerializer.Serialize(new { app = "ApexLink", v = 1, host, session });
+        var generator = new QRCodeGenerator();
+        var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
+        var png = new PngByteQRCode(data).GetGraphic(20);
+
+        using var stream = new MemoryStream(png);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+
+        PairQrImage.Source = image;
+        PairInfoText.Text = $"Host {host} · Session {session}";
+        Log($"Pairing QR refreshed for {host} (session {session}).");
     }
 
     private void ToggleCaptureDrawer_Click(object sender, RoutedEventArgs e) =>

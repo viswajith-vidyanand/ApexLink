@@ -90,7 +90,7 @@ public sealed class DriveSessionRunnerTests
     }
 
     [Fact]
-    public async Task RunCoreAsync_IgnoresControlFromNonPhoneSourceAndTelemetryFromNonLoopback()
+    public async Task RunCoreAsync_PairsFirstPhoneSourceThenIgnoresOtherSourcesAndNonLoopbackTelemetry()
     {
         var gamepad = new RecordingVirtualGamepad();
         using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
@@ -137,6 +137,22 @@ public sealed class DriveSessionRunnerTests
 
         try
         {
+            // The paired phone sends first (loopback in this test) and is accepted.
+            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                sequence: 10,
+                sessionId: 42,
+                timestampMs: 2,
+                steering: 0.5,
+                throttle: 0.75,
+                brake: 0,
+                buttons: (uint)ControlButtons.A));
+            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "paired-phone control frame was not forwarded");
+
             var nonLoopbackAddress = FindNonLoopbackLocalAddress();
             using var wrongSourceSender = nonLoopbackAddress is null
                 ? null
@@ -158,15 +174,9 @@ public sealed class DriveSessionRunnerTests
                 await wrongSourceSender.SendAsync(
                     Fh6PacketFactory.CreateValidPacket(),
                     new IPEndPoint(nonLoopbackAddress, telemetryPort));
-
-                await WaitUntilAsync(
-                    () => SnapshotCopy().Any(s =>
-                        s.ControlPacketsIgnored >= 1 || s.ControlPacketsAccepted >= 1),
-                    TimeSpan.FromSeconds(3),
-                    "wrong-source packets were not processed");
                 await Task.Delay(400);
 
-                Assert.Empty(gamepad.Frames);
+                Assert.Single(gamepad.Frames);
                 Assert.DoesNotContain(
                     SnapshotCopy(),
                     s => s.TelemetryState == Fh6TelemetryFreshness.Live);
@@ -175,23 +185,10 @@ public sealed class DriveSessionRunnerTests
                     s => s.ControlPacketsIgnored >= 1);
             }
 
-            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
-                sequence: 10,
-                sessionId: 42,
-                timestampMs: 2,
-                steering: 0.5,
-                throttle: 0.75,
-                brake: 0,
-                buttons: (uint)ControlButtons.A));
-            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
             await sender.SendAsync(
                 Fh6PacketFactory.CreateValidPacket(),
                 new IPEndPoint(IPAddress.Loopback, telemetryPort));
 
-            await WaitUntilAsync(
-                () => gamepad.Frames.Count == 1,
-                TimeSpan.FromSeconds(3),
-                "correct-source control frame was not forwarded");
             await WaitUntilAsync(
                 () => SnapshotCopy().Any(s =>
                     s.TelemetryState == Fh6TelemetryFreshness.Live),
