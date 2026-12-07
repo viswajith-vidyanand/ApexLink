@@ -1,30 +1,59 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class DrivePalette {
-  // Classic Motorsport Dark shared palette tokens (synced 1:1 with Windows Bridge)
-  static const carbon = Color(0xFF111318);
-  static const pitSlate = Color(0xFF181B22);
-  static const pitElevated = Color(0xFF1F242E);
-  static const trackWell = Color(0xFF0A0C10);
-  static const gunmetal = Color(0xFF2B303C);
-  static const racingBlue = Color(0xFF2E7CF6);
-  static const racingBlueDeep = Color(0xFF102447);
-  static const pitWhite = Color(0xFFF5F7FA);
-  static const slateMuted = Color(0xFF949BA8);
-  static const cautionAmber = Color(0xFFFFB800);
-  static const racingCrimson = Color(0xFFE10600);
-  static const racingCrimsonDeep = Color(0xFF4A1114);
+  // AMOLED Motorsport shared palette tokens (synced 1:1 with Windows Bridge).
+  // Canonical Stitch values: pure-black grounds, warm neutral surfaces,
+  // signal-green throttle, signal-red brake, and amber caution.
+  static const amoledBlack = Color(0xFF000000);
+  static const surfaceLowest = Color(0xFF000000);
+  static const surface = Color(0xFF050505);
+  static const surfaceLow = Color(0xFF0C0B0C);
+  static const surfaceContainer = Color(0xFF121011);
+  static const surfaceHigh = Color(0xFF1A1718);
+  static const surfaceHighest = Color(0xFF242022);
+  static const outlineVariant = Color(0xFF2B2628);
+  static const outline = Color(0xFF8C8284);
+  static const onSurface = Color(0xFFF3EFEF);
+  static const onSurfaceVariant = Color(0xFFA89F9F);
+
+  static const accentAmber = Color(0xFFFFB800);
+  static const brakeRed = Color(0xFFFF3B4E);
+  static const brakeRedBright = Color(0xFFFF525C);
+  static const brakeContainer = Color(0xFF3D0A10);
+  static const onBrakeContainer = Color(0xFFFFDAD8);
+  static const throttleGreen = Color(0xFF1CE88A);
+  static const throttleBright = Color(0xFF44FD9D);
+  static const throttleContainer = Color(0xFF052E1A);
+  static const onThrottle = Color(0xFF00391D);
+  static const onThrottleContainer = Color(0xFF9CFFC6);
+
+  // Legacy token names retained for existing widgets/call sites. `racingBlue`
+  // now resolves to the redesign's throttle green; `racingCrimson` resolves to
+  // the redesign's brake red.
+  static const carbon = amoledBlack;
+  static const pitSlate = surfaceLow;
+  static const pitContainer = surfaceContainer;
+  static const pitElevated = surfaceHigh;
+  static const trackWell = surfaceLowest;
+  static const gunmetal = outlineVariant;
+  static const racingBlue = throttleGreen;
+  static const racingBlueDeep = throttleContainer;
+  static const pitWhite = onSurface;
+  static const slateMuted = onSurfaceVariant;
+  static const cautionAmber = accentAmber;
+  static const racingCrimson = brakeRed;
+  static const racingCrimsonDeep = brakeContainer;
 
   // Semantic aliases kept consistent across screens and sheets
   static const asphalt = carbon;
   static const asphaltRaised = pitSlate;
   static const asphaltSunken = trackWell;
   static const hairline = gunmetal;
-  static const route = racingBlue;
-  static const ink = pitWhite;
-  static const mutedInk = slateMuted;
-  static const amber = cautionAmber;
-  static const critical = racingCrimson;
+  static const route = throttleGreen;
+  static const ink = onSurface;
+  static const mutedInk = onSurfaceVariant;
+  static const amber = accentAmber;
+  static const critical = brakeRed;
 }
 
 abstract final class DriveMotion {
@@ -48,7 +77,7 @@ Future<T?> showMotorsportDialog<T>({
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0xB807080C),
+    barrierColor: const Color(0xCC000000),
     transitionDuration: reducedMotion
         ? Duration.zero
         : const Duration(milliseconds: 220),

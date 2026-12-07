@@ -675,8 +675,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               child: PedalPad(
                 key: const ValueKey<String>('brake-pedal'),
                 label: 'BRAKE',
-                color: DrivePalette.racingCrimson,
-                restColor: DrivePalette.racingCrimsonDeep,
+                sublabel: 'LT',
+                color: DrivePalette.brakeRed,
+                restColor: DrivePalette.brakeContainer,
                 foreground: DrivePalette.pitWhite,
                 enabled: _controlsEnabled,
                 resetGeneration: _resetGeneration,
@@ -689,8 +690,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               child: PedalPad(
                 key: const ValueKey<String>('throttle-pedal'),
                 label: 'THROTTLE',
-                color: DrivePalette.racingBlue,
-                restColor: DrivePalette.racingBlueDeep,
+                sublabel: 'RT',
+                color: DrivePalette.throttleGreen,
+                restColor: DrivePalette.throttleContainer,
                 foreground: DrivePalette.pitWhite,
                 enabled: _controlsEnabled,
                 resetGeneration: _resetGeneration,
@@ -848,13 +850,19 @@ final class _TopBar extends StatelessWidget {
       SteeringMode.buttons => Alignment.centerRight,
     };
 
-    return SizedBox(
+    return Container(
       height: barHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: DrivePalette.pitSlate,
+        border: Border.all(color: DrivePalette.gunmetal),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final modeTabs = Container(
             width: trackWidth,
-            height: barHeight,
+            height: barHeight - 8,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: DrivePalette.trackWell,
@@ -863,7 +871,7 @@ final class _TopBar extends StatelessWidget {
                     ? DrivePalette.gunmetal.withValues(alpha: 0.7)
                     : DrivePalette.gunmetal,
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Stack(
               children: <Widget>[
@@ -877,7 +885,7 @@ final class _TopBar extends StatelessWidget {
                     child: Container(
                       decoration: BoxDecoration(
                         color: DrivePalette.pitWhite,
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -909,12 +917,18 @@ final class _TopBar extends StatelessWidget {
                 icon: Icon(connected ? Icons.link : Icons.link_off, size: 20),
                 style: IconButton.styleFrom(
                   foregroundColor: connected
-                      ? DrivePalette.racingBlue
+                      ? DrivePalette.throttleGreen
                       : DrivePalette.cautionAmber,
+                  backgroundColor: DrivePalette.pitElevated,
+                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   minimumSize: buttonMin,
                   padding: EdgeInsets.zero,
                 ),
               ),
+              const SizedBox(width: 4),
               IconButton(
                 key: const ValueKey<String>('settings-button'),
                 onPressed: onOpenSettings,
@@ -924,10 +938,16 @@ final class _TopBar extends StatelessWidget {
                   foregroundColor: locked
                       ? DrivePalette.slateMuted
                       : DrivePalette.pitWhite,
+                  backgroundColor: DrivePalette.pitElevated,
+                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   minimumSize: buttonMin,
                   padding: EdgeInsets.zero,
                 ),
               ),
+              const SizedBox(width: 4),
               IconButton(
                 key: const ValueKey<String>('lock-button'),
                 onPressed: onToggleLock,
@@ -945,18 +965,29 @@ final class _TopBar extends StatelessWidget {
                   foregroundColor: locked
                       ? DrivePalette.cautionAmber
                       : DrivePalette.slateMuted,
+                  backgroundColor: DrivePalette.pitElevated,
+                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   minimumSize: buttonMin,
                   padding: EdgeInsets.zero,
                 ),
               ),
+              const SizedBox(width: 4),
               TextButton.icon(
                 onPressed: onPause,
                 icon: const Icon(Icons.pause, size: 16),
                 label: const Text('PAUSE'),
                 style: TextButton.styleFrom(
                   foregroundColor: DrivePalette.pitWhite,
+                  backgroundColor: DrivePalette.pitElevated,
+                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   minimumSize: buttonMin,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
               ),
               if (constraints.maxWidth >= 740) ...<Widget>[
@@ -971,7 +1002,7 @@ final class _TopBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: connected
-                              ? DrivePalette.racingBlue
+                              ? DrivePalette.throttleGreen
                               : DrivePalette.pitWhite,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -1038,7 +1069,7 @@ final class _ModeTab extends StatelessWidget {
       label: '${mode.label} steering mode',
       child: InkWell(
         onTap: onSelected,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(999),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,

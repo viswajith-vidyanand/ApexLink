@@ -73,10 +73,10 @@ final class DashboardPanel extends StatelessWidget {
           decoration: BoxDecoration(
             color: DrivePalette.pitSlate,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(11),
             child: Stack(
               children: <Widget>[
                 _MiniMapLayer(state: telemetry.miniMap),
@@ -207,9 +207,7 @@ final class DashboardPanel extends StatelessWidget {
                                       style: TextStyle(
                                         color: telemetry.gear == null
                                             ? DrivePalette.slateMuted
-                                            : shiftState == true
-                                            ? DrivePalette.racingCrimson
-                                            : DrivePalette.pitWhite,
+                                            : DrivePalette.brakeRedBright,
                                         fontSize: telemetry.gear == null
                                             ? 28
                                             : 64,
@@ -287,8 +285,9 @@ final class DashboardPanel extends StatelessWidget {
                           _Indicator(
                             name: 'SHIFT',
                             state: shiftState,
-                            activeColor: DrivePalette.racingCrimson,
-                            activeInk: DrivePalette.pitWhite,
+                            activeColor: DrivePalette.brakeContainer,
+                            activeInk: DrivePalette.onBrakeContainer,
+                            activeBorderColor: DrivePalette.brakeRedBright,
                           ),
                           _Indicator(
                             name: 'SLIP',
@@ -299,8 +298,9 @@ final class DashboardPanel extends StatelessWidget {
                           _Indicator(
                             name: 'LIGHTS',
                             state: lightsState,
-                            activeColor: DrivePalette.racingBlue,
-                            activeInk: DrivePalette.pitWhite,
+                            activeColor: DrivePalette.throttleContainer,
+                            activeInk: DrivePalette.onThrottleContainer,
+                            activeBorderColor: DrivePalette.throttleGreen,
                           ),
                         ],
                       ),
@@ -371,7 +371,7 @@ final class _GyroSteeringBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: DrivePalette.trackWell,
                         border: Border.all(color: DrivePalette.gunmetal),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -391,11 +391,11 @@ final class _GyroSteeringBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: unavailable
                             ? DrivePalette.gunmetal
-                            : DrivePalette.racingBlue,
+                            : DrivePalette.throttleGreen,
                         border: Border.all(
                           color: DrivePalette.pitWhite.withValues(alpha: 0.65),
                         ),
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -463,15 +463,15 @@ final class _RevLedBand extends StatelessWidget {
         duration: DriveMotion.duration(context, 65),
         curve: DriveMotion.easeOut,
         builder: (context, animatedRatio, _) {
-          const segmentCount = 14;
+          const segmentCount = 12;
           final clamped = animatedRatio.clamp(0.0, 1.0);
           final exactLit = clamped * segmentCount;
           return Container(
-            height: 15,
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.5),
+            height: 17,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             decoration: BoxDecoration(
               border: Border.all(color: DrivePalette.gunmetal),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(999),
               color: DrivePalette.trackWell,
             ),
             child: Row(
@@ -481,7 +481,7 @@ final class _RevLedBand extends StatelessWidget {
                     child: Container(
                       decoration: BoxDecoration(
                         color: _segmentColor(i, exactLit, segmentCount),
-                        borderRadius: BorderRadius.circular(1.5),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -496,18 +496,17 @@ final class _RevLedBand extends StatelessWidget {
   }
 
   static Color _segmentColor(int index, double exactLit, int count) {
-    final baseColor = index >= count - 2
-        ? DrivePalette.racingCrimson
-        : index >= count - 4
-        ? DrivePalette.cautionAmber
-        : index >= count - 7
-        ? DrivePalette.pitWhite
-        : DrivePalette.racingBlue;
+    // Stitch shift bar: five throttle-green segments, three amber, then red.
+    final baseColor = index >= 8
+        ? DrivePalette.brakeRed
+        : index >= 5
+        ? DrivePalette.accentAmber
+        : DrivePalette.throttleGreen;
     final coverage = (exactLit - index).clamp(0.0, 1.0);
     if (coverage <= 0.01) {
-      return const Color(0xFF191D26);
+      return DrivePalette.surfaceHighest;
     }
-    return Color.lerp(const Color(0xFF191D26), baseColor, coverage)!;
+    return Color.lerp(DrivePalette.surfaceHighest, baseColor, coverage)!;
   }
 }
 
@@ -517,12 +516,14 @@ final class _Indicator extends StatelessWidget {
     required this.state,
     required this.activeColor,
     required this.activeInk,
+    this.activeBorderColor,
   });
 
   final String name;
   final bool? state;
   final Color activeColor;
   final Color activeInk;
+  final Color? activeBorderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -544,16 +545,16 @@ final class _Indicator extends StatelessWidget {
           curve: DriveMotion.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
           decoration: BoxDecoration(
-            color: active ? activeColor : DrivePalette.trackWell,
+            color: active ? activeColor : DrivePalette.surfaceHigh,
             border: Border.all(
               color: active
-                  ? DrivePalette.pitWhite
+                  ? (activeBorderColor ?? activeInk)
                   : known
                   ? DrivePalette.pitWhite.withValues(alpha: 0.45)
                   : DrivePalette.gunmetal,
               width: active ? 1.5 : 1,
             ),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -665,7 +666,7 @@ final class _TrailPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = DrivePalette.racingBlue
+        ..color = DrivePalette.throttleGreen
         ..style = PaintingStyle.stroke
         ..strokeWidth = 5
         ..strokeCap = StrokeCap.round

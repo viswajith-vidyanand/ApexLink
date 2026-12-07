@@ -138,7 +138,7 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
     return AlertDialog(
       backgroundColor: DrivePalette.pitSlate,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: DrivePalette.gunmetal),
       ),
       title: const Text('CONNECT TO LAPTOP'),
@@ -185,7 +185,7 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
             const SizedBox(height: 8),
             const Text(
               'Control 20128 · FH6 input 20127 · Dashboard 20129',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(color: DrivePalette.slateMuted, fontSize: 12),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -193,6 +193,14 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
               child: OutlinedButton.icon(
                 key: const ValueKey<String>('scan-qr-button'),
                 onPressed: _scanQr,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: DrivePalette.pitWhite,
+                  backgroundColor: DrivePalette.pitElevated,
+                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('SCAN QR CODE'),
               ),

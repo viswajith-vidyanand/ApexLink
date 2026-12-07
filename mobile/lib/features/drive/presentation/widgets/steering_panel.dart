@@ -134,10 +134,10 @@ class _SteeringPanelState extends State<SteeringPanel>
           decoration: BoxDecoration(
             color: DrivePalette.pitSlate,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(11),
             child: Stack(
               children: <Widget>[
                 if (widget.mode != SteeringMode.buttons)
@@ -230,17 +230,17 @@ class _SteeringPanelState extends State<SteeringPanel>
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: widget.sensorError == null
                                     ? _recenterActive
-                                          ? DrivePalette.racingBlue
+                                          ? DrivePalette.throttleGreen
                                           : DrivePalette.pitWhite
                                     : DrivePalette.cautionAmber,
                                 backgroundColor: DrivePalette.trackWell,
                                 side: BorderSide(
                                   color: _recenterActive
-                                      ? DrivePalette.racingBlue
+                                      ? DrivePalette.throttleGreen
                                       : DrivePalette.gunmetal,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 minimumSize: const Size(110, 44),
                                 padding: const EdgeInsets.symmetric(
@@ -303,8 +303,7 @@ final class _ButtonSteering extends StatelessWidget {
               child: _SteerButton(
                 key: const ValueKey<String>('left-steer-button'),
                 label: 'HOLD LEFT',
-                icon: Icons.chevron_left,
-                sweepFromLeft: true,
+                icon: Icons.arrow_back,
                 pressed: leftPressed,
                 enabled: enabled,
                 resetGeneration: resetGeneration,
@@ -316,8 +315,7 @@ final class _ButtonSteering extends StatelessWidget {
               child: _SteerButton(
                 key: const ValueKey<String>('right-steer-button'),
                 label: 'HOLD RIGHT',
-                icon: Icons.chevron_right,
-                sweepFromLeft: false,
+                icon: Icons.arrow_forward,
                 pressed: rightPressed,
                 enabled: enabled,
                 resetGeneration: resetGeneration,
@@ -336,7 +334,6 @@ final class _SteerButton extends StatefulWidget {
   const _SteerButton({
     required this.label,
     required this.icon,
-    required this.sweepFromLeft,
     required this.pressed,
     required this.onChanged,
     required this.enabled,
@@ -346,7 +343,6 @@ final class _SteerButton extends StatefulWidget {
 
   final String label;
   final IconData icon;
-  final bool sweepFromLeft;
   final bool pressed;
   final ValueChanged<bool> onChanged;
   final bool enabled;
@@ -398,12 +394,6 @@ class _SteerButtonState extends State<_SteerButton> {
     final foreground = widget.enabled
         ? DrivePalette.pitWhite
         : DrivePalette.slateMuted;
-    final sweepBegin = widget.sweepFromLeft
-        ? Alignment.centerLeft
-        : Alignment.centerRight;
-    final sweepEnd = widget.sweepFromLeft
-        ? Alignment.centerRight
-        : Alignment.centerLeft;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -424,24 +414,16 @@ class _SteerButtonState extends State<_SteerButton> {
             curve: DriveMotion.easeOut,
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
             decoration: BoxDecoration(
-              color: widget.pressed ? null : DrivePalette.pitElevated,
-              gradient: widget.pressed
-                  ? LinearGradient(
-                      begin: sweepBegin,
-                      end: sweepEnd,
-                      colors: const <Color>[
-                        DrivePalette.racingBlue,
-                        DrivePalette.racingBlueDeep,
-                      ],
-                    )
-                  : null,
+              color: widget.pressed
+                  ? DrivePalette.pitElevated
+                  : DrivePalette.trackWell,
               border: Border.all(
                 color: widget.pressed
                     ? DrivePalette.pitWhite
                     : DrivePalette.gunmetal,
                 width: 1.5,
               ),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: <Widget>[
@@ -597,13 +579,15 @@ final class _WheelGraphic extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Container(
                     key: const ValueKey<String>('steer-label-pill'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
+                    width: diameter * 0.44,
+                    height: diameter * 0.44,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: DrivePalette.carbon.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(20),
+                      color: DrivePalette.surfaceContainer.withValues(
+                        alpha: 0.96,
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: DrivePalette.gunmetal),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -655,236 +639,94 @@ final class _WheelPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 12;
+    final radius = size.shortestSide / 2 - 18;
     if (radius <= 0) return;
 
     final sweepAngle = steering.clamp(-1.0, 1.0) * math.pi * 0.75;
 
-    // Outer calibrated degree rail & active swept Racing Blue arc.
-    final trackRadius = radius + 8;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: trackRadius),
-      -math.pi / 2 - math.pi * 0.75,
-      math.pi * 1.5,
-      false,
-      Paint()
-        ..color = DrivePalette.gunmetal.withValues(alpha: 0.6)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-    if (sweepAngle.abs() > 0.01) {
+    // Static dashed outer ring from the Stitch wheel treatment.
+    final dashRadius = radius + 10;
+    final dashPaint = Paint()
+      ..color = DrivePalette.outlineVariant
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    const dashCount = 56;
+    for (var i = 0; i < dashCount; i++) {
+      final startAngle = (i / dashCount) * math.pi * 2;
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: trackRadius),
-        -math.pi / 2,
-        sweepAngle,
+        Rect.fromCircle(center: center, radius: dashRadius),
+        startAngle,
+        math.pi * 2 / dashCount * 0.45,
         false,
-        Paint()
-          ..color = DrivePalette.racingBlue
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5
-          ..strokeCap = StrokeCap.round,
+        dashPaint,
       );
     }
 
-    // Precision top degree reference ticks: majors every 45 degrees with
-    // minor ticks every 15 degrees across the swept semicircle.
-    final majorTickPaint = Paint()
-      ..color = DrivePalette.slateMuted.withValues(alpha: 0.8)
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round;
-    final minorTickPaint = Paint()
-      ..color = DrivePalette.slateMuted.withValues(alpha: 0.35)
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-    for (var angleDeg = -135; angleDeg <= 135; angleDeg += 15) {
-      final major = angleDeg % 45 == 0;
-      final rad = (angleDeg - 90) * math.pi / 180;
-      final tickPaint = major ? majorTickPaint : minorTickPaint;
-      final inner = trackRadius - (major ? 4 : 2);
-      final outer = trackRadius + (major ? 4 : 2.5);
-      canvas.drawLine(
-        Offset(
-          center.dx + inner * math.cos(rad),
-          center.dy + inner * math.sin(rad),
-        ),
-        Offset(
-          center.dx + outer * math.cos(rad),
-          center.dy + outer * math.sin(rad),
-        ),
-        tickPaint,
-      );
-    }
+    final ringWidth = math.max(6.0, radius * 0.10);
+    final innerRadius = radius - ringWidth * 0.55;
+    final hubRadius = radius * 0.34;
 
-    // Fixed light catch on the grip (drawn unrotated so the highlight
-    // stays put while the wheel itself turns beneath it).
-    final gripWidth = math.max(9.0, radius * 0.17);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi * 0.95,
-      math.pi * 0.5,
-      false,
-      Paint()
-        ..color = DrivePalette.pitWhite.withValues(alpha: 0.16)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = gripWidth * 0.42
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Rotating GT steering wheel.
+    // Rotating flat ring, spokes, and top-dead-center marker.
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(sweepAngle);
 
-    // Dark outer grip with a soft drop shadow.
     canvas.drawCircle(
-      Offset(0, 2),
+      Offset.zero,
       radius,
-      Paint()
-        ..color = const Color(0xFF0A0C10).withValues(alpha: 0.75)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = gripWidth + 3,
+      Paint()..color = DrivePalette.trackWell,
     );
     canvas.drawCircle(
       Offset.zero,
       radius,
       Paint()
-        ..color = const Color(0xFF222733)
+        ..color = DrivePalette.onSurface
         ..style = PaintingStyle.stroke
-        ..strokeWidth = gripWidth,
+        ..strokeWidth = ringWidth,
     );
 
-    // Sunken inner well separated by a polished inner rim ring.
-    final innerRimRadius = radius - gripWidth * 0.62;
-    canvas.drawCircle(
-      Offset.zero,
-      innerRimRadius + 2,
-      Paint()..color = const Color(0xFF11141B),
-    );
-    final rimRect = Rect.fromCircle(
-      center: Offset.zero,
-      radius: innerRimRadius,
-    );
-    canvas.drawCircle(
-      Offset.zero,
-      innerRimRadius,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            DrivePalette.pitWhite,
-            DrivePalette.slateMuted,
-            DrivePalette.pitWhite,
-          ],
-        ).createShader(rimRect)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(2.5, radius * 0.045),
-    );
-
-    // Tapered spokes that stop at the hub edge instead of crossing it, so
-    // the centered STEER readout is never struck through by a spoke.
-    final hubRadius = radius * 0.40;
-    final spokeFill = Paint()..color = DrivePalette.pitElevated;
-    final spokeEdge = Paint()
-      ..color = DrivePalette.gunmetal.withValues(alpha: 0.9)
+    final spokePaint = Paint()
+      ..color = DrivePalette.onSurface
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    void drawSpoke(double angleRad) {
-      final direction = Offset(math.cos(angleRad), math.sin(angleRad));
-      final perpendicular = Offset(-direction.dy, direction.dx);
-      final start = direction * (hubRadius * 0.78);
-      final end = direction * (innerRimRadius - 1);
-      final hubHalfWidth = radius * 0.085;
-      final rimHalfWidth = radius * 0.042;
-      final path = Path()
-        ..moveTo(
-          start.dx + perpendicular.dx * hubHalfWidth,
-          start.dy + perpendicular.dy * hubHalfWidth,
-        )
-        ..lineTo(
-          end.dx + perpendicular.dx * rimHalfWidth,
-          end.dy + perpendicular.dy * rimHalfWidth,
-        )
-        ..lineTo(
-          end.dx - perpendicular.dx * rimHalfWidth,
-          end.dy - perpendicular.dy * rimHalfWidth,
-        )
-        ..lineTo(
-          start.dx - perpendicular.dx * hubHalfWidth,
-          start.dy - perpendicular.dy * hubHalfWidth,
-        )
-        ..close();
-      canvas.drawPath(path, spokeFill);
-      canvas.drawPath(path, spokeEdge);
-    }
-
-    drawSpoke(math.pi);
-    drawSpoke(0);
-    drawSpoke(math.pi / 2);
-
-    // 12-o'clock FIA Crimson top-dead-center racing stripe.
+      ..strokeWidth = math.max(3.0, radius * 0.055)
+      ..strokeCap = StrokeCap.round;
     canvas.drawLine(
-      Offset(0, -radius - gripWidth * 0.55),
-      Offset(0, -radius + gripWidth * 0.62),
+      Offset(-innerRadius, 0),
+      Offset(innerRadius, 0),
+      spokePaint,
+    );
+    canvas.drawLine(
+      Offset(0, hubRadius * 0.45),
+      Offset(0, innerRadius),
+      spokePaint,
+    );
+
+    canvas.drawLine(
+      Offset(0, -radius - ringWidth * 0.65),
+      Offset(0, -radius + ringWidth * 0.85),
       Paint()
-        ..color = DrivePalette.racingCrimson
-        ..strokeWidth = math.max(4.0, radius * 0.07)
+        ..color = DrivePalette.brakeRedBright
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(5.0, radius * 0.10)
         ..strokeCap = StrokeCap.round,
     );
+    canvas.restore();
 
-    // Sculpted hub: radial carbon well, polished ring, perimeter bolts.
-    final hubRect = Rect.fromCircle(center: Offset.zero, radius: hubRadius);
+    // Fixed center hub behind the live steering readout.
     canvas.drawCircle(
-      Offset.zero,
+      center,
       hubRadius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.35, -0.35),
-          radius: 1.1,
-          colors: <Color>[DrivePalette.pitElevated, DrivePalette.carbon],
-        ).createShader(hubRect),
+      Paint()..color = DrivePalette.surfaceContainer,
     );
     canvas.drawCircle(
-      Offset.zero,
+      center,
       hubRadius,
       Paint()
         ..color = DrivePalette.gunmetal
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
-    canvas.drawCircle(
-      Offset.zero,
-      hubRadius - 3.5,
-      Paint()
-        ..color = DrivePalette.pitWhite.withValues(alpha: 0.18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-    final boltRadius = math.max(2.0, hubRadius * 0.085);
-    final boltPaint = Paint()..color = DrivePalette.slateMuted;
-    final boltCenterPaint = Paint()..color = DrivePalette.carbon;
-    for (var i = 0; i < 6; i++) {
-      final angle = (30 + i * 60) * math.pi / 180;
-      final boltCenter =
-          Offset(math.cos(angle), math.sin(angle)) * (hubRadius * 0.8);
-      canvas.drawCircle(boltCenter, boltRadius, boltPaint);
-      canvas.drawCircle(boltCenter, boltRadius * 0.45, boltCenterPaint);
-    }
-    canvas.drawCircle(
-      Offset.zero,
-      hubRadius * 0.16,
-      Paint()..color = DrivePalette.trackWell,
-    );
-    canvas.drawCircle(
-      Offset.zero,
-      hubRadius * 0.16,
-      Paint()
-        ..color = DrivePalette.gunmetal
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-    canvas.restore();
   }
 
   @override
@@ -900,11 +742,11 @@ final class _TelemetryHorizonPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ribbonPaint = Paint()
-      ..color = DrivePalette.racingBlue.withValues(alpha: 0.14)
+      ..color = DrivePalette.throttleGreen.withValues(alpha: 0.10)
       ..strokeWidth = 8
       ..strokeCap = StrokeCap.round;
     final centerlinePaint = Paint()
-      ..color = DrivePalette.pitWhite.withValues(alpha: 0.15)
+      ..color = DrivePalette.pitWhite.withValues(alpha: 0.12)
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
 

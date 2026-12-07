@@ -43,8 +43,11 @@ class _QrScannerPageState extends State<QrScannerPage> {
                   width: 230,
                   height: 230,
                   decoration: BoxDecoration(
-                    border: Border.all(color: DrivePalette.pitWhite, width: 2),
-                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: DrivePalette.throttleGreen,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                 ),
               ),

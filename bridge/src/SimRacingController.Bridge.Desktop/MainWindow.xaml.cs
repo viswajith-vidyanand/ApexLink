@@ -31,11 +31,10 @@ public partial class MainWindow : Window
     private static readonly Duration FastEaseDuration = TimeSpan.FromMilliseconds(160);
     private static readonly Duration DrawerDuration = TimeSpan.FromMilliseconds(220);
 
-    private static readonly Color LedUnlitColor = Color.FromRgb(0x19, 0x1D, 0x26);
-    private static readonly Color RacingBlueColor = Color.FromRgb(0x2E, 0x7C, 0xF6);
-    private static readonly Color PitWhiteColor = Color.FromRgb(0xF5, 0xF7, 0xFA);
+    private static readonly Color LedUnlitColor = Color.FromRgb(0x24, 0x20, 0x22);
+    private static readonly Color ThrottleGreenColor = Color.FromRgb(0x1C, 0xE8, 0x8A);
     private static readonly Color CautionAmberColor = Color.FromRgb(0xFF, 0xB8, 0x00);
-    private static readonly Color RacingCrimsonColor = Color.FromRgb(0xE1, 0x06, 0x00);
+    private static readonly Color BrakeRedColor = Color.FromRgb(0xFF, 0x3B, 0x4E);
 
     private CancellationTokenSource? sessionCancellation;
     private Task? sessionTask;
@@ -73,7 +72,7 @@ public partial class MainWindow : Window
             var cell = new Border
             {
                 Background = new SolidColorBrush(LedUnlitColor),
-                CornerRadius = new CornerRadius(1.5),
+                CornerRadius = new CornerRadius(6),
                 Margin = new Thickness(i == 0 ? 0 : 1.5, 0, i == RevLedCount - 1 ? 0 : 1.5, 0),
             };
             revLeds.Add(cell);
@@ -502,7 +501,7 @@ public partial class MainWindow : Window
             GearText.FontSize = gear is null ? 26 : 64;
             GearText.LineHeight = gear is null ? 26 : 64;
             GearText.FontWeight = gear is null ? FontWeights.SemiBold : FontWeights.ExtraBold;
-            GearText.Foreground = (Brush)FindResource(gear is null ? "Muted" : ratio >= 0.85 ? "Critical" : "Ink");
+            GearText.Foreground = (Brush)FindResource(gear is null ? "Muted" : "Critical");
             GearUnderline.Background = (Brush)FindResource(gear is null ? "Hairline" : ratio >= 0.8 ? "Critical" : "Route");
 
             SpeedText.Text = snapshot.SpeedKph is { } kph ? $"{kph:0}" : "—";
@@ -535,13 +534,11 @@ public partial class MainWindow : Window
         var exactLit = clamped * RevLedCount;
         for (var i = 0; i < revLeds.Count; i++)
         {
-            var litColor = i >= RevLedCount - 2
-                ? RacingCrimsonColor
-                : i >= RevLedCount - 4
+            var litColor = i >= 8
+                ? BrakeRedColor
+                : i >= 5
                     ? CautionAmberColor
-                    : i >= RevLedCount - 6
-                        ? PitWhiteColor
-                        : RacingBlueColor;
+                    : ThrottleGreenColor;
             var factor = Math.Clamp(exactLit - i, 0, 1);
             var target = LerpColor(LedUnlitColor, litColor, factor);
             if (revLeds[i].Background is SolidColorBrush brush)
@@ -591,7 +588,7 @@ public partial class MainWindow : Window
         var destination = ((SolidColorBrush)target.FindResource(resourceKey)).Color;
         var current = target.Background is SolidColorBrush solid
             ? solid.Color
-            : Color.FromRgb(0x18, 0x1B, 0x22);
+            : Color.FromRgb(0x0C, 0x0B, 0x0C);
         var brush = new SolidColorBrush(current);
         target.Background = brush;
         brush.BeginAnimation(
@@ -653,9 +650,10 @@ public partial class MainWindow : Window
             SolidColorBrush.ColorProperty,
             new ColorAnimation(targetBg, FastEaseDuration));
 
+        StartStopButton.Foreground = (Brush)FindResource(running ? "Ink" : "OnRoute");
         StatusText.Text = running ? "RUNNING" : "STOPPED";
-        StatusText.Foreground = (Brush)FindResource(running ? "Ink" : "Amber");
-        StatusDot.Fill = (Brush)FindResource(running ? "Ink" : "Amber");
+        StatusText.Foreground = (Brush)FindResource(running ? "OnRoute" : "Amber");
+        StatusDot.Fill = (Brush)FindResource(running ? "OnRoute" : "Amber");
         AnimateBrushColor(StatusBadge, running ? "Route" : "Raised");
         StatusBadge.BorderBrush = (Brush)FindResource(running ? "Ink" : "Hairline");
 
@@ -803,7 +801,7 @@ public partial class MainWindow : Window
             if (hwnd == IntPtr.Zero) return;
             var dark = 1;
             _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
-            var captionColor = 0x00181311; // COLORREF BGR for #111318
+            var captionColor = 0x00000000; // COLORREF BGR for #000000
             _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionColor, sizeof(int));
         }
         catch

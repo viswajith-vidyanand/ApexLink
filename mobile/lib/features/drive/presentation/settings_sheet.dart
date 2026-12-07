@@ -53,6 +53,10 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: DrivePalette.asphaltRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: DrivePalette.gunmetal),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 380),
@@ -98,7 +102,8 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
                           style: const TextStyle(color: DrivePalette.mutedInk),
                         ),
                         value: _swapSides,
-                        onChanged: (value) => setState(() => _swapSides = value),
+                        onChanged: (value) =>
+                            setState(() => _swapSides = value),
                       ),
                       const Divider(),
                       const Text(
@@ -119,7 +124,8 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
                             ChoiceChip(
                               label: Text(axis.label),
                               selected: _tiltAxis == axis,
-                              onSelected: (_) => setState(() => _tiltAxis = axis),
+                              onSelected: (_) =>
+                                  setState(() => _tiltAxis = axis),
                             ),
                         ],
                       ),
@@ -208,9 +214,9 @@ class _DriveSettingsDialogState extends State<_DriveSettingsDialog> {
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: () => Navigator.of(context).pop(
-                          DriveSettingsResult(settings: _buildSettings()),
-                        ),
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pop(DriveSettingsResult(settings: _buildSettings())),
                         child: const Text('SAVE'),
                       ),
                     ],

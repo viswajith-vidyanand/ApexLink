@@ -87,7 +87,7 @@ Future<void> _renderReviewShot(
 }
 
 void main() {
-  testWidgets('renders Classic Motorsport Dark phone landscape view without overflow', (tester) async {
+  testWidgets('renders AMOLED Motorsport phone landscape view without overflow', (tester) async {
     await _renderReviewShot(
       tester,
       'mobile-phone-landscape.png',
@@ -99,7 +99,7 @@ void main() {
     );
   });
 
-  testWidgets('renders Classic Motorsport Dark swapped touch-wheel view without overflow', (tester) async {
+  testWidgets('renders AMOLED Motorsport swapped touch-wheel view without overflow', (tester) async {
     final store = MemoryDriveSettingsStore(
       DriveSettings(swapSides: true, steeringMode: SteeringMode.wheel),
     );
@@ -134,7 +134,7 @@ void main() {
     );
   });
 
-  testWidgets('renders Classic Motorsport Dark compact and tablet landscape views cleanly', (tester) async {
+  testWidgets('renders AMOLED Motorsport compact and tablet landscape views cleanly', (tester) async {
     await _renderReviewShot(
       tester,
       'mobile-compact-568x320.png',

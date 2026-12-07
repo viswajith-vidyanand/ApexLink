@@ -248,7 +248,7 @@ void main() {
   });
 
   testWidgets(
-    'button steering pads are slim thumb pads with large chevrons and low labels',
+    'button steering pads are slim thumb pads with large arrows and low labels',
     (tester) async {
       final values = <double>[];
       await _pump(tester, mode: SteeringMode.buttons, values: values);
@@ -263,14 +263,14 @@ void main() {
       final leftIcon = tester.widget<Icon>(
         find.descendant(
           of: leftButton,
-          matching: find.byIcon(Icons.chevron_left),
+          matching: find.byIcon(Icons.arrow_back),
         ),
       );
       expect(leftIcon.size, greaterThanOrEqualTo(32));
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('right-steer-button')),
-          matching: find.byIcon(Icons.chevron_right),
+          matching: find.byIcon(Icons.arrow_forward),
         ),
         findsOneWidget,
       );
@@ -283,7 +283,7 @@ void main() {
   );
 
   testWidgets(
-    'pressed button pad uses accent fill, gradient sweep, 1.5px border and 0.97 scale',
+    'pressed button pad uses flat elevated fill, 1.5px border and 0.97 scale',
     (tester) async {
       final values = <double>[];
       await _pump(tester, mode: SteeringMode.buttons, values: values);
@@ -313,7 +313,7 @@ void main() {
 
       final pressed = decorationOf(rightButton);
       expect((pressed.border! as Border).top.width, 1.5);
-      expect(pressed.gradient, isNotNull);
+      expect(pressed.gradient, isNull);
 
       await gesture.up();
       await tester.pump();

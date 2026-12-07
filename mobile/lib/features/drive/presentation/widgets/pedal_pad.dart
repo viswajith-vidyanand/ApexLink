@@ -23,8 +23,9 @@ final class PedalsPanel extends StatelessWidget {
         Expanded(
           child: PedalPad(
             label: 'BRAKE',
-            color: DrivePalette.racingCrimson,
-            restColor: DrivePalette.racingCrimsonDeep,
+            sublabel: 'LT',
+            color: DrivePalette.brakeRed,
+            restColor: DrivePalette.brakeContainer,
             foreground: DrivePalette.pitWhite,
             enabled: enabled,
             resetGeneration: resetGeneration,
@@ -35,8 +36,9 @@ final class PedalsPanel extends StatelessWidget {
         Expanded(
           child: PedalPad(
             label: 'THROTTLE',
-            color: DrivePalette.racingBlue,
-            restColor: DrivePalette.racingBlueDeep,
+            sublabel: 'RT',
+            color: DrivePalette.throttleGreen,
+            restColor: DrivePalette.throttleContainer,
             foreground: DrivePalette.pitWhite,
             enabled: enabled,
             resetGeneration: resetGeneration,
@@ -53,6 +55,7 @@ final class PedalPad extends StatefulWidget {
     required this.label,
     required this.color,
     required this.foreground,
+    this.sublabel,
     this.restColor,
     this.onChanged,
     this.enabled = true,
@@ -61,6 +64,7 @@ final class PedalPad extends StatefulWidget {
   });
 
   final String label;
+  final String? sublabel;
   final Color color;
   final Color? restColor;
   final Color foreground;
@@ -79,7 +83,8 @@ class _PedalPadState extends State<PedalPad> {
   @override
   void didUpdateWidget(PedalPad oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled || oldWidget.resetGeneration != widget.resetGeneration) {
+    if (!widget.enabled ||
+        oldWidget.resetGeneration != widget.resetGeneration) {
       _activePointer = null;
       _value = 0;
     }
@@ -112,7 +117,9 @@ class _PedalPadState extends State<PedalPad> {
   Widget build(BuildContext context) {
     final percentage = (_value * 100).round();
     final engaged = _activePointer != null || _value > 0;
-    final restSurface = widget.restColor ?? widget.color.withValues(alpha: 0.32);
+    final labelColor = widget.enabled
+        ? widget.color
+        : widget.color.withValues(alpha: 0.5);
 
     return Semantics(
       slider: true,
@@ -144,23 +151,23 @@ class _PedalPadState extends State<PedalPad> {
                 duration: DriveMotion.duration(context, 100),
                 curve: DriveMotion.easeOut,
                 decoration: BoxDecoration(
-                  color: restSurface,
+                  color: DrivePalette.trackWell,
                   border: Border.all(
-                    color: engaged
-                        ? widget.foreground
-                        : widget.color.withValues(alpha: 0.72),
-                    width: engaged ? 2.5 : 1.5,
+                    color: engaged ? widget.foreground : widget.color,
+                    width: engaged ? 2 : 1.5,
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6.5),
+                  borderRadius: BorderRadius.circular(11),
                   child: Stack(
                     children: <Widget>[
                       Positioned.fill(
                         child: CustomPaint(
                           painter: _PedalScalePainter(
-                            tickColor: widget.foreground.withValues(alpha: 0.22),
+                            tickColor: DrivePalette.slateMuted.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                         ),
                       ),
@@ -173,12 +180,12 @@ class _PedalPadState extends State<PedalPad> {
                           heightFactor: _value,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: widget.color,
+                              color: widget.color.withValues(alpha: 0.28),
                               border: _value > 0.01
                                   ? Border(
                                       top: BorderSide(
-                                        color: widget.foreground,
-                                        width: 2.5,
+                                        color: widget.color,
+                                        width: 2,
                                       ),
                                     )
                                   : null,
@@ -198,21 +205,22 @@ class _PedalPadState extends State<PedalPad> {
                                 widget.label,
                                 maxLines: 1,
                                 style: TextStyle(
-                                  color: widget.foreground,
+                                  color: labelColor,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.9,
                                 ),
                               ),
                             ),
-                            if (!compact)
+                            if (!compact && widget.sublabel != null)
                               Text(
-                                'SLIDE · RELEASE = 0',
+                                widget.sublabel!,
                                 maxLines: 1,
-                                style: TextStyle(
-                                  color: widget.foreground.withValues(alpha: 0.76),
+                                style: const TextStyle(
+                                  color: DrivePalette.slateMuted,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
                                 ),
                               ),
                             const Spacer(),
@@ -261,11 +269,7 @@ final class _PedalScalePainter extends CustomPainter {
       ..strokeWidth = 1.2;
     for (final fraction in const <double>[0.25, 0.5, 0.75]) {
       final y = size.height * fraction;
-      canvas.drawLine(
-        Offset(size.width - 14, y),
-        Offset(size.width, y),
-        paint,
-      );
+      canvas.drawLine(Offset(size.width - 14, y), Offset(size.width, y), paint);
     }
   }
 

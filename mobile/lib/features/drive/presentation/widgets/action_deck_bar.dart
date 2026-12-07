@@ -74,7 +74,8 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
                 enabled: widget.enabled,
                 resetGeneration: widget.resetGeneration,
                 compact: widget.compact,
-                onChanged: (pressed) => _setSlotPressed(widget.slots[i], pressed),
+                onChanged: (pressed) =>
+                    _setSlotPressed(widget.slots[i], pressed),
               ),
             ),
             const SizedBox(width: 6),
@@ -87,7 +88,7 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
               child: InkWell(
                 key: const ValueKey<String>('open-deck-button'),
                 onTap: widget.onOpenDeck,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(10),
                 child: AnimatedContainer(
                   duration: DriveMotion.duration(context, 130),
                   padding: EdgeInsets.symmetric(
@@ -99,10 +100,10 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
                     border: Border.all(
                       color: widget.locked
                           ? DrivePalette.cautionAmber.withValues(alpha: 0.7)
-                          : DrivePalette.racingBlue,
+                          : DrivePalette.throttleGreen,
                       width: 1.5,
                     ),
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -163,7 +164,8 @@ class _DeckActionButtonState extends State<_DeckActionButton> {
   @override
   void didUpdateWidget(_DeckActionButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled || oldWidget.resetGeneration != widget.resetGeneration) {
+    if (!widget.enabled ||
+        oldWidget.resetGeneration != widget.resetGeneration) {
       _pointers.clear();
       _semanticHeld = false;
     }
@@ -194,7 +196,9 @@ class _DeckActionButtonState extends State<_DeckActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = DrivePalette.pitWhite;
+    final foreground = widget.pressed
+        ? DrivePalette.onThrottleContainer
+        : DrivePalette.pitWhite;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -217,15 +221,15 @@ class _DeckActionButtonState extends State<_DeckActionButton> {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: widget.pressed
-                  ? DrivePalette.racingBlue
+                  ? DrivePalette.throttleContainer
                   : DrivePalette.pitElevated,
               border: Border.all(
                 color: widget.pressed
-                    ? DrivePalette.pitWhite
+                    ? DrivePalette.throttleGreen
                     : DrivePalette.gunmetal,
-                width: widget.pressed ? 2 : 1,
+                width: widget.pressed ? 1.5 : 1,
               ),
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,

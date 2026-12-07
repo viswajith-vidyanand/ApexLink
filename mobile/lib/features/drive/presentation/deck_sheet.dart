@@ -88,6 +88,10 @@ class _DeckDialogState extends State<_DeckDialog> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setLocalState) => AlertDialog(
           backgroundColor: DrivePalette.asphaltRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: DrivePalette.gunmetal),
+          ),
           title: const Text('EDIT QUICK SLOT'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -160,6 +164,10 @@ class _DeckDialogState extends State<_DeckDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: DrivePalette.asphaltRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: DrivePalette.gunmetal),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680, maxHeight: 380),
@@ -202,9 +210,9 @@ class _DeckDialogState extends State<_DeckDialog> {
                     const SizedBox(width: 8),
                   ],
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(
-                      widget.canEdit ? _slots : null,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(widget.canEdit ? _slots : null),
                     tooltip: 'Close control deck',
                     icon: const Icon(Icons.close),
                   ),
@@ -253,10 +261,7 @@ class _DeckDialogState extends State<_DeckDialog> {
 }
 
 final class _FullPadGrid extends StatelessWidget {
-  const _FullPadGrid({
-    required this.heldButtons,
-    required this.onButtonHeld,
-  });
+  const _FullPadGrid({required this.heldButtons, required this.onButtonHeld});
 
   final Set<XboxButton> heldButtons;
   final void Function(XboxButton button, bool held) onButtonHeld;
@@ -304,7 +309,9 @@ class _PadHoldButtonState extends State<_PadHoldButton> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = DrivePalette.pitWhite;
+    final fg = widget.held
+        ? DrivePalette.onThrottleContainer
+        : DrivePalette.pitWhite;
     return Semantics(
       button: true,
       toggled: widget.held,
@@ -337,15 +344,15 @@ class _PadHoldButtonState extends State<_PadHoldButton> {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             decoration: BoxDecoration(
               color: widget.held
-                  ? DrivePalette.racingBlue
+                  ? DrivePalette.throttleContainer
                   : DrivePalette.pitElevated,
               border: Border.all(
                 color: widget.held
-                    ? DrivePalette.pitWhite
+                    ? DrivePalette.throttleGreen
                     : DrivePalette.gunmetal,
-                width: widget.held ? 2 : 1,
+                width: widget.held ? 1.5 : 1,
               ),
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -424,11 +431,9 @@ final class _CustomizeView extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: DrivePalette.asphalt,
-                border: Border.all(
-                  color: DrivePalette.mutedInk.withValues(alpha: 0.45),
-                ),
-                borderRadius: BorderRadius.circular(4),
+                color: DrivePalette.trackWell,
+                border: Border.all(color: DrivePalette.gunmetal),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: <Widget>[
