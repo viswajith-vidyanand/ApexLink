@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
     window = None
     try:
         app = Application(backend="uia").connect(process=process.pid, timeout=20)
-        window = app.window(title="Sim Racing Bridge")
+        window = app.window(title="ApexLink Bridge")
         window.wait("visible", timeout=20)
         try:
             window.restore()

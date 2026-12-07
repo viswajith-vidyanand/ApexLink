@@ -1,4 +1,4 @@
-# Sim Racing Controller mini-map & HUD capture protocol (SRM1 v1)
+# ApexLink mini-map & HUD capture protocol (SRM1 v1)
 
 ## Purpose
 

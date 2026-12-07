@@ -1,4 +1,4 @@
-# Sim Racing Controller control protocol (SRC1 v1)
+# ApexLink control protocol (SRC1 v1)
 
 ## Binary contract
 

@@ -58,12 +58,12 @@ jobs:
       - name: Stage Android APK
         run: |
           mkdir -p dist
-          cp mobile/build/app/outputs/flutter-apk/app-release.apk dist/SimRacingController-android.apk
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk dist/ApexLink-android.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SimRacingController-android-apk
-          path: dist/SimRacingController-android.apk
+          name: ApexLink-android-apk
+          path: dist/ApexLink-android.apk
 
   windows-bridge:
     runs-on: windows-latest
@@ -90,7 +90,7 @@ jobs:
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true `
             -o dist/windows-bridge
-          Copy-Item dist/windows-bridge/SimRacingController.Bridge.Desktop.exe dist/SimRacingController-Bridge-win-x64.exe -Force
+          Copy-Item dist/windows-bridge/SimRacingController.Bridge.Desktop.exe dist/ApexLink-Bridge-win-x64.exe -Force
 
       - name: Download and verify official ViGEmBus driver installer
         shell: pwsh
@@ -127,13 +127,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SimRacingController-Setup-win-x64
-          path: dist/SimRacingController-Setup-win-x64.exe
+          name: ApexLink-Setup-win-x64
+          path: dist/ApexLink-Setup-win-x64.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SimRacingController-Bridge-win-x64
-          path: dist/SimRacingController-Bridge-win-x64.exe
+          name: ApexLink-Bridge-win-x64
+          path: dist/ApexLink-Bridge-win-x64.exe
 
   publish-release:
     needs: [android-apk, windows-bridge]
@@ -150,7 +150,7 @@ jobs:
         run: |
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "title=Sim Racing Controller ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "title=ApexLink ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           else
             TAG="${{ github.event.inputs.release_tag }}"
@@ -158,7 +158,7 @@ jobs:
               TAG="latest"
             fi
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-            echo "title=Sim Racing Controller ($TAG)" >> "$GITHUB_OUTPUT"
+            echo "title=ApexLink ($TAG)" >> "$GITHUB_OUTPUT"
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -183,11 +183,11 @@ jobs:
           body: |
             ### Quick Download — Install & Play
 
-            1. **Windows PC:** Download **`SimRacingController-Setup-win-x64.exe`** and run the installer (bundles the app, Windows Firewall UDP rules, and ViGEmBus driver setup) — or grab **`SimRacingController-Bridge-win-x64.exe`** to run portable without installing.
-            2. **Android Phone:** Download **`SimRacingController-android.apk`** on your phone, tap to install, and allow **Install unknown apps** if prompted.
+            1. **Windows PC:** Download **`ApexLink-Setup-win-x64.exe`** and run the installer (bundles the app, Windows Firewall UDP rules, and ViGEmBus driver setup) — or grab **`ApexLink-Bridge-win-x64.exe`** to run portable without installing.
+            2. **Android Phone:** Download **`ApexLink-android.apk`** on your phone, tap to install, and allow **Install unknown apps** if prompted.
             3. Connect both devices to the same private Wi-Fi, enable **Forza Horizon 6 Data Out** (`127.0.0.1:20127`), match Session IDs, and drive.
           files: |
-            artifacts/SimRacingController-Setup-win-x64/SimRacingController-Setup-win-x64.exe
-            artifacts/SimRacingController-Bridge-win-x64/SimRacingController-Bridge-win-x64.exe
-            artifacts/SimRacingController-android-apk/SimRacingController-android.apk
+            artifacts/ApexLink-Setup-win-x64/ApexLink-Setup-win-x64.exe
+            artifacts/ApexLink-Bridge-win-x64/ApexLink-Bridge-win-x64.exe
+            artifacts/ApexLink-android-apk/ApexLink-android.apk
             SHA256SUMS.txt

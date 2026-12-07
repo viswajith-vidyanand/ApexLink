@@ -19,7 +19,7 @@ final class SimRacingApp extends StatelessWidget {
       brightness: Brightness.dark,
     );
     return MaterialApp(
-      title: 'Sim Racing Controller',
+      title: 'ApexLink',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
