@@ -352,14 +352,14 @@ final class SlidingFadeSwitcher extends StatelessWidget {
   }
 }
 
-/// Physical press feedback: scales to 0.95 on pointer-down over 80ms
-/// (mock `active:scale-95`, state-change duration) and springs back on
-/// release. Wrap any custom-tappable button content with this.
+/// Physical press feedback: scales to 0.95 on pointer-down over 120ms
+/// (mock `active:scale-95`) and springs back on release. Wrap any
+/// custom-tappable button content with this.
 final class PressScale extends StatefulWidget {
   const PressScale({
     required this.child,
     this.scale = 0.95,
-    this.durationMs = 80,
+    this.durationMs = 120,
     super.key,
   });
 

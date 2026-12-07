@@ -393,7 +393,7 @@ class SteerPadButtonState extends State<SteerPadButton> {
         onPointerCancel: (event) => _pointerUp(event.pointer),
         child: AnimatedScale(
           scale: widget.pressed ? 0.97 : 1.0,
-          duration: DriveMotion.duration(context, 75),
+          duration: DriveMotion.duration(context, 120),
           curve: DriveMotion.easeOut,
           child: AnimatedContainer(
             duration: DriveMotion.duration(context, 100),

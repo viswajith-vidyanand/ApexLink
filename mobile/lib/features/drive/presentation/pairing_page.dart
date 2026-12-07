@@ -7,6 +7,10 @@ import 'package:sim_racing_controller/features/drive/presentation/connection_dia
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/qr_scanner_page.dart';
 
+/// Short git hash baked in by CI (`--dart-define=APP_BUILD=...`) so support
+/// can confirm exactly which build is installed from the pair screen.
+const String _buildLabel = String.fromEnvironment('APP_BUILD');
+
 /// Launch screen shown before the controller, built 1:1 from the Stitch
 /// connect-hub design: brand header, hero status banner, and
 /// Scan QR / LAN Scan / Manual IP tabs. A successful connection flips
@@ -299,7 +303,7 @@ class _PairingPageState extends State<PairingPage>
           ),
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -314,7 +318,9 @@ class _PairingPageState extends State<PairingPage>
                 ),
               ),
               Text(
-                'VIRTUAL WHEEL · V1.0',
+                _buildLabel.isEmpty
+                    ? 'VIRTUAL WHEEL · V1.0'
+                    : 'VIRTUAL WHEEL · V1.0 · $_buildLabel',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1103,7 +1109,7 @@ final class _PairingButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       child: PressScale(
-        durationMs: primary ? 80 : 160,
+        durationMs: primary ? 80 : 200,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,

@@ -208,8 +208,8 @@ class _PedalPadState extends State<PedalPad> {
             onPointerUp: _release,
             onPointerCancel: _release,
             child: AnimatedScale(
-              scale: engaged ? 0.985 : 1.0,
-              duration: DriveMotion.duration(context, 75),
+              scale: engaged ? 0.97 : 1.0,
+              duration: DriveMotion.duration(context, 110),
               curve: DriveMotion.easeOut,
               child: AnimatedContainer(
                 duration: DriveMotion.duration(context, 100),

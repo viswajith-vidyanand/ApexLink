@@ -58,7 +58,7 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --release
+          flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD)
 
       - name: Stage Android APK
         run: |
