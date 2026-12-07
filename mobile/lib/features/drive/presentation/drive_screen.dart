@@ -79,6 +79,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   );
   StreamSubscription<TiltSample>? _tiltSubscription;
   StreamSubscription<DashboardTelemetry>? _telemetrySubscription;
+  StreamSubscription<({int large, int small})>? _rumbleSubscription;
+  Timer? _rumbleWatchdog;
+  int _lastRumbleAmplitude = 0;
   StreamSubscription<MapCaptureFrame>? _mapCaptureSubscription;
   Timer? _mapCaptureExpiryTimer;
   DashboardTelemetry? _liveTelemetry;
@@ -339,6 +342,33 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     widget.settingsStore?.save(updated);
   }
 
+  void _applyRumbleAmplitude(int amplitude) {
+    final clamped = amplitude.clamp(0, 255);
+    if (clamped == _lastRumbleAmplitude) return;
+    _lastRumbleAmplitude = clamped;
+    unawaited(
+      _deviceChannel
+          .invokeMethod<void>('setVibrationAmplitude', clamped)
+          .catchError((Object _) {}),
+    );
+  }
+
+  void _handleRumble(({int large, int small}) rumble) {
+    _rumbleWatchdog?.cancel();
+    // Safety: if the bridge/link goes away mid-rumble, stop within 600ms
+    // (the bridge heartbeats active rumble every 250ms).
+    _rumbleWatchdog = Timer(const Duration(milliseconds: 600), () {
+      _applyRumbleAmplitude(0);
+    });
+    if (!_settings.hapticsEnabled || _pauseDialogOpen || !_controlsEnabled) {
+      _applyRumbleAmplitude(0);
+      return;
+    }
+    _applyRumbleAmplitude(
+      rumble.large > rumble.small ? rumble.large : rumble.small,
+    );
+  }
+
   void _subscribeTelemetry() {
     _telemetrySubscription?.cancel();
     _liveTelemetry = null;
@@ -443,6 +473,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       session.start();
       _telemetrySubscription?.cancel();
       _telemetrySubscription = client.telemetry.listen(_handleTelemetry);
+      _rumbleSubscription?.cancel();
+      _rumbleSubscription = client.rumble.listen(_handleRumble);
       if (mapClient != null) {
         _mapCaptureSubscription?.cancel();
         _mapCaptureSubscription = mapClient.frames.listen(_onMapCaptureFrame);
@@ -491,6 +523,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _telemetrySubscription = null;
     await _mapCaptureSubscription?.cancel();
     _mapCaptureSubscription = null;
+    _rumbleWatchdog?.cancel();
+    await _rumbleSubscription?.cancel();
+    _rumbleSubscription = null;
+    _applyRumbleAmplitude(0);
     await session?.close();
     await client?.close();
     await mapClient?.close();
@@ -1010,6 +1046,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _tiltSubscription?.cancel();
     _telemetrySubscription?.cancel();
     _mapCaptureSubscription?.cancel();
+    _rumbleWatchdog?.cancel();
+    _rumbleSubscription?.cancel();
+    _applyRumbleAmplitude(0);
     _neutralizeOutput();
     final session = _controlSession;
     if (session != null) {

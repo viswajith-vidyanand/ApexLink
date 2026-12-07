@@ -185,9 +185,33 @@ public sealed class VigemVirtualGamepadTests
             button => Assert.False(device.IsPressed(button)));
     }
 
+    [Fact]
+    public void FeedbackReceived_ForwardsDeviceMotorBytes()
+    {
+        var device = new FakeXbox360GamepadDevice();
+        using var pad = new VigemVirtualGamepad(device);
+        byte? large = null;
+        byte? small = null;
+        pad.FeedbackReceived += (l, s) =>
+        {
+            large = l;
+            small = s;
+        };
+
+        device.RaiseFeedback(200, 40);
+
+        Assert.Equal((byte?)200, large);
+        Assert.Equal((byte?)40, small);
+    }
+
     private sealed class FakeXbox360GamepadDevice : IXbox360GamepadDevice
     {
         private readonly Dictionary<Xbox360GamepadButton, bool> buttons = [];
+
+        public event Action<byte, byte>? FeedbackReceived;
+
+        public void RaiseFeedback(byte largeMotor, byte smallMotor) =>
+            FeedbackReceived?.Invoke(largeMotor, smallMotor);
 
         public bool AutoSubmitReport { get; set; } = true;
         public bool ThrowOnConnect { get; init; }

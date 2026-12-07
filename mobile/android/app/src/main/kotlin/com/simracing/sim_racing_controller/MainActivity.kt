@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -59,9 +62,42 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.success(null)
                 }
+            } else if (call.method == "setVibrationAmplitude") {
+                val amplitude = (call.arguments as? Int) ?: 0
+                setVibrationAmplitude(amplitude.coerceIn(0, 255))
+                result.success(null)
             } else {
                 result.notImplemented()
             }
+        }
+    }
+
+    private fun setVibrationAmplitude(amplitude: Int) {
+        val vibrator =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager =
+                    getSystemService(Context.VIBRATOR_MANAGER_SERVICE)
+                        as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            } ?: return
+        if (amplitude <= 0) {
+            vibrator.cancel()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // One repeating 1s segment holds the amplitude until cancelled
+            // (the bridge sends 0 when the game stops rumbling).
+            val effect =
+                VibrationEffect.createWaveform(
+                    longArrayOf(0, 1000),
+                    intArrayOf(0, amplitude),
+                    0,
+                )
+            vibrator.vibrate(effect)
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(longArrayOf(0, 1000), 0)
         }
     }
 }

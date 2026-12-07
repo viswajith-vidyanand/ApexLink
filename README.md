@@ -143,7 +143,7 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 ### 3. Pair & Drive on Your Phone
 1. Launch **ApexLink** (Connect Hub launches immediately).
 2. Tap **`PAIR VIA QR CODE`** under **Scan QR**, pick your PC automatically in **LAN Scan** (`UDP 20131`), or enter PC IPv4 + Session ID in **Manual IP**, then tap **`LAUNCH RACING CONTROLLER`**.
-3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), open **Settings** (`Controller Studio`) to drag/resize HUD blocks, **Swap Pedals**, toggle **Haptic Gear Shift** or **Exponential Throttle**, or calibrate gyro angle (`25°–90°`), and tap **Lock** before grid start to prevent accidental layout/mode taps mid-corner.
+3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), open **Settings** (`Controller Studio`) to drag/resize HUD blocks, **Swap Pedals**, toggle **Haptic Gear Shift** or **Exponential Throttle**, feel **game rumble forwarded to your phone** from the virtual pad (the master **Haptic Feedback** toggle applies; desktop **TEST RUMBLE** buzzes the phone too), or calibrate gyro angle (`25°–90°`), and tap **Lock** before grid start to prevent accidental layout/mode taps mid-corner.
 
 ### 4. *(Optional)* Stream In-Game Mini-Map & Headlight Status
 Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, enable **mini-map capture stream** (`UDP 20130`, `4 Hz`), and enter your HUD crop (`X/Y/Width/Height`) + optional headlight indicator pixel (`Light X/Y`), then press **`Test Capture Crop`**. Leaving it off automatically uses the built-in FH6 `POS TRAIL` ribbon.

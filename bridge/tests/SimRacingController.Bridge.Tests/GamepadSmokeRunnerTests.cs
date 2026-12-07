@@ -83,6 +83,11 @@ public sealed class GamepadSmokeRunnerTests
         public int DisposeCount { get; private set; }
         public bool IsReady => true;
 
+        public event Action<byte, byte>? FeedbackReceived;
+
+        public void RaiseFeedback(byte largeMotor, byte smallMotor) =>
+            FeedbackReceived?.Invoke(largeMotor, smallMotor);
+
         public void Submit(ControlFrame frame) => Frames.Add(frame);
 
         public void Neutralize() => NeutralizeCount++;

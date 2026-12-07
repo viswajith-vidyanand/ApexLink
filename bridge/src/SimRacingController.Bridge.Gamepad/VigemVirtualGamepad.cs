@@ -27,6 +27,7 @@ public sealed class VigemVirtualGamepad : IVirtualGamepad
     ];
 
     private readonly IXbox360GamepadDevice device;
+    private readonly Action<byte, byte> feedbackForwarder;
     private bool disposed;
 
     public VigemVirtualGamepad()
@@ -38,6 +39,8 @@ public sealed class VigemVirtualGamepad : IVirtualGamepad
     {
         ArgumentNullException.ThrowIfNull(device);
         this.device = device;
+        feedbackForwarder = (large, small) => FeedbackReceived?.Invoke(large, small);
+        device.FeedbackReceived += feedbackForwarder;
         var connected = false;
 
         try
@@ -63,6 +66,8 @@ public sealed class VigemVirtualGamepad : IVirtualGamepad
 
     public bool IsReady { get; private set; }
 
+    public event Action<byte, byte>? FeedbackReceived;
+
     public void Submit(ControlFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -83,6 +88,8 @@ public sealed class VigemVirtualGamepad : IVirtualGamepad
         {
             return;
         }
+
+        device.FeedbackReceived -= feedbackForwarder;
 
         try
         {

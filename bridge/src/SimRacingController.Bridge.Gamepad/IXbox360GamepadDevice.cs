@@ -21,6 +21,9 @@ internal enum Xbox360GamepadButton
 
 internal interface IXbox360GamepadDevice : IDisposable
 {
+    /// <summary>Raised with raw game-requested motor bytes (large, small).</summary>
+    event Action<byte, byte>? FeedbackReceived;
+
     bool AutoSubmitReport { get; set; }
 
     void Connect();

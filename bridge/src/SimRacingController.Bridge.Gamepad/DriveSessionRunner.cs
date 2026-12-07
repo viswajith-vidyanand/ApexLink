@@ -199,6 +199,32 @@ public static class DriveSessionRunner
         }
         Report("WARNING: sessionId filters packets but is not authentication. Use a private trusted LAN only.");
         Report("Ctrl+C or Stop ends the session; controls will be neutralized.");
+        Report("Game rumble feedback will be forwarded to the phone (respecting its haptics toggle).");
+
+        var rumbleLock = new object();
+        byte rumbleLarge = 0;
+        byte rumbleSmall = 0;
+        var rumbleDirty = false;
+        byte lastSentLarge = 0;
+        byte lastSentSmall = 0;
+        var hasSentRumble = false;
+        var lastRumbleSentAt = TimeSpan.Zero;
+        void OnGamepadFeedback(byte large, byte small)
+        {
+            lock (rumbleLock)
+            {
+                if (large == rumbleLarge && small == rumbleSmall)
+                {
+                    return;
+                }
+
+                rumbleLarge = large;
+                rumbleSmall = small;
+                rumbleDirty = true;
+            }
+        }
+
+        gamepad.FeedbackReceived += OnGamepadFeedback;
 
         var controlReceive = controlSocket.ReceiveAsync(cancellationToken).AsTask();
         var telemetryReceive = telemetrySocket.ReceiveAsync(cancellationToken).AsTask();
@@ -373,6 +399,57 @@ public static class DriveSessionRunner
                 nextBroadcast = now + TimeSpan.FromMilliseconds(50);
             }
 
+            {
+                byte effectiveLarge;
+                byte effectiveSmall;
+                bool shouldSendRumble;
+                lock (rumbleLock)
+                {
+                    effectiveLarge = rumbleLarge;
+                    effectiveSmall = rumbleSmall;
+                    shouldSendRumble = rumbleDirty;
+                }
+
+                if (now < testPatternEnd)
+                {
+                    // Desktop Test Rumble sweeps the pad; buzz the phone too
+                    // so the feedback path can be verified without a game.
+                    var phase = Math.Clamp(
+                        1 - (testPatternEnd - now).TotalMilliseconds / 600.0, 0, 1);
+                    effectiveLarge = (byte)Math.Round(
+                        255 * Math.Abs(Math.Sin(Math.PI * phase)));
+                    effectiveSmall = (byte)(effectiveLarge / 2);
+                    shouldSendRumble = true;
+                }
+
+                var heartbeatDue = (effectiveLarge > 0 || effectiveSmall > 0) &&
+                    now - lastRumbleSentAt >= TimeSpan.FromMilliseconds(250);
+                if ((shouldSendRumble || heartbeatDue) &&
+                    (!hasSentRumble || heartbeatDue ||
+                     effectiveLarge != lastSentLarge || effectiveSmall != lastSentSmall))
+                {
+                    lastSentLarge = effectiveLarge;
+                    lastSentSmall = effectiveSmall;
+                    lastRumbleSentAt = now;
+                    hasSentRumble = true;
+                    lock (rumbleLock)
+                    {
+                        rumbleDirty = false;
+                    }
+
+                    var rumbleBytes = Encoding.UTF8.GetBytes(FormattableString.Invariant(
+                        $$"""{"type":"rumble","large":{{effectiveLarge}},"small":{{effectiveSmall}}}"""));
+                    try
+                    {
+                        await phoneSocket.SendAsync(rumbleBytes, phoneTelemetryEndpoint, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (SocketException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        // Rumble forwarding is best-effort.
+                    }
+                }
+            }
+
             if (tickElapsed)
             {
                 if (mapCaptureTask is { IsCompleted: true })
@@ -443,6 +520,7 @@ public static class DriveSessionRunner
         }
         finally
         {
+            gamepad.FeedbackReceived -= OnGamepadFeedback;
             SetPaused(false);
         }
 

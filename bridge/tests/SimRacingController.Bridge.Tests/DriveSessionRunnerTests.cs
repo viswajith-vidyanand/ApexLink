@@ -90,6 +90,75 @@ public sealed class DriveSessionRunnerTests
     }
 
     [Fact]
+    public async Task RunCoreAsync_ForwardsGameRumbleToPhone()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellation.Token);
+
+        try
+        {
+            var controlBytes = ControlFrameV1Codec.Encode(new ControlFrame(
+                sequence: 10,
+                sessionId: 42,
+                timestampMs: 1,
+                steering: 0,
+                throttle: 0,
+                brake: 0,
+                buttons: 0));
+            await sender.SendAsync(controlBytes, new IPEndPoint(IPAddress.Loopback, controlPort));
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count >= 1,
+                TimeSpan.FromSeconds(3),
+                "control frame was not forwarded");
+
+            gamepad.RaiseFeedback(200, 40);
+
+            using var receiveCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            JsonDocument? rumbleDoc = null;
+            while (rumbleDoc is null)
+            {
+                var datagram = await phoneTelemetryReceiver.ReceiveAsync(receiveCts.Token);
+                using var candidate = JsonDocument.Parse(datagram.Buffer);
+                if (candidate.RootElement.TryGetProperty("type", out var typeElement) &&
+                    typeElement.GetString() == "rumble")
+                {
+                    rumbleDoc = JsonDocument.Parse(datagram.Buffer);
+                }
+            }
+
+            Assert.Equal(200, rumbleDoc.RootElement.GetProperty("large").GetInt32());
+            Assert.Equal(40, rumbleDoc.RootElement.GetProperty("small").GetInt32());
+            rumbleDoc.Dispose();
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runnerTask);
+    }
+
+    [Fact]
     public async Task RunCoreAsync_PauseNeutralizesAndDropsControlUntilResumed()
     {
         var gamepad = new RecordingVirtualGamepad();
@@ -537,6 +606,11 @@ public sealed class DriveSessionRunnerTests
         }
 
         public bool IsReady => true;
+
+        public event Action<byte, byte>? FeedbackReceived;
+
+        public void RaiseFeedback(byte largeMotor, byte smallMotor) =>
+            FeedbackReceived?.Invoke(largeMotor, smallMotor);
 
         public void Submit(ControlFrame frame)
         {

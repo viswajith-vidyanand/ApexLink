@@ -13,6 +13,7 @@ internal sealed class VigemXbox360GamepadDevice : IXbox360GamepadDevice
 {
     private readonly ViGEmClient client;
     private readonly IXbox360Controller controller;
+    private readonly Xbox360FeedbackReceivedEventHandler feedbackHandler;
 
     public VigemXbox360GamepadDevice()
     {
@@ -20,6 +21,9 @@ internal sealed class VigemXbox360GamepadDevice : IXbox360GamepadDevice
         try
         {
             controller = client.CreateXbox360Controller();
+            feedbackHandler = (_, e) =>
+                FeedbackReceived?.Invoke(e.LargeMotor, e.SmallMotor);
+            controller.FeedbackReceived += feedbackHandler;
         }
         catch
         {
@@ -27,6 +31,8 @@ internal sealed class VigemXbox360GamepadDevice : IXbox360GamepadDevice
             throw;
         }
     }
+
+    public event Action<byte, byte>? FeedbackReceived;
 
     public bool AutoSubmitReport
     {
@@ -55,6 +61,7 @@ internal sealed class VigemXbox360GamepadDevice : IXbox360GamepadDevice
 
     public void Dispose()
     {
+        controller.FeedbackReceived -= feedbackHandler;
         try
         {
             (controller as IDisposable)?.Dispose();
