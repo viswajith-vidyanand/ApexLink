@@ -21,6 +21,11 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\Fonts\SpaceGrotesk.ttf" />
+    <Resource Include="Assets\Fonts\Ubuntu-Regular.ttf" />
+    <Resource Include="Assets\Fonts\Ubuntu-Medium.ttf" />
+    <Resource Include="Assets\Fonts\SpaceMono-Regular.ttf" />
+    <Resource Include="Assets\Fonts\SpaceMono-Bold.ttf" />
   </ItemGroup>
 
 </Project>

@@ -24,6 +24,11 @@ final class SimRacingApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
+        fontFamily: 'Space Grotesk',
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(fontFamily: 'Ubuntu', fontSize: 14),
+          bodySmall: TextStyle(fontFamily: 'Ubuntu', fontSize: 12),
+        ),
         scaffoldBackgroundColor: DrivePalette.carbon,
         colorScheme: baseScheme.copyWith(
           primary: DrivePalette.throttleGreen,

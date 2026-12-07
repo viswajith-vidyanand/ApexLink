@@ -18,6 +18,16 @@ public static class DriveSessionRunner
     public const int PhoneTelemetryPort = 20129;
     public const int PhoneMapCapturePort = 20130;
 
+    private static int _testPatternRequested;
+
+    /// <summary>
+    /// Queues a 600ms steering sweep on the virtual gamepad so the
+    /// desktop "Test Rumble" button visibly exercises the output while
+    /// a session is running (watch it in joy.cpl).
+    /// </summary>
+    public static void RequestTestPattern() =>
+        Interlocked.Exchange(ref _testPatternRequested, 1);
+
     public static Task RunAsync(
         IPAddress phoneIp,
         uint sessionId,
@@ -51,18 +61,61 @@ public static class DriveSessionRunner
         var phoneTelemetryEndpoint = new IPEndPoint(phoneIp, PhoneTelemetryPort);
         var phoneMapEndpoint = new IPEndPoint(phoneIp, PhoneMapCapturePort);
 
-        await RunCoreAsync(
-            gamepad,
-            controlSocket,
-            telemetrySocket,
-            phoneSocket,
-            phoneTelemetryEndpoint,
-            phoneMapEndpoint,
-            sessionId,
-            cancellationToken,
-            report,
-            onStatus,
-            captureMapPacket).ConfigureAwait(false);
+        UdpClient? discoverySocket = null;
+        try
+        {
+            discoverySocket = new UdpClient(
+                new IPEndPoint(IPAddress.Any, DiscoveryResponder.DiscoveryPort));
+        }
+        catch (SocketException)
+        {
+            // Another bridge instance already owns discovery; pairing by
+            // QR/manual IP still works.
+        }
+
+        using var discoveryCts =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var discoveryTask = discoverySocket is null
+            ? Task.CompletedTask
+            : DiscoveryResponder.RunAsync(
+                discoverySocket,
+                sessionId,
+                Environment.MachineName,
+                discoveryCts.Token);
+        if (discoverySocket is not null)
+        {
+            report?.Invoke(
+                $"LAN discovery: UDP {DiscoveryResponder.DiscoveryPort} (phone LAN Scan tab).");
+        }
+
+        try
+        {
+            await RunCoreAsync(
+                gamepad,
+                controlSocket,
+                telemetrySocket,
+                phoneSocket,
+                phoneTelemetryEndpoint,
+                phoneMapEndpoint,
+                sessionId,
+                cancellationToken,
+                report,
+                onStatus,
+                captureMapPacket).ConfigureAwait(false);
+        }
+        finally
+        {
+            discoveryCts.Cancel();
+            discoverySocket?.Dispose();
+            try
+            {
+                await discoveryTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on shutdown.
+            }
+        }
     }
 
     internal static async Task RunCoreAsync(
@@ -94,6 +147,7 @@ public static class DriveSessionRunner
         ulong acceptedPackets = 0;
         ulong ignoredPackets = 0;
         ulong telemetryPacketsReceived = 0;
+        var testPatternEnd = TimeSpan.Zero;
         ulong mapFramesSent = 0;
         uint mapSequence = 0;
         double lastSteering = 0;
@@ -147,7 +201,31 @@ public static class DriveSessionRunner
                         Report($"Paired phone {sourceAddress} (telemetry will be sent here).");
                     }
 
-                    gamepad.Submit(frame!);
+                    if (Interlocked.Exchange(ref _testPatternRequested, 0) == 1)
+                    {
+                        testPatternEnd =
+                            Stopwatch.GetElapsedTime(startTimestamp) +
+                            TimeSpan.FromMilliseconds(600);
+                    }
+
+                    var submitNow = Stopwatch.GetElapsedTime(startTimestamp);
+                    var submitFrame = frame!;
+                    if (submitNow < testPatternEnd)
+                    {
+                        var phase = (int)(submitNow.TotalMilliseconds / 150) % 2 == 0
+                            ? 0.6
+                            : -0.6;
+                        submitFrame = new ControlFrame(
+                            frame!.Sequence,
+                            frame.SessionId,
+                            frame.TimestampMs,
+                            steering: phase,
+                            throttle: frame.Throttle,
+                            brake: frame.Brake,
+                            buttons: frame.Buttons);
+                    }
+
+                    gamepad.Submit(submitFrame);
                     acceptedPackets++;
                     lastSteering = frame!.Steering;
                     lastThrottle = frame.Throttle;

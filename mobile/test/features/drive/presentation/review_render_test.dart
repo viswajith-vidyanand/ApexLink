@@ -38,6 +38,29 @@ Future<void> _loadSdkFontsIfCapturing() async {
   }
   await roboto.load();
 
+  // Bundle fonts from pubspec assets (Space Grotesk / Ubuntu / Space Mono).
+  Future<void> loadFamily(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final path in files) {
+      final file = File(path);
+      if (file.existsSync()) {
+        final bytes = await file.readAsBytes();
+        loader.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+      }
+    }
+    await loader.load();
+  }
+
+  await loadFamily('Space Grotesk', <String>['assets/fonts/SpaceGrotesk.ttf']);
+  await loadFamily('Ubuntu', <String>[
+    'assets/fonts/Ubuntu-Regular.ttf',
+    'assets/fonts/Ubuntu-Medium.ttf',
+  ]);
+  await loadFamily('Space Mono', <String>[
+    'assets/fonts/SpaceMono-Regular.ttf',
+    'assets/fonts/SpaceMono-Bold.ttf',
+  ]);
+
   final iconsFile = File('$fontsDir/materialicons-regular.otf');
   if (iconsFile.existsSync()) {
     final icons = FontLoader('MaterialIcons');
@@ -52,6 +75,7 @@ Future<void> _renderReviewShot(
   String filename, {
   required Size size,
   required Widget child,
+  bool settle = true,
 }) async {
   await tester.runAsync(_loadSdkFontsIfCapturing);
   final boundaryKey = GlobalKey();
@@ -74,7 +98,15 @@ Future<void> _renderReviewShot(
       home: RepaintBoundary(key: boundaryKey, child: child),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // Looping animations (e.g. the pairing laser) never settle; pump a
+    // few frames instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+  }
   expect(tester.takeException(), isNull);
 
   if (!_captureReview) return;
@@ -105,6 +137,7 @@ void main() {
         telemetry: DashboardTelemetry.unavailable(),
         startWithPairing: true,
       ),
+      settle: false,
     );
   });
 

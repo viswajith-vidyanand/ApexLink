@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
@@ -60,11 +62,15 @@ final class PedalPad extends StatefulWidget {
     this.onChanged,
     this.enabled = true,
     this.resetGeneration = 0,
+    this.exponential = false,
     super.key,
   });
 
   final String label;
   final String? sublabel;
+
+  /// Applies an exponential (v^1.5) response curve to reported travel.
+  final bool exponential;
   final Color color;
   final Color? restColor;
   final Color foreground;
@@ -99,7 +105,8 @@ class _PedalPadState extends State<PedalPad> {
         _activePointer != event.pointer) {
       return;
     }
-    final next = pedalTravel(event.localPosition.dy, height: height);
+    final raw = pedalTravel(event.localPosition.dy, height: height);
+    final next = widget.exponential ? math.pow(raw, 1.5).toDouble() : raw;
     setState(() => _value = next);
     widget.onChanged?.call(next);
   }

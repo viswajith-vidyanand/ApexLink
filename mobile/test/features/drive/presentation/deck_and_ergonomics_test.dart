@@ -79,9 +79,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey<String>('settings-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('swap-sides-switch')));
+    await tester.tap(find.byKey(const ValueKey<String>('swap-pedals-button')));
     await tester.pump();
-    await tester.tap(find.text('SAVE'));
+    await tester.tap(find.byKey(const ValueKey<String>('save-profile-button')));
     await tester.pumpAndSettle();
 
     // Swap Sides mirrors the edge pedals.

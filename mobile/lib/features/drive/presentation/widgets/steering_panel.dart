@@ -309,7 +309,7 @@ final class _ButtonSteering extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Expanded(
-          child: _SteerButton(
+          child: SteerPadButton(
             key: const ValueKey<String>('left-steer-button'),
             label: 'HOLD LEFT',
             icon: Icons.arrow_back,
@@ -321,7 +321,7 @@ final class _ButtonSteering extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: _SteerButton(
+          child: SteerPadButton(
             key: const ValueKey<String>('right-steer-button'),
             label: 'HOLD RIGHT',
             icon: Icons.arrow_forward,
@@ -336,8 +336,8 @@ final class _ButtonSteering extends StatelessWidget {
   }
 }
 
-final class _SteerButton extends StatefulWidget {
-  const _SteerButton({
+final class SteerPadButton extends StatefulWidget {
+  const SteerPadButton({
     required this.label,
     required this.icon,
     required this.pressed,
@@ -355,15 +355,15 @@ final class _SteerButton extends StatefulWidget {
   final int resetGeneration;
 
   @override
-  State<_SteerButton> createState() => _SteerButtonState();
+  State<SteerPadButton> createState() => SteerPadButtonState();
 }
 
-class _SteerButtonState extends State<_SteerButton> {
+class SteerPadButtonState extends State<SteerPadButton> {
   final Set<int> _pointers = <int>{};
   bool _semanticHeld = false;
 
   @override
-  void didUpdateWidget(_SteerButton oldWidget) {
+  void didUpdateWidget(SteerPadButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled ||
         oldWidget.resetGeneration != widget.resetGeneration) {
@@ -691,36 +691,39 @@ final class _WheelGraphic extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: DrivePalette.gunmetal),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          sensorUnavailable
-                              ? '—'
-                              : '${(steering * 100).round()}%',
-                          style: const TextStyle(
-                            color: DrivePalette.pitWhite,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            sensorUnavailable
+                                ? '—'
+                                : '${(steering * 100).round()}%',
+                            style: const TextStyle(
+                              color: DrivePalette.pitWhite,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          sensorUnavailable ? 'USE WHEEL' : 'STEER',
-                          style: TextStyle(
-                            color: sensorUnavailable
-                                ? DrivePalette.cautionAmber
-                                : DrivePalette.pitWhite,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+                          const SizedBox(height: 2),
+                          Text(
+                            sensorUnavailable ? 'USE WHEEL' : 'STEER',
+                            style: TextStyle(
+                              color: sensorUnavailable
+                                  ? DrivePalette.cautionAmber
+                                  : DrivePalette.pitWhite,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

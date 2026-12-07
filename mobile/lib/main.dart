@@ -5,10 +5,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // Orientation is managed by DriveScreen: the pairing hub is portrait,
+  // the driving deck locks to landscape once paired.
   try {
     await WakelockPlus.enable();
   } on PlatformException {

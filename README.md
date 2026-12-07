@@ -68,7 +68,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | Ready to Pair | Bridge Running (Live Gauges) | Slide-Over HUD Capture Drawer |
 | :---: | :---: | :---: |
 | ![Windows Bridge Ready](docs/images/desktop-bridge-stopped.png) | ![Windows Bridge Running](docs/images/desktop-bridge-running.png) | ![Windows Bridge HUD Capture](docs/images/desktop-bridge-capture.png) |
-| *Connection strip, clickable `IP ... · COPY` chip, always-visible pairing QR, connected-device and active-game status strip, and collapsible `LOG` bar.* | *Bridge running: waiting for the phone to pair via QR, virtual Xbox 360 neutral, FH6 Data Out detection with packet counts.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler slid out over the gauges.* |
+| *Sidebar companion (Stitch Windows design): brand + section nav, always-visible pairing QR in the sidebar, host-endpoint/trust card, Paired Device / Virtual Output / Telemetry Bridge status cards.* | *Bridge running (`Pause Stream`): Live Input Monitor with steering/brake/throttle axes and mapped-action highlighting, Active Game Profile (FH6 detection, session PIN, Calibrate, Test Rumble), Connection & Pairing card.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler slid out over the workspace.* |
 
 ---
 

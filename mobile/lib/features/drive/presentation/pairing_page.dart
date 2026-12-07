@@ -1,14 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/qr_scanner_page.dart';
 
-/// Launch screen shown before the controller: scan the bridge's pairing
-/// QR code (auto-connects on a valid ApexLink code) or enter the laptop
-/// IPv4 + session manually. On a successful connection the caller swaps
-/// this page for the driving deck.
+/// Launch screen shown before the controller, built 1:1 from the Stitch
+/// connect-hub design: brand header, hero status banner, and
+/// Scan QR / LAN Scan / Manual IP tabs. A successful connection flips
+/// the banner to its connected state, then calls [onEnter].
 final class PairingPage extends StatefulWidget {
   const PairingPage({
     required this.initialHost,
@@ -16,6 +18,9 @@ final class PairingPage extends StatefulWidget {
     required this.onConnect,
     this.allowSkip = false,
     this.onSkip,
+    this.onEnter,
+    this.onOpenSettings,
+    this.profileHint = '',
     super.key,
   });
 
@@ -23,16 +28,20 @@ final class PairingPage extends StatefulWidget {
   final int initialSessionId;
   final bool allowSkip;
   final VoidCallback? onSkip;
+  final VoidCallback? onEnter;
+  final VoidCallback? onOpenSettings;
+  final String profileHint;
 
-  /// Returns true when the connection opened; the caller then hides this
-  /// page. Returning false keeps the user here with an error hint.
+  /// Attempts a connection; true keeps the banner flow moving to
+  /// [onEnter], false shows the failure state.
   final Future<bool> Function(ConnectionSettings settings) onConnect;
 
   @override
   State<PairingPage> createState() => _PairingPageState();
 }
 
-class _PairingPageState extends State<PairingPage> {
+class _PairingPageState extends State<PairingPage>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _host = TextEditingController(
     text: widget.initialHost,
@@ -40,14 +49,52 @@ class _PairingPageState extends State<PairingPage> {
   late final TextEditingController _session = TextEditingController(
     text: widget.initialSessionId.toString(),
   );
+  late final AnimationController _laser = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+  Timer? _enterTimer;
+
+  int _tab = 0;
   bool _busy = false;
+  bool _scanning = false;
+  bool _scanDone = false;
   String? _error;
+  String? _connectedHost;
+  List<DiscoveredHost> _hosts = const <DiscoveredHost>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _laser.repeat(reverse: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true &&
+        _laser.isAnimating) {
+      _laser.stop();
+      _laser.value = 0.5;
+    }
+  }
 
   @override
   void dispose() {
+    _laser.dispose();
+    _enterTimer?.cancel();
     _host.dispose();
     _session.dispose();
     super.dispose();
+  }
+
+  void _syncLaser() {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    if (_tab == 0 && !_busy && _connectedHost == null && !reduced) {
+      if (!_laser.isAnimating) _laser.repeat(reverse: true);
+    } else if (_laser.isAnimating) {
+      _laser.stop();
+    }
   }
 
   Future<void> _submit(ConnectionSettings settings) async {
@@ -56,14 +103,26 @@ class _PairingPageState extends State<PairingPage> {
       _busy = true;
       _error = null;
     });
+    _syncLaser();
     final ok = await widget.onConnect(settings);
     if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _busy = false;
+        _error =
+            'Could not connect. Start ApexLink Bridge on the PC, keep both '
+            'devices on the same private Wi-Fi, then try again.';
+      });
+      _syncLaser();
+      return;
+    }
     setState(() {
       _busy = false;
-      _error = ok
-          ? null
-          : 'Could not connect. Start ApexLink Bridge on the PC, keep both '
-                'devices on the same private Wi-Fi, then try again.';
+      _connectedHost = settings.host;
+    });
+    _syncLaser();
+    _enterTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) widget.onEnter?.call();
     });
   }
 
@@ -95,220 +154,771 @@ class _PairingPageState extends State<PairingPage> {
     _submit(parsed);
   }
 
+  Future<void> _scanLan() async {
+    if (_scanning) return;
+    setState(() {
+      _scanning = true;
+      _hosts = const <DiscoveredHost>[];
+    });
+    final hosts = await LanDiscovery.discover();
+    if (!mounted) return;
+    setState(() {
+      _hosts = hosts;
+      _scanning = false;
+      _scanDone = true;
+    });
+  }
+
+  void _selectTab(int index) {
+    setState(() => _tab = index);
+    _syncLaser();
+    if (index == 1 && !_scanDone) {
+      _scanLan();
+    }
+  }
+
+  void _onLaunch() {
+    if (_busy) return;
+    if (_connectedHost != null) {
+      _enterTimer?.cancel();
+      widget.onEnter?.call();
+      return;
+    }
+    setState(() => _tab = 0);
+    _scanQr();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: DrivePalette.surface,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: DrivePalette.pitSlate,
-                  border: Border.all(color: DrivePalette.gunmetal),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: DrivePalette.pitElevated,
-                              border: Border.all(color: DrivePalette.gunmetal),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.qr_code_scanner,
-                              color: DrivePalette.throttleGreen,
-                              size: 22,
-                            ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final landscapeShort = constraints.maxHeight < 500;
+            final gap = landscapeShort ? 8.0 : 16.0;
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(landscapeShort ? 8 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        _header(),
+                        SizedBox(height: gap),
+                        _heroBanner(landscapeShort),
+                        SizedBox(height: gap),
+                        _tabs(),
+                        SizedBox(height: gap),
+                        switch (_tab) {
+                          1 => _lanPanel(),
+                          2 => _manualPanel(),
+                          _ => _qrPanel(landscapeShort),
+                        },
+                        SizedBox(height: gap),
+                        _footer(landscapeShort),
+                        if (widget.allowSkip && widget.onSkip != null)
+                          TextButton(
+                            onPressed: _busy ? null : widget.onSkip,
+                            child: const Text('CONTINUE OFFLINE'),
                           ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  'ApexLink',
-                                  style: TextStyle(
-                                    color: DrivePalette.pitWhite,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.4,
-                                  ),
-                                ),
-                                Text(
-                                  'Your phone. Your wheel.',
-                                  style: TextStyle(
-                                    color: DrivePalette.slateMuted,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'SCAN TO PAIR',
-                        style: TextStyle(
-                          color: DrivePalette.pitWhite,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Start ApexLink Bridge on your PC, then scan its '
-                        'pairing QR code.',
-                        style: TextStyle(
-                          color: DrivePalette.slateMuted,
-                          fontSize: 12.5,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _PairingButton(
-                        key: const ValueKey<String>('scan-qr-button'),
-                        label: 'SCAN QR CODE',
-                        icon: Icons.qr_code_scanner,
-                        onTap: _busy ? null : _scanQr,
-                      ),
-                      const SizedBox(height: 12),
-                      const Row(
-                        children: <Widget>[
-                          Expanded(child: Divider()),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
-                            child: Text(
-                              'OR ENTER MANUALLY',
-                              style: TextStyle(
-                                color: DrivePalette.slateMuted,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Divider()),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              key: const ValueKey<String>('host-field'),
-                              controller: _host,
-                              decoration: const InputDecoration(
-                                labelText: 'Laptop IPv4 address',
-                                hintText: '192.168.1.50',
-                              ),
-                              keyboardType: TextInputType.number,
-                              validator: (value) {
-                                final address = InternetAddress.tryParse(
-                                  value?.trim() ?? '',
-                                );
-                                if (address == null ||
-                                    address.type != InternetAddressType.IPv4) {
-                                  return 'Enter a valid laptop IPv4 address.';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextFormField(
-                              key: const ValueKey<String>('session-field'),
-                              controller: _session,
-                              decoration: const InputDecoration(
-                                labelText: 'Session ID',
-                              ),
-                              keyboardType: TextInputType.number,
-                              validator: (value) {
-                                final session = int.tryParse(
-                                  value?.trim() ?? '',
-                                );
-                                if (session == null ||
-                                    session < 1 ||
-                                    session > 0xFFFFFFFF) {
-                                  return 'Enter a session from 1 to 4294967295.';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_error != null) ...<Widget>[
-                        const SizedBox(height: 12),
-                        Text(
-                          _error!,
-                          style: const TextStyle(
-                            color: DrivePalette.brakeRedBright,
-                            fontSize: 12,
-                            height: 1.35,
-                          ),
-                        ),
                       ],
-                      const SizedBox(height: 12),
-                      _PairingButton(
-                        label: 'CONNECT',
-                        busy: _busy,
-                        onTap: _busy ? null : _connectManual,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: DrivePalette.brakeRedBright,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(
+            Icons.sports_motorsports,
+            color: Color(0xFF2B0004),
+            size: 20,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'ApexLink',
+                style: TextStyle(
+                  color: DrivePalette.pitWhite,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'VIRTUAL WHEEL · V1.0',
+                style: TextStyle(
+                  color: DrivePalette.slateMuted,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Space Mono',
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (widget.onOpenSettings != null)
+          Semantics(
+            button: true,
+            label: 'App settings',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onOpenSettings,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: DrivePalette.pitElevated,
+                  border: Border.all(color: DrivePalette.gunmetal),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.settings_outlined,
+                  color: DrivePalette.pitWhite,
+                  size: 19,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _heroBanner(bool landscapeShort) {
+    final failed = _error != null;
+    final connected = _connectedHost != null;
+    final (badgeText, badgeBg, badgeBorder, badgeInk) = connected
+        ? (
+            'Connected',
+            DrivePalette.throttleContainer,
+            DrivePalette.throttleGreen,
+            DrivePalette.onThrottleContainer,
+          )
+        : failed
+        ? (
+            'Connection Failed',
+            DrivePalette.brakeContainer,
+            DrivePalette.brakeRedBright,
+            DrivePalette.onBrakeContainer,
+          )
+        : (
+            _busy ? 'Connecting…' : 'Awaiting PC',
+            DrivePalette.amberContainer,
+            DrivePalette.accentAmber,
+            DrivePalette.onAmberContainer,
+          );
+    final title = connected
+        ? _connectedHost!
+        : _busy
+        ? 'Connecting…'
+        : failed
+        ? 'Link failed'
+        : 'Link your PC';
+    final sub = connected
+        ? 'ApexLink Bridge synced. Opening controller…'
+        : _busy
+        ? 'Talking to the bridge on your LAN…'
+        : _error ?? 'Scan the Windows QR or pick a LAN host.';
+    return Container(
+      padding: EdgeInsets.all(landscapeShort ? 12 : 16),
+      decoration: BoxDecoration(
+        color: DrivePalette.pitSlate,
+        border: Border.all(color: DrivePalette.gunmetal),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    border: Border.all(color: badgeBorder),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badgeText.toUpperCase(),
+                    style: TextStyle(
+                      color: badgeInk,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'Space Mono',
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: DrivePalette.pitWhite,
+                    fontSize: landscapeShort ? 17 : 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  sub,
+                  maxLines: landscapeShort ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: connected
+                  ? DrivePalette.throttleContainer
+                  : DrivePalette.trackWell,
+              border: Border.all(
+                color: connected
+                    ? DrivePalette.throttleGreen
+                    : DrivePalette.gunmetal,
+              ),
+            ),
+            child: Icon(
+              connected ? Icons.check_circle : Icons.qr_code_scanner,
+              color: connected
+                  ? DrivePalette.onThrottleContainer
+                  : DrivePalette.slateMuted,
+              size: 22,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    const labels = <String>['Scan QR', 'LAN Scan', 'Manual IP'];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: DrivePalette.pitSlate,
+        border: Border.all(color: DrivePalette.gunmetal),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == _tab,
+                label: labels[i],
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _selectTab(i),
+                  child: AnimatedContainer(
+                    duration: DriveMotion.duration(context, 120),
+                    curve: DriveMotion.easeOut,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == _tab
+                          ? DrivePalette.pitWhite
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      labels[i].toUpperCase(),
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: i == _tab
+                            ? DrivePalette.carbon
+                            : DrivePalette.slateMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Private trusted LAN only · Control 20128 · '
-                        'Dashboard 20129',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: DrivePalette.slateMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                      if (widget.allowSkip && widget.onSkip != null)
-                        TextButton(
-                          onPressed: _busy ? null : widget.onSkip,
-                          child: const Text('CONTINUE OFFLINE'),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _panel({required List<Widget> children}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: DrivePalette.pitSlate,
+        border: Border.all(color: DrivePalette.gunmetal),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _qrPanel(bool landscapeShort) {
+    final finderHeight = landscapeShort ? 118.0 : 176.0;
+    return _panel(
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Text(
+              'CAMERA VIEWFINDER',
+              style: TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              _busy ? 'SCANNING…' : 'AUTO-FOCUS',
+              style: const TextStyle(
+                color: DrivePalette.throttleBright,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'Space Mono',
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          height: finderHeight,
+          decoration: BoxDecoration(
+            color: DrivePalette.trackWell,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Stack(
+            children: <Widget>[
+              _corner(top: 12, left: 12, vertical: true, horizontal: true),
+              _corner(top: 12, right: 12, vertical: true, horizontal: false),
+              _corner(bottom: 12, left: 12, vertical: false, horizontal: true),
+              _corner(
+                bottom: 12,
+                right: 12,
+                vertical: false,
+                horizontal: false,
+              ),
+              AnimatedBuilder(
+                animation: _laser,
+                builder: (context, _) {
+                  final laserTop = 8 + _laser.value * (finderHeight - 20);
+                  return Positioned(
+                    left: 20,
+                    right: 20,
+                    top: laserTop,
+                    child: Container(
+                      height: 2,
+                      color: DrivePalette.brakeRedBright,
+                    ),
+                  );
+                },
+              ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.qr_code_2,
+                      size: 34,
+                      color: DrivePalette.slateMuted,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Align Windows QR code',
+                      style: TextStyle(
+                        color: DrivePalette.slateMuted,
+                        fontSize: 11,
+                        fontFamily: 'Space Mono',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _PairingButton(
+          key: const ValueKey<String>('scan-qr-button'),
+          label: 'Pair via QR Code',
+          secondary: true,
+          onTap: _busy ? null : _scanQr,
+        ),
+      ],
+    );
+  }
+
+  Widget _corner({
+    double? top,
+    double? bottom,
+    double? left,
+    double? right,
+    required bool vertical,
+    required bool horizontal,
+  }) {
+    return Positioned(
+      top: top,
+      bottom: bottom,
+      left: left,
+      right: right,
+      child: Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          border: Border(
+            top: vertical
+                ? const BorderSide(color: DrivePalette.brakeRedBright, width: 2)
+                : BorderSide.none,
+            bottom: !vertical
+                ? const BorderSide(color: DrivePalette.brakeRedBright, width: 2)
+                : BorderSide.none,
+            left: horizontal
+                ? const BorderSide(color: DrivePalette.brakeRedBright, width: 2)
+                : BorderSide.none,
+            right: !horizontal
+                ? const BorderSide(color: DrivePalette.brakeRedBright, width: 2)
+                : BorderSide.none,
+          ),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(vertical && horizontal ? 6 : 0),
+            topRight: Radius.circular(vertical && !horizontal ? 6 : 0),
+            bottomLeft: Radius.circular(!vertical && horizontal ? 6 : 0),
+            bottomRight: Radius.circular(!vertical && !horizontal ? 6 : 0),
           ),
         ),
       ),
     );
   }
+
+  Widget _lanPanel() {
+    return _panel(
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Text(
+              'TRUSTED LAN HOSTS',
+              style: TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              _scanning
+                  ? 'SCANNING…'
+                  : _scanDone
+                  ? '${_hosts.length} FOUND'
+                  : 'NOT SCANNED',
+              style: const TextStyle(
+                color: DrivePalette.throttleBright,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'Space Mono',
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_scanning)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: DrivePalette.throttleGreen,
+                ),
+              ),
+            ),
+          )
+        else if (_hosts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              'No bridge found on this network yet.\n'
+              'Make sure ApexLink Bridge is running, then rescan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          )
+        else
+          for (final host in _hosts) ...<Widget>[
+            _hostRow(host),
+            const SizedBox(height: 10),
+          ],
+        _PairingButton(
+          label: _scanDone ? 'Rescan' : 'Scan LAN',
+          icon: Icons.radar,
+          secondary: true,
+          busy: _scanning,
+          onTap: _scanning ? null : _scanLan,
+        ),
+      ],
+    );
+  }
+
+  Widget _hostRow(DiscoveredHost host) {
+    return Semantics(
+      button: true,
+      label: 'Connect to ${host.name} at ${host.host}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _busy
+            ? null
+            : () => _submit(
+                ConnectionSettings(host: host.host, sessionId: host.sessionId),
+              ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: DrivePalette.trackWell,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      host.name.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: DrivePalette.pitWhite,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${host.host} · ${host.latencyMs} ms',
+                      style: const TextStyle(
+                        color: DrivePalette.slateMuted,
+                        fontSize: 11,
+                        fontFamily: 'Space Mono',
+                        fontFeatures: <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Text(
+                'CONNECT',
+                style: TextStyle(
+                  color: DrivePalette.throttleBright,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _manualPanel() {
+    const labelStyle = TextStyle(
+      color: DrivePalette.slateMuted,
+      fontSize: 10,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.8,
+    );
+    return _panel(
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text('PC IP ADDRESS', style: labelStyle),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    key: const ValueKey<String>('host-field'),
+                    controller: _host,
+                    decoration: const InputDecoration(hintText: '192.168.1.50'),
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(
+                      fontFamily: 'Space Mono',
+                      fontSize: 15,
+                    ),
+                    validator: (value) {
+                      final address = InternetAddress.tryParse(
+                        value?.trim() ?? '',
+                      );
+                      if (address == null ||
+                          address.type != InternetAddressType.IPv4) {
+                        return 'Enter a valid laptop IPv4 address.';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text('SESSION ID', style: labelStyle),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    key: const ValueKey<String>('session-field'),
+                    controller: _session,
+                    decoration: const InputDecoration(hintText: '42'),
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(
+                      fontFamily: 'Space Mono',
+                      fontSize: 15,
+                    ),
+                    validator: (value) {
+                      final session = int.tryParse(value?.trim() ?? '');
+                      if (session == null ||
+                          session < 1 ||
+                          session > 0xFFFFFFFF) {
+                        return 'Enter a session from 1 to 4294967295.';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _PairingButton(
+          label: 'Connect to Host',
+          secondary: true,
+          busy: _busy,
+          onTap: _busy ? null : _connectManual,
+        ),
+      ],
+    );
+  }
+
+  Widget _footer(bool landscapeShort) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Divider(),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            const Text(
+              'Profile: Forza Horizon 6',
+              style: TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 11,
+                fontFamily: 'Space Mono',
+              ),
+            ),
+            const Spacer(),
+            Text(
+              widget.profileHint,
+              style: const TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 11,
+                fontFamily: 'Space Mono',
+                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _PairingButton(
+          label: 'Launch Racing Controller',
+          icon: Icons.play_arrow,
+          primary: true,
+          busy: _busy,
+          onTap: _busy ? null : _onLaunch,
+        ),
+        if (!landscapeShort) ...<Widget>[
+          const SizedBox(height: 8),
+          const Text(
+            'Private trusted LAN only · Control 20128 · Dashboard 20129',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: DrivePalette.slateMuted, fontSize: 11),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
-/// Solid throttle-green pairing action button (custom-drawn so it renders
-/// identically under any Material theme).
+/// Pairing action button: solid throttle-green by default, red primary
+/// for Launch, dark secondary for panel actions. Custom-drawn so it
+/// renders identically under any Material theme.
 final class _PairingButton extends StatelessWidget {
   const _PairingButton({
     required this.label,
     required this.onTap,
     this.icon,
     this.busy = false,
+    this.primary = false,
+    this.secondary = false,
     super.key,
   });
 
@@ -316,10 +926,26 @@ final class _PairingButton extends StatelessWidget {
   final VoidCallback? onTap;
   final IconData? icon;
   final bool busy;
+  final bool primary;
+  final bool secondary;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final bg = !enabled
+        ? DrivePalette.surfaceHigh
+        : primary
+        ? DrivePalette.brakeRedBright
+        : secondary
+        ? DrivePalette.pitElevated
+        : DrivePalette.throttleGreen;
+    final fg = !enabled
+        ? DrivePalette.slateMuted
+        : primary
+        ? const Color(0xFF2B0004)
+        : secondary
+        ? DrivePalette.pitWhite
+        : DrivePalette.onThrottle;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -333,40 +959,39 @@ final class _PairingButton extends StatelessWidget {
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: enabled
-                ? DrivePalette.throttleGreen
-                : DrivePalette.surfaceHigh,
+            color: bg,
+            border: Border.all(
+              color: secondary ? DrivePalette.gunmetal : Colors.transparent,
+            ),
             borderRadius: BorderRadius.circular(12),
           ),
           child: busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: DrivePalette.onThrottle,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
                 )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (icon != null) ...<Widget>[
-                      Icon(icon, size: 20, color: DrivePalette.onThrottle),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: enabled
-                            ? DrivePalette.onThrottle
-                            : DrivePalette.slateMuted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        Icon(icon, size: 20, color: fg),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(
+                        label.toUpperCase(),
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
         ),
       ),

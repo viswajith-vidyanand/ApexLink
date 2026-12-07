@@ -115,6 +115,8 @@ public partial class MainWindow : Window
 
         if (!IsViGEmBusInstalled())
         {
+            VirtualOutputDetail.Text = "ViGEmBus not detected";
+            VirtualOutputDetail.Foreground = (Brush)FindResource("Muted");
             ShowValidation(
                 "ViGEmBus driver not detected — install once so Windows sees a virtual Xbox 360 gamepad.",
                 offerViGEmBusLink: true,
@@ -123,6 +125,8 @@ public partial class MainWindow : Window
         }
         else
         {
+            VirtualOutputDetail.Text = "ViGEmBus v1.22 Ready";
+            VirtualOutputDetail.Foreground = (Brush)FindResource("Route");
             Log("Ready. Match Session ID on your phone and press START BRIDGE.");
         }
         TrySaveDiagnosticSnapshot("desktop-bridge-stopped.png");
@@ -158,6 +162,7 @@ public partial class MainWindow : Window
     {
         var ip = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
         LaptopIpText.Text = $"IP {ip}";
+        HostEndpointText.Text = $"{ip}:20128";
     }
 
     private void CycleIp_Click(object sender, RoutedEventArgs e)
@@ -265,6 +270,32 @@ public partial class MainWindow : Window
         {
             PairQrThumb.Source = image;
         }
+
+        SessionPinText.Text = $"Session: {SessionBox.Text.Trim()}";
+    }
+
+    private void NavLive_Click(object sender, RoutedEventArgs e) =>
+        MainScroll.ScrollToHome();
+
+    private void NavAxes_Click(object sender, RoutedEventArgs e) =>
+        MonitorCard.BringIntoView();
+
+    private void NavTelemetry_Click(object sender, RoutedEventArgs e) =>
+        TelemetryCard.BringIntoView();
+
+    private void NavBindings_Click(object sender, RoutedEventArgs e) =>
+        MappedInputsCard.BringIntoView();
+
+    private void NavSecurity_Click(object sender, RoutedEventArgs e) =>
+        PairingCard.BringIntoView();
+
+    private void Calibrate_Click(object sender, RoutedEventArgs e) =>
+        SetCaptureDrawer(true);
+
+    private void TestRumble_Click(object sender, RoutedEventArgs e)
+    {
+        DriveSessionRunner.RequestTestPattern();
+        Log("Requested gamepad test pattern (steering sweep) — watch joy.cpl.");
     }
 
     private void PairThumb_MouseDown(object sender, MouseButtonEventArgs e)
@@ -524,6 +555,9 @@ public partial class MainWindow : Window
         DeviceDetailText.Text = paired
             ? $"Session {SessionBox.Text.Trim()} · last packet {FormatAge(snapshot.ControlAgeSeconds)} · {snapshot.ControlPacketsAccepted:N0} packets"
             : "Scan the pairing QR code with ApexLink on your phone.";
+        StatusText.Text = paired
+            ? $"CONNECTED · {FormatAge(snapshot.ControlAgeSeconds).ToUpperInvariant()}"
+            : "RUNNING";
 
         GameNameText.Text = snapshot.TelemetryState switch
         {
@@ -539,7 +573,26 @@ public partial class MainWindow : Window
                 ? "Route"
                 : snapshot.TelemetryPacketsReceived > 0 ? "Amber" : "Muted");
         GameDetailText.Text =
-            $"Virtual Xbox 360 {(snapshot.ControlsNeutral ? "NEUTRAL" : "ACTIVE")} · FH6 packets {snapshot.TelemetryPacketsReceived:N0} · last {FormatAge(snapshot.TelemetryAgeSeconds)}";
+            $"UDP 20127 · {snapshot.TelemetryPacketsReceived:N0} pkts · last {FormatAge(snapshot.TelemetryAgeSeconds)}";
+
+        var steerHalfWidth = Math.Max(0, SteerTrack.ActualWidth / 2 - 2);
+        SteerFill.HorizontalAlignment = snapshot.Steering >= 0
+            ? HorizontalAlignment.Right
+            : HorizontalAlignment.Left;
+        AnimateWidth(SteerFill, steerHalfWidth * Math.Abs(snapshot.Steering));
+
+        SetMappedActive(MapHandbrake, (snapshot.Buttons & 0x1000) != 0, "Ink");
+        SetMappedActive(MapShiftDown, (snapshot.Buttons & 0x4000) != 0, "Ink");
+        SetMappedActive(MapShiftUp, (snapshot.Buttons & 0x2000) != 0, "Ink");
+        SetMappedActive(MapRewind, (snapshot.Buttons & 0x8000) != 0, "Amber", "AmberContainer");
+
+        var fhActive = snapshot.TelemetryPacketsReceived > 0;
+        ProfileFh6Card.BorderBrush = (Brush)FindResource(fhActive ? "CriticalBright" : "Hairline");
+        ProfileFh6Card.Background = (Brush)FindResource(fhActive ? "Elevated" : "Asphalt");
+        ProfileFh6Mark.Text = fhActive ? "●" : "○";
+        ProfileFh6Mark.Foreground = (Brush)FindResource(fhActive ? "CriticalBright" : "Muted");
+        ProfileStateText.Text = fhActive ? "ACTIVE" : "WAITING";
+        ProfileStateText.Foreground = (Brush)FindResource(fhActive ? "Route" : "Muted");
 
         var live = snapshot.TelemetryState == Fh6TelemetryFreshness.Live;
         TelemetryStateText.Text = snapshot.TelemetryState switch
@@ -615,6 +668,16 @@ public partial class MainWindow : Window
                 brush.Color = target;
             }
         }
+    }
+
+    private void SetMappedActive(
+        Border card,
+        bool active,
+        string activeBorderKey,
+        string activeBackgroundKey = "Elevated")
+    {
+        card.Background = (Brush)FindResource(active ? activeBackgroundKey : "Asphalt");
+        card.BorderBrush = (Brush)FindResource(active ? activeBorderKey : "Hairline");
     }
 
     private static string FormatAge(double? ageSeconds) =>
@@ -717,7 +780,7 @@ public partial class MainWindow : Window
     private void SetRunning(bool running)
     {
         StartStopButton.IsEnabled = true;
-        StartStopButton.Content = running ? "STOP BRIDGE" : "START BRIDGE";
+        StartStopButton.Content = running ? "Pause Stream" : "Start Bridge";
         var targetBg = ((SolidColorBrush)FindResource(running ? "StopCrimson" : "Route")).Color;
         var currentBg = StartStopButton.Background is SolidColorBrush s ? s.Color : targetBg;
         var animatedButtonBrush = new SolidColorBrush(currentBg);
@@ -726,7 +789,7 @@ public partial class MainWindow : Window
             SolidColorBrush.ColorProperty,
             new ColorAnimation(targetBg, FastEaseDuration));
 
-        StartStopButton.Foreground = (Brush)FindResource(running ? "Ink" : "OnRoute");
+        StartStopButton.Foreground = (Brush)FindResource(running ? "OnPrimary" : "OnRoute");
         StatusText.Text = running ? "RUNNING" : "STOPPED";
         StatusText.Foreground = (Brush)FindResource(running ? "OnRoute" : "Amber");
         StatusDot.Fill = (Brush)FindResource(running ? "OnRoute" : "Amber");
@@ -741,11 +804,15 @@ public partial class MainWindow : Window
         DeviceDetailText.Text = running
             ? "Scan the pairing QR code with ApexLink on your phone."
             : "Start the bridge, then scan the QR code with ApexLink on your phone.";
-        GameNameText.Text = running ? "Listening for Forza Horizon 6…" : "No game detected";
+        GameNameText.Text = "Forza UDP 20127";
         GameNameText.Foreground = (Brush)FindResource(running ? "Ink" : "Muted");
         GameDetailText.Text = running
-            ? "Virtual Xbox 360 ready · FH6 Data Out UDP 20127"
-            : "Virtual Xbox 360 offline · FH6 Data Out UDP 20127";
+            ? "Virtual Xbox 360 ready · waiting for FH6 Data Out"
+            : "Virtual Xbox 360 offline · waiting for FH6 Data Out";
+        HostTrustText.Text = running ? "TRUSTED LAN ACTIVE" : "PRIVATE LAN ONLY";
+        HostTrustText.Foreground = (Brush)FindResource(running ? "Route" : "Muted");
+        ProfileStateText.Text = running ? "WAITING" : "WAITING";
+        ProfileStateText.Foreground = (Brush)FindResource("Muted");
 
         PhoneIpBox.IsEnabled = !running;
         SessionBox.IsEnabled = !running;

@@ -3,6 +3,22 @@ import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
+/// Icon for a utility-well deck slot, by button (shared with the HUD
+/// canvas footer blocks).
+IconData? deckUtilityIcon(DeckSlot slot) {
+  return switch (slot.button) {
+    XboxButton.back => Icons.map_outlined,
+    XboxButton.rightShoulder => Icons.videocam_outlined,
+    XboxButton.start => Icons.menu,
+    XboxButton.leftThumb =>
+      slot.label.toUpperCase().contains('LIGHT')
+          ? Icons.light_mode_outlined
+          : Icons.volume_up_outlined,
+    XboxButton.guide => Icons.sports_esports_outlined,
+    _ => null,
+  };
+}
+
 final class ActionDeckBar extends StatefulWidget {
   const ActionDeckBar({
     required this.slots,
@@ -57,22 +73,10 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
     widget.onButtonsChanged(XboxButton.combineMasks(_activeSlots.values));
   }
 
-  IconData? _utilityIcon(DeckSlot slot) {
-    return switch (slot.button) {
-      XboxButton.back => Icons.map_outlined,
-      XboxButton.rightShoulder => Icons.videocam_outlined,
-      XboxButton.start => Icons.menu,
-      XboxButton.leftThumb =>
-        slot.label.toUpperCase().contains('LIGHT')
-            ? Icons.light_mode_outlined
-            : Icons.volume_up_outlined,
-      XboxButton.guide => Icons.sports_esports_outlined,
-      _ => null,
-    };
-  }
+  IconData? _utilityIcon(DeckSlot slot) => deckUtilityIcon(slot);
 
   Widget _slot(DeckSlot slot, {required bool utility}) {
-    return _DeckActionButton(
+    return DeckActionButton(
       key: ValueKey<String>('deck-slot-${slot.id}'),
       slot: slot,
       pressed: _activeSlots.containsKey(slot.id),
@@ -207,8 +211,8 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
   }
 }
 
-final class _DeckActionButton extends StatefulWidget {
-  const _DeckActionButton({
+final class DeckActionButton extends StatefulWidget {
+  const DeckActionButton({
     required this.slot,
     required this.pressed,
     required this.enabled,
@@ -230,15 +234,15 @@ final class _DeckActionButton extends StatefulWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  State<_DeckActionButton> createState() => _DeckActionButtonState();
+  State<DeckActionButton> createState() => DeckActionButtonState();
 }
 
-class _DeckActionButtonState extends State<_DeckActionButton> {
+class DeckActionButtonState extends State<DeckActionButton> {
   final Set<int> _pointers = <int>{};
   bool _semanticHeld = false;
 
   @override
-  void didUpdateWidget(_DeckActionButton oldWidget) {
+  void didUpdateWidget(DeckActionButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled ||
         oldWidget.resetGeneration != widget.resetGeneration) {

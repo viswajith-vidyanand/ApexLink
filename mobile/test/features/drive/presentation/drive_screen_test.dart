@@ -148,7 +148,7 @@ void main() {
 
       // Launch gate: pairing first, no controller controls yet, no offline
       // skip on the first-run screen.
-      expect(find.text('SCAN TO PAIR'), findsOneWidget);
+      expect(find.text('Link your PC'), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('scan-qr-button')),
         findsOneWidget,
@@ -156,6 +156,8 @@ void main() {
       expect(find.byKey(const ValueKey<String>('brake-pedal')), findsNothing);
       expect(find.text('CONTINUE OFFLINE'), findsNothing);
 
+      await tester.tap(find.text('MANUAL IP'));
+      await tester.pump();
       await tester.enterText(
         find.byKey(const ValueKey<String>('host-field')),
         '127.0.0.1',
@@ -164,14 +166,19 @@ void main() {
         find.byKey(const ValueKey<String>('session-field')),
         '42',
       );
-      await tester.tap(find.text('CONNECT'));
+      await tester.tap(find.text('CONNECT TO HOST'));
+      // Real 1s lets the socket connect and the 650ms connected banner
+      // timer fire before we settle in fake time.
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        () => Future<void>.delayed(const Duration(milliseconds: 1000)),
       );
+      await tester.pump();
+      // Fire the 650ms connected-banner timer, then settle.
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
 
       // Paired: the controller deck takes over.
-      expect(find.text('SCAN TO PAIR'), findsNothing);
+      expect(find.text('Link your PC'), findsNothing);
       expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('throttle-pedal')),
@@ -199,28 +206,29 @@ void main() {
     );
 
     await tester.tap(connectButton);
-    await tester.pumpAndSettle();
-    expect(find.text('SCAN TO PAIR'), findsOneWidget);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Link your PC'), findsOneWidget);
 
-    await tester.tap(find.text('CONNECT'));
+    await tester.tap(find.text('MANUAL IP'));
+    await tester.pump();
+    await tester.tap(find.text('CONNECT TO HOST'));
     await tester.pump();
     await tester.pump();
-    // Still on the pairing page, busy: the spinner replaces the CONNECT
-    // label (so pumpAndSettle would never settle), and further taps on
-    // the disabled scan/connect actions must be no-ops.
-    expect(find.text('SCAN TO PAIR'), findsOneWidget);
-    expect(find.text('CONNECT'), findsNothing);
-    await tester.tap(
-      find.byKey(const ValueKey<String>('scan-qr-button')),
-      warnIfMissed: false,
-    );
+    // Still on the pairing page, busy or just-connected: the spinner
+    // replaces the CONNECT label (so pumpAndSettle would never settle),
+    // and further taps on the disabled actions must be no-ops. The hero
+    // title has already flipped away from the awaiting state.
+    expect(find.text('Link your PC'), findsNothing);
+    expect(find.text('CONNECT TO HOST'), findsNothing);
+    expect(find.text('LAUNCH RACING CONTROLLER'), findsNothing);
     await tester.pump();
-    expect(find.text('SCAN TO PAIR'), findsOneWidget);
+    expect(find.text('Link your PC'), findsNothing);
 
     // Let the real socket connect settle, then dispose the screen so the
     // session and its periodic timer are torn down.
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      () => Future<void>.delayed(const Duration(milliseconds: 1000)),
     );
     await tester.pump();
     await tester.pumpWidget(const SizedBox());

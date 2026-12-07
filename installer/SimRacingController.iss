@@ -39,7 +39,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "vigembus"; Description: "Install ViGEmBus virtual Xbox 360 driver (skips if already installed)"; GroupDescription: "Driver & Network Setup:"
-Name: "firewall"; Description: "Allow UDP 20127 (Forza Data Out) & UDP 20128 (Phone Control) on Private Wi-Fi"; GroupDescription: "Driver & Network Setup:"
+Name: "firewall"; Description: "Allow UDP 20127 (Forza Data Out), UDP 20128 (Phone Control) & UDP 20131 (LAN Discovery) on Private Wi-Fi"; GroupDescription: "Driver & Network Setup:"
 
 [Files]
 Source: "{#StageDir}\SimRacingController.Bridge.Desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -55,13 +55,16 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 Filename: "{tmp}\ViGEmBus_1.22.0_x64_x86_arm64.exe"; Parameters: "/qn /norestart"; StatusMsg: "Installing ViGEmBus virtual Xbox 360 driver..."; Flags: waituntilterminated runhidden; Tasks: vigembus; Check: NeedsViGEmBusInstall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - LAN Discovery (UDP 20131)"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"" dir=in action=allow protocol=UDP localport=20127 profile=private"; StatusMsg: "Allowing Forza Horizon 6 telemetry port (UDP 20127)..."; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ApexLink Bridge - Phone Control (UDP 20128)"" dir=in action=allow protocol=UDP localport=20128 profile=private"; StatusMsg: "Allowing phone controller port (UDP 20128)..."; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ApexLink Bridge - LAN Discovery (UDP 20131)"" dir=in action=allow protocol=UDP localport=20131 profile=private"; StatusMsg: "Allowing LAN discovery port (UDP 20131)..."; Flags: runhidden; Tasks: firewall
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; RunOnceId: "DelFw20127"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; RunOnceId: "DelFw20128"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - LAN Discovery (UDP 20131)"""; Flags: runhidden; RunOnceId: "DelFw20131"
 
 [Code]
 function NeedsViGEmBusInstall(): Boolean;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/control_session.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
@@ -8,6 +9,8 @@ import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.d
 import 'package:sim_racing_controller/features/drive/data/map_capture_client.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
+import 'package:sim_racing_controller/features/drive/domain/hud_layout.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_angle_filter.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
@@ -21,6 +24,7 @@ import 'package:sim_racing_controller/features/drive/presentation/widgets/action
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/pedal_pad.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/steering_panel.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 final class DriveScreen extends StatefulWidget {
   const DriveScreen({
@@ -101,6 +105,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   double _gyroTrimDegrees = 0;
   double _throttle = 0;
   double _brake = 0;
+  bool _leftSteerPressed = false;
+  bool _rightSteerPressed = false;
+  final Map<String, bool> _pressedDeckSlots = <String, bool>{};
+  String? _lastHapticGear;
   int _deckButtonMask = 0;
   int _sheetButtonMask = 0;
   int _lastSentButtons = 0;
@@ -117,6 +125,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _applyOrientation();
     _loadPersistedSettings();
     _subscribeTilt();
     _subscribeTelemetry();
@@ -137,6 +146,35 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applyOrientation() async {
+    try {
+      await services.SystemChrome.setPreferredOrientations(
+        _pairingVisible
+            ? const <services.DeviceOrientation>[
+                services.DeviceOrientation.portraitUp,
+                services.DeviceOrientation.portraitDown,
+                services.DeviceOrientation.landscapeLeft,
+                services.DeviceOrientation.landscapeRight,
+              ]
+            : const <services.DeviceOrientation>[
+                services.DeviceOrientation.landscapeLeft,
+                services.DeviceOrientation.landscapeRight,
+              ],
+      );
+    } on Object {
+      // Orientation locking is best-effort (desktop previews, tests).
+    }
+  }
+
+  void _setPairingVisible(bool visible, {bool canSkip = false}) {
+    if (!mounted) return;
+    setState(() {
+      _pairingVisible = visible;
+      _pairingCanSkip = canSkip;
+    });
+    _applyOrientation();
+  }
+
   Future<void> _loadPersistedSettings() async {
     final store = widget.settingsStore;
     if (store == null) return;
@@ -150,6 +188,67 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       }
       _rebuildTiltCalculator();
     });
+    if (widget.startWithPairing &&
+        loaded.autoReconnect &&
+        loaded.hasPairedHost) {
+      final ok = await _connect(
+        ConnectionSettings(host: loaded.host, sessionId: loaded.sessionId),
+      );
+      if (ok && mounted) {
+        _recenter();
+        _setPairingVisible(false);
+      }
+    }
+  }
+
+  void _handleTelemetry(DashboardTelemetry telemetry) {
+    if (!mounted) return;
+    final gear = telemetry.gear;
+    if (gear != null && gear != _lastHapticGear) {
+      if (_lastHapticGear != null && _settings.hapticGearShift) {
+        try {
+          services.HapticFeedback.mediumImpact();
+        } on Object {
+          // Haptics are best-effort on unsupported devices.
+        }
+      }
+      _lastHapticGear = gear;
+    }
+    setState(() => _liveTelemetry = telemetry);
+  }
+
+  void _setSteerPad({required bool left, required bool pressed}) {
+    if (!_controlsEnabled && pressed) return;
+    setState(() {
+      if (left) {
+        _leftSteerPressed = pressed;
+      } else {
+        _rightSteerPressed = pressed;
+      }
+    });
+    _setSteering(
+      digitalSteering(
+        leftPressed: _leftSteerPressed,
+        rightPressed: _rightSteerPressed,
+      ),
+    );
+  }
+
+  void _setDeckSlotPressed(DeckSlot slot, bool pressed) {
+    if (!_controlsEnabled && pressed) return;
+    setState(() {
+      if (pressed) {
+        _pressedDeckSlots[slot.id] = true;
+      } else {
+        _pressedDeckSlots.remove(slot.id);
+      }
+    });
+    _setDeckButtons(
+      XboxButton.combineMasks(<XboxButton>[
+        for (final s in _settings.deckSlots)
+          if (_pressedDeckSlots.containsKey(s.id)) s.button,
+      ]),
+    );
   }
 
   void _saveSettings(DriveSettings updated) {
@@ -162,9 +261,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _liveTelemetry = null;
     final stream = widget.telemetryStream;
     if (stream == null) return;
-    _telemetrySubscription = stream.listen((telemetry) {
-      if (mounted) setState(() => _liveTelemetry = telemetry);
-    });
+    _telemetrySubscription = stream.listen(_handleTelemetry);
   }
 
   void _subscribeMapCapture() {
@@ -210,23 +307,19 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         await _disconnect();
       }
       if (!mounted) return;
-      setState(() {
-        _pairingVisible = true;
-        _pairingCanSkip = true;
-      });
+      _setPairingVisible(true, canSkip: true);
     } finally {
       _connecting = false;
     }
   }
 
-  Future<bool> _connectAndEnter(ConnectionSettings settings) async {
+  Future<bool> _attemptConnect(ConnectionSettings settings) async {
     if (_connecting) return false;
     _connecting = true;
     try {
       final ok = await _connect(settings);
       if (ok && mounted) {
         _recenter();
-        setState(() => _pairingVisible = false);
       }
       return ok;
     } finally {
@@ -266,9 +359,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _mapCaptureClient = mapClient;
       session.start();
       _telemetrySubscription?.cancel();
-      _telemetrySubscription = client.telemetry.listen((telemetry) {
-        if (mounted) setState(() => _liveTelemetry = telemetry);
-      });
+      _telemetrySubscription = client.telemetry.listen(_handleTelemetry);
       if (mapClient != null) {
         _mapCaptureSubscription?.cancel();
         _mapCaptureSubscription = mapClient.frames.listen(_onMapCaptureFrame);
@@ -278,6 +369,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           host: settings.host,
           sessionId: settings.sessionId,
           nextSequence: session.nextSequence,
+          hasPairedHost: true,
         ),
       );
       setState(() {
@@ -535,6 +627,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
     if (_mode == mode) return;
     _modeTouchedByUser = true;
+    _leftSteerPressed = false;
+    _rightSteerPressed = false;
+    _pressedDeckSlots.clear();
     setState(() {
       _mode = mode;
       _resetGeneration++;
@@ -568,9 +663,84 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     );
     if (updated != null && mounted && !_locked) {
       setState(() {
-        _saveSettings(_settings.copyWith(deckSlots: updated));
+        _saveSettings(
+          _settings.copyWith(
+            deckSlots: updated,
+            hudLayouts: _augmentLayoutsForSlots(_settings.hudLayouts, updated),
+          ),
+        );
       });
     }
+  }
+
+  /// Ensures every quick-deck slot has a footer block in each mode
+  /// layout (and that stale blocks for removed buttons disappear).
+  /// Footer blocks are re-laid left-to-right in slot order; main-zone
+  /// blocks keep their positions.
+  static Map<String, List<HudLayoutItem>> _augmentLayoutsForSlots(
+    Map<String, List<HudLayoutItem>> layouts,
+    List<DeckSlot> slots,
+  ) {
+    const utilityIds = <String>{'lights', 'map', 'cam', 'menu', 'horn'};
+    final wantedIds = <String>[];
+    for (final slot in slots) {
+      for (final entry in HudCatalog.footerButtons.entries) {
+        if (entry.value == slot.button && !wantedIds.contains(entry.key)) {
+          wantedIds.add(entry.key);
+          break;
+        }
+      }
+    }
+    double widthFor(String id) => id == 'deck'
+        ? 6
+        : utilityIds.contains(id)
+        ? 8
+        : 12;
+    return <String, List<HudLayoutItem>>{
+      for (final entry in layouts.entries)
+        entry.key: _augmentModeLayout(entry.value, wantedIds, widthFor),
+    };
+  }
+
+  static List<HudLayoutItem> _augmentModeLayout(
+    List<HudLayoutItem> items,
+    List<String> wantedIds,
+    double Function(String id) widthFor,
+  ) {
+    final existing = <String, HudLayoutItem>{
+      for (final item in items) item.id: item,
+    };
+    final mainZone = <HudLayoutItem>[
+      for (final item in items)
+        if (item.y < 70) item,
+    ];
+    final footerIds = <String>[
+      ...wantedIds,
+      if (existing.containsKey('deck')) 'deck',
+    ];
+    final totalWidth =
+        footerIds.fold<double>(0, (sum, id) => sum + widthFor(id)) +
+        (footerIds.length - 1).clamp(0, 99);
+    final scale = totalWidth > 94 ? 94 / totalWidth : 1.0;
+    final footer = <HudLayoutItem>[];
+    var x = 3.0;
+    for (final id in footerIds) {
+      final w = widthFor(id) * scale;
+      final old = existing[id];
+      footer.add(
+        HudLayoutItem(
+          id: id,
+          x: x,
+          y: old?.y ?? 78,
+          w: w,
+          h: old?.h ?? 16,
+          scale: old?.scale ?? 100,
+          opacity: old?.opacity ?? 95,
+        ),
+      );
+      x += w + scale;
+    }
+    return <HudLayoutItem>[...mainZone, ...footer];
   }
 
   Future<void> _openSettingsSheet() async {
@@ -578,12 +748,26 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _showLockedHint();
       return;
     }
-    final result = await showDriveSettingsSheet(context, current: _settings);
+    final result = await showDriveSettingsSheet(
+      context,
+      current: _settings,
+      onPadButtonsChanged: _setSheetButtons,
+      canEdit: !_locked,
+    );
     if (result == null || !mounted) return;
     setState(() {
       _saveSettings(result.settings);
       _rebuildTiltCalculator();
     });
+    try {
+      if (result.settings.keepScreenAwake) {
+        await WakelockPlus.enable();
+      } else {
+        await WakelockPlus.disable();
+      }
+    } on Object {
+      // Wakelock is best-effort on unsupported platforms.
+    }
     if (result.recenterNow) {
       _recenter();
     }
@@ -599,6 +783,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _steering = 0;
     _throttle = 0;
     _brake = 0;
+    _leftSteerPressed = false;
+    _rightSteerPressed = false;
+    _pressedDeckSlots.clear();
     _deckButtonMask = 0;
     _sheetButtonMask = 0;
     _lastSentButtons = 0;
@@ -691,6 +878,152 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Widget _hudBlock(String id, BoxConstraints canvas) {
+    final compactBlock = canvas.maxWidth < 700;
+    return switch (id) {
+      'wheel-ctrl' => SteeringPanel(
+        key: const ValueKey<String>('steering-panel'),
+        mode: _mode,
+        steering: _steering,
+        onSteeringChanged: _setSteering,
+        onRecenter: _recenter,
+        sensorError: _sensorError,
+        enabled: _controlsEnabled,
+        resetGeneration: _resetGeneration,
+      ),
+      'steer-left' => SteerPadButton(
+        key: const ValueKey<String>('left-steer-button'),
+        label: 'HOLD LEFT',
+        icon: Icons.arrow_back,
+        pressed: _leftSteerPressed,
+        enabled: _controlsEnabled,
+        resetGeneration: _resetGeneration,
+        onChanged: (pressed) => _setSteerPad(left: true, pressed: pressed),
+      ),
+      'steer-right' => SteerPadButton(
+        key: const ValueKey<String>('right-steer-button'),
+        label: 'HOLD RIGHT',
+        icon: Icons.arrow_forward,
+        pressed: _rightSteerPressed,
+        enabled: _controlsEnabled,
+        resetGeneration: _resetGeneration,
+        onChanged: (pressed) => _setSteerPad(left: false, pressed: pressed),
+      ),
+      'telemetry' => DashboardPanel(
+        key: const ValueKey<String>('dashboard-panel'),
+        telemetry: _effectiveTelemetry(),
+        steering: _steering,
+        steeringDegrees: _steering * _settings.fullLockDegrees,
+        shiftRedlineRpm: _settings.shiftRedlineRpm,
+        showSteeringBar: _mode == SteeringMode.gyro,
+        steeringUnavailable: _sensorError != null,
+        onRecenter: _sensorError == null ? _recenter : null,
+        onTrimSteering: _sensorError == null && _controlsEnabled
+            ? _adjustGyroTrim
+            : null,
+      ),
+      'brake' => PedalPad(
+        key: const ValueKey<String>('brake-pedal'),
+        label: 'BRAKE',
+        sublabel: 'LT',
+        color: DrivePalette.brakeRed,
+        restColor: DrivePalette.brakeContainer,
+        foreground: DrivePalette.pitWhite,
+        enabled: _controlsEnabled,
+        resetGeneration: _resetGeneration,
+        onChanged: _setBrake,
+      ),
+      'gas' => PedalPad(
+        key: const ValueKey<String>('throttle-pedal'),
+        label: 'THROTTLE',
+        sublabel: 'RT',
+        color: DrivePalette.throttleGreen,
+        restColor: DrivePalette.throttleContainer,
+        foreground: DrivePalette.pitWhite,
+        enabled: _controlsEnabled,
+        resetGeneration: _resetGeneration,
+        exponential: _settings.exponentialThrottle,
+        onChanged: _setThrottle,
+      ),
+      'deck' => _deckOpenButton(),
+      _ => _footerBlock(id, compactBlock),
+    };
+  }
+
+  Widget _footerBlock(String id, bool compact) {
+    final button = HudCatalog.footerButtons[id];
+    if (button == null) return const SizedBox.shrink();
+    DeckSlot? slot;
+    for (final candidate in _settings.deckSlots) {
+      if (candidate.button == button) {
+        slot = candidate;
+        break;
+      }
+    }
+    if (slot == null) return const SizedBox.shrink();
+    const utilityIds = <String>{'lights', 'map', 'cam', 'menu', 'horn'};
+    final utility = utilityIds.contains(id);
+    return DeckActionButton(
+      key: ValueKey<String>('deck-slot-${slot.id}'),
+      slot: slot,
+      pressed: _pressedDeckSlots.containsKey(slot.id),
+      enabled: _controlsEnabled,
+      resetGeneration: _resetGeneration,
+      compact: compact,
+      utility: utility,
+      icon: utility ? deckUtilityIcon(slot) : null,
+      onChanged: (pressed) => _setDeckSlotPressed(slot!, pressed),
+    );
+  }
+
+  Widget _deckOpenButton() {
+    return Semantics(
+      button: true,
+      label: 'Open full control deck and editor',
+      child: InkWell(
+        key: const ValueKey<String>('open-deck-button'),
+        onTap: _openDeckSheet,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DrivePalette.pitSlate,
+            border: Border.all(
+              color: _locked
+                  ? DrivePalette.cautionAmber.withValues(alpha: 0.7)
+                  : DrivePalette.throttleGreen,
+              width: 1.5,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  _locked ? Icons.gamepad_outlined : Icons.tune,
+                  size: 16,
+                  color: DrivePalette.pitWhite,
+                ),
+                const SizedBox(width: 5),
+                const Text(
+                  'DECK',
+                  style: TextStyle(
+                    color: DrivePalette.pitWhite,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_pairingVisible) {
@@ -698,13 +1031,15 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         initialHost: _settings.host,
         initialSessionId: _settings.sessionId,
         allowSkip: _pairingCanSkip,
-        onSkip: _pairingCanSkip
-            ? () => setState(() => _pairingVisible = false)
-            : null,
-        onConnect: _connectAndEnter,
+        onSkip: _pairingCanSkip ? () => _setPairingVisible(false) : null,
+        onConnect: _attemptConnect,
+        onEnter: () => _setPairingVisible(false),
+        onOpenSettings: _openSettingsSheet,
+        profileHint: _mode == SteeringMode.gyro
+            ? 'Gyro ${_settings.fullLockDegrees.round()}°'
+            : '${_mode.label} HUD',
       );
     }
-    final effectiveTelemetry = _effectiveTelemetry();
     return Scaffold(
       backgroundColor: DrivePalette.surface,
       body: SafeArea(
@@ -718,104 +1053,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final compact = compactHeight || constraints.maxWidth < 700;
             final spacing = compact ? 6.0 : 8.0;
 
-            final brakePedal = Expanded(
-              flex: 2,
-              child: PedalPad(
-                key: const ValueKey<String>('brake-pedal'),
-                label: 'BRAKE',
-                sublabel: 'LT',
-                color: DrivePalette.brakeRed,
-                restColor: DrivePalette.brakeContainer,
-                foreground: DrivePalette.pitWhite,
-                enabled: _controlsEnabled,
-                resetGeneration: _resetGeneration,
-                onChanged: _setBrake,
-              ),
-            );
-
-            final throttlePedal = Expanded(
-              flex: 2,
-              child: PedalPad(
-                key: const ValueKey<String>('throttle-pedal'),
-                label: 'THROTTLE',
-                sublabel: 'RT',
-                color: DrivePalette.throttleGreen,
-                restColor: DrivePalette.throttleContainer,
-                foreground: DrivePalette.pitWhite,
-                enabled: _controlsEnabled,
-                resetGeneration: _resetGeneration,
-                onChanged: _setThrottle,
-              ),
-            );
-
-            final steeringPanel = Expanded(
-              flex: 4,
-              child: SteeringPanel(
-                key: const ValueKey<String>('steering-panel'),
-                mode: _mode,
-                steering: _steering,
-                onSteeringChanged: _setSteering,
-                onRecenter: _recenter,
-                sensorError: _sensorError,
-                enabled: _controlsEnabled,
-                resetGeneration: _resetGeneration,
-              ),
-            );
-
-            final dashboardPanel = Expanded(
-              flex: _mode == SteeringMode.gyro ? 8 : 4,
-              child: DashboardPanel(
-                key: const ValueKey<String>('dashboard-panel'),
-                telemetry: effectiveTelemetry,
-                steering: _steering,
-                steeringDegrees: _steering * _settings.fullLockDegrees,
-                showSteeringBar: _mode == SteeringMode.gyro,
-                steeringUnavailable: _sensorError != null,
-                onRecenter: _sensorError == null ? _recenter : null,
-                onTrimSteering: _sensorError == null && _controlsEnabled
-                    ? _adjustGyroTrim
-                    : null,
-              ),
-            );
-
-            // Stitch layout: gyro = brake 2 / dash 8 / throttle 2 with no
-            // wheel; wheel & buttons = steering 4 / dash 4 / brake 2 /
-            // throttle 2. Swap Sides mirrors the whole row.
-            final mainRowChildren = _mode == SteeringMode.gyro
-                ? _settings.swapSides
-                      ? <Widget>[
-                          throttlePedal,
-                          SizedBox(width: spacing),
-                          dashboardPanel,
-                          SizedBox(width: spacing),
-                          brakePedal,
-                        ]
-                      : <Widget>[
-                          brakePedal,
-                          SizedBox(width: spacing),
-                          dashboardPanel,
-                          SizedBox(width: spacing),
-                          throttlePedal,
-                        ]
-                : _settings.swapSides
-                ? <Widget>[
-                    throttlePedal,
-                    SizedBox(width: spacing),
-                    brakePedal,
-                    SizedBox(width: spacing),
-                    dashboardPanel,
-                    SizedBox(width: spacing),
-                    steeringPanel,
-                  ]
-                : <Widget>[
-                    steeringPanel,
-                    SizedBox(width: spacing),
-                    dashboardPanel,
-                    SizedBox(width: spacing),
-                    brakePedal,
-                    SizedBox(width: spacing),
-                    throttlePedal,
-                  ];
+            final layoutItems =
+                _settings.hudLayouts[_mode.name] ??
+                HudLayoutDefaults.forMode(_mode);
 
             return Padding(
               padding: EdgeInsets.all(spacing),
@@ -835,16 +1075,29 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     compactWidth: compactWidth,
                   ),
                   SizedBox(height: spacing),
-                  Expanded(child: Row(children: mainRowChildren)),
-                  SizedBox(height: spacing),
-                  ActionDeckBar(
-                    slots: _settings.deckSlots,
-                    onButtonsChanged: _setDeckButtons,
-                    onOpenDeck: _openDeckSheet,
-                    enabled: _controlsEnabled,
-                    locked: _locked,
-                    resetGeneration: _resetGeneration,
-                    compact: compactHeight,
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, canvas) {
+                        return Stack(
+                          children: <Widget>[
+                            for (final item in layoutItems)
+                              Positioned(
+                                left: item.x / 100 * canvas.maxWidth,
+                                top: item.y / 100 * canvas.maxHeight,
+                                width: item.w / 100 * canvas.maxWidth,
+                                height: item.h / 100 * canvas.maxHeight,
+                                child: Opacity(
+                                  opacity: (item.opacity / 100).clamp(0.0, 1.0),
+                                  child: Transform.scale(
+                                    scale: item.scale / 100,
+                                    child: _hudBlock(item.id, canvas),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

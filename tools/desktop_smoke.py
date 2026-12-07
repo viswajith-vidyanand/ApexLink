@@ -123,6 +123,11 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
             timeout=10,
             error_message="Virtual controller startup was not observed in the session log.",
         )
+        try:
+            window.child_window(auto_id="MainScroll").wrapper_object().scroll_vertical(0)
+            time.sleep(0.3)
+        except Exception:
+            pass
         capture_window(window, ARTIFACTS / "desktop-bridge-running.png")
 
         press_button(start)

@@ -9,6 +9,7 @@ final class DashboardPanel extends StatelessWidget {
     required this.telemetry,
     this.steering = 0,
     this.steeringDegrees = 0,
+    this.shiftRedlineRpm = 0,
     this.showSteeringBar = false,
     this.steeringUnavailable = false,
     this.onRecenter,
@@ -23,6 +24,9 @@ final class DashboardPanel extends StatelessWidget {
 
   /// Steering angle in degrees for the gyro HUD readout.
   final double steeringDegrees;
+
+  /// Absolute RPM that lights SHIFT; 0 = auto (80% of max RPM).
+  final int shiftRedlineRpm;
   final bool showSteeringBar;
   final bool steeringUnavailable;
   final VoidCallback? onRecenter;
@@ -47,7 +51,9 @@ final class DashboardPanel extends StatelessWidget {
 
     final bool? shiftState =
         telemetry.isLive && !telemetry.isDemo && rpmRatio != null
-        ? rpmRatio >= 0.8
+        ? (shiftRedlineRpm > 0
+              ? (rpm ?? 0) >= shiftRedlineRpm
+              : rpmRatio >= 0.8)
         : null;
     final bool? slipState = telemetry.isLive && !telemetry.isDemo
         ? telemetry.slip
@@ -77,6 +83,7 @@ final class DashboardPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 220;
+        final shortDash = constraints.maxHeight < 240;
         final indicatorWidgets = <Widget>[
           _Indicator(
             name: 'SHIFT',
@@ -157,14 +164,14 @@ final class DashboardPanel extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: shortDash ? 5 : 8),
                       _RevLedBand(
                         key: const ValueKey<String>('rev-band'),
                         value: rpmRatio,
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: shortDash ? 4 : 6),
                       SizedBox(
-                        height: 14,
+                        height: shortDash ? 10 : 14,
                         child: mapLabel == null
                             ? null
                             : Align(
@@ -182,8 +189,8 @@ final class DashboardPanel extends StatelessWidget {
                               ),
                       ),
                       if (showSteeringBar) ...<Widget>[
-                        const SizedBox(height: 6),
-                        if (constraints.maxHeight >= 240)
+                        SizedBox(height: shortDash ? 4 : 6),
+                        if (constraints.maxHeight >= 200)
                           _GyroHud(
                             steering: steering,
                             steeringDegrees: steeringDegrees,
@@ -316,7 +323,7 @@ final class DashboardPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: shortDash ? 4 : 6),
                       if (compact)
                         Wrap(
                           spacing: 6,
@@ -643,7 +650,7 @@ final class _GyroSteeringBar extends StatelessWidget {
               onPressed: onRecenter,
               style: TextButton.styleFrom(
                 foregroundColor: DrivePalette.pitWhite,
-                minimumSize: const Size(48, 32),
+                minimumSize: const Size(48, 28),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: const Text(
@@ -779,46 +786,49 @@ final class _Indicator extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active
-                          ? activeInk
-                          : known
-                          ? DrivePalette.slateMuted
-                          : DrivePalette.gunmetal,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: active
+                            ? activeInk
+                            : known
+                            ? DrivePalette.slateMuted
+                            : DrivePalette.gunmetal,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    text,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: active
-                          ? activeInk
-                          : known
-                          ? DrivePalette.pitWhite
-                          : DrivePalette.slateMuted,
-                      fontSize: narrow
-                          ? 6.5
-                          : medium
-                          ? 7.5
-                          : 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: narrow
-                          ? 0
-                          : medium
-                          ? 0.2
-                          : 0.7,
+                    const SizedBox(width: 5),
+                    Text(
+                      text,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: active
+                            ? activeInk
+                            : known
+                            ? DrivePalette.pitWhite
+                            : DrivePalette.slateMuted,
+                        fontSize: narrow
+                            ? 6.5
+                            : medium
+                            ? 7.5
+                            : 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: narrow
+                            ? 0
+                            : medium
+                            ? 0.2
+                            : 0.7,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
