@@ -41,7 +41,7 @@ Future<void> _feed(
 
 void main() {
   testWidgets(
-    'gyro averages calibration, ignores pan spikes, tracks rotation, and CENTER recalibrates',
+    'gyro averages calibration, ignores pan spikes, tracks rotation, trims, and Recenter Gyro recalibrates',
     (tester) async {
       final samples = StreamController<TiltSample>();
       addTearDown(samples.close);
@@ -107,11 +107,11 @@ void main() {
       );
       expect(values.last, closeTo(1.0, 0.05));
 
-      await tester.tap(find.text('CENTER'));
+      await tester.tap(find.text('Recenter Gyro'));
       await tester.pump();
       expect(values.last, 0.0);
 
-      // After CENTER, the rolled pose becomes the new neutral.
+      // After Recenter Gyro, the rolled pose becomes the new neutral.
       await _feed(
         tester,
         samples,
@@ -119,6 +119,18 @@ void main() {
         15,
       );
       expect(values.last, 0.0);
+
+      // The HUD +15° trim button biases steering without recalibrating.
+      await tester.tap(find.text('+15°'));
+      await tester.pump();
+      await _feed(
+        tester,
+        samples,
+        (i) => _poseAtAngle(135, timestampMs: 1200 + i * 17),
+        25,
+      );
+      expect(values.last, greaterThan(0.2));
+      expect(values.last, lessThan(0.45));
     },
   );
 
@@ -141,11 +153,11 @@ void main() {
 
     samples.addError(StateError('sensor unavailable'));
     await tester.pump();
-    expect(find.text('CENTER'), findsNothing);
+    expect(find.textContaining('CENTER'), findsNothing);
     expect(find.text('—'), findsWidgets);
 
     samples.add(_neutralPose);
     await tester.pump();
-    expect(find.text('CENTER'), findsOneWidget);
+    expect(find.textContaining('CENTER'), findsOneWidget);
   });
 }

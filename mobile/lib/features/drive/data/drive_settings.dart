@@ -124,7 +124,7 @@ final class DriveSettings {
     final parsedSlots = <DeckSlot>[];
     if (rawSlots is List) {
       for (final item in rawSlots) {
-        if (parsedSlots.length >= 6) break;
+        if (parsedSlots.length >= 8) break;
         final slot = DeckSlot.fromJson(item);
         if (slot != null) parsedSlots.add(slot);
       }

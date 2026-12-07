@@ -134,44 +134,57 @@ class _SteeringPanelState extends State<SteeringPanel>
           decoration: BoxDecoration(
             color: DrivePalette.pitSlate,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(15),
             child: Stack(
               children: <Widget>[
-                if (widget.mode != SteeringMode.buttons)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _TelemetryHorizonPainter(animatedSteering),
-                      ),
-                    ),
-                  ),
                 Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(
                     children: <Widget>[
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            switch (widget.mode) {
-                              SteeringMode.gyro => 'GYRO STEERING',
-                              SteeringMode.wheel => 'TOUCH STEERING',
-                              SteeringMode.buttons => 'BUTTON STEERING',
-                            },
-                            maxLines: 1,
-                            style: const TextStyle(
-                              color: DrivePalette.slateMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  switch (widget.mode) {
+                                    SteeringMode.gyro => 'GYRO STEERING',
+                                    SteeringMode.wheel => 'TOUCH STEERING',
+                                    SteeringMode.buttons => 'BUTTON STEERING',
+                                  },
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    color: DrivePalette.slateMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.sensorError != null
+                                ? '—'
+                                : '${(animatedSteering * 90).round()}°',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: DrivePalette.pitWhite,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       Expanded(
                         child: FadeTransition(
@@ -292,40 +305,33 @@ final class _ButtonSteering extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.center,
-      child: SizedBox(
-        height: 96,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: _SteerButton(
-                key: const ValueKey<String>('left-steer-button'),
-                label: 'HOLD LEFT',
-                icon: Icons.arrow_back,
-                pressed: leftPressed,
-                enabled: enabled,
-                resetGeneration: resetGeneration,
-                onChanged: (pressed) => onChanged(left: true, pressed: pressed),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _SteerButton(
-                key: const ValueKey<String>('right-steer-button'),
-                label: 'HOLD RIGHT',
-                icon: Icons.arrow_forward,
-                pressed: rightPressed,
-                enabled: enabled,
-                resetGeneration: resetGeneration,
-                onChanged: (pressed) =>
-                    onChanged(left: false, pressed: pressed),
-              ),
-            ),
-          ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: _SteerButton(
+            key: const ValueKey<String>('left-steer-button'),
+            label: 'HOLD LEFT',
+            icon: Icons.arrow_back,
+            pressed: leftPressed,
+            enabled: enabled,
+            resetGeneration: resetGeneration,
+            onChanged: (pressed) => onChanged(left: true, pressed: pressed),
+          ),
         ),
-      ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SteerButton(
+            key: const ValueKey<String>('right-steer-button'),
+            label: 'HOLD RIGHT',
+            icon: Icons.arrow_forward,
+            pressed: rightPressed,
+            enabled: enabled,
+            resetGeneration: resetGeneration,
+            onChanged: (pressed) => onChanged(left: false, pressed: pressed),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -526,24 +532,119 @@ class _TouchWheelState extends State<_TouchWheel> {
               (widget.controlSteering - 0.1).clamp(-1.0, 1.0),
             )
           : null,
-      child: ExcludeSemantics(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Listener(
-              key: const ValueKey<String>('touch-wheel'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (event) {
-                if (!widget.enabled || _activePointer != null) return;
-                _activePointer = event.pointer;
-                widget.onDragChanged(true);
-                _update(event, constraints.maxWidth);
-              },
-              onPointerMove: (event) => _update(event, constraints.maxWidth),
-              onPointerUp: _release,
-              onPointerCancel: _release,
-              child: _WheelGraphic(steering: widget.displaySteering),
-            );
-          },
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: ExcludeSemantics(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return Listener(
+                    key: const ValueKey<String>('touch-wheel'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (event) {
+                      if (!widget.enabled || _activePointer != null) return;
+                      _activePointer = event.pointer;
+                      widget.onDragChanged(true);
+                      _update(event, constraints.maxWidth);
+                    },
+                    onPointerMove: (event) =>
+                        _update(event, constraints.maxWidth),
+                    onPointerUp: _release,
+                    onPointerCancel: _release,
+                    child: _WheelGraphic(steering: widget.displaySteering),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _WheelStepButton(
+                  key: const ValueKey<String>('steer-left-step'),
+                  label: '-15°',
+                  semanticLabel: 'Steer left 15 degrees',
+                  enabled: widget.enabled,
+                  onTap: () => widget.onChanged(
+                    (widget.controlSteering - 15 / 90).clamp(-1.0, 1.0),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 2,
+                child: _WheelStepButton(
+                  key: const ValueKey<String>('steer-recenter'),
+                  label: 'Recenter',
+                  semanticLabel: 'Recenter steering',
+                  enabled: widget.enabled,
+                  onTap: () => widget.onChanged(0),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _WheelStepButton(
+                  key: const ValueKey<String>('steer-right-step'),
+                  label: '+15°',
+                  semanticLabel: 'Steer right 15 degrees',
+                  enabled: widget.enabled,
+                  onTap: () => widget.onChanged(
+                    (widget.controlSteering + 15 / 90).clamp(-1.0, 1.0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _WheelStepButton extends StatelessWidget {
+  const _WheelStepButton({
+    required this.label,
+    required this.semanticLabel,
+    required this.enabled,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final String semanticLabel;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
+          duration: DriveMotion.duration(context, 80),
+          curve: DriveMotion.easeOut,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DrivePalette.pitElevated,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              color: enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
         ),
       ),
     );
@@ -564,7 +665,8 @@ final class _WheelGraphic extends StatelessWidget {
           224.0,
           math.min(constraints.maxWidth * 0.85, constraints.maxHeight * 0.80),
         );
-        return Center(
+        return Align(
+          alignment: Alignment.bottomCenter,
           child: SizedBox(
             width: diameter,
             height: diameter,
@@ -642,7 +744,7 @@ final class _WheelPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 18;
     if (radius <= 0) return;
 
-    final sweepAngle = steering.clamp(-1.0, 1.0) * math.pi * 0.75;
+    final sweepAngle = steering.clamp(-1.0, 1.0) * math.pi / 2;
 
     // Static dashed outer ring from the Stitch wheel treatment.
     final dashRadius = radius + 10;
@@ -731,44 +833,5 @@ final class _WheelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WheelPainter oldDelegate) =>
-      oldDelegate.steering != steering;
-}
-
-final class _TelemetryHorizonPainter extends CustomPainter {
-  const _TelemetryHorizonPainter(this.steering);
-
-  final double steering;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final ribbonPaint = Paint()
-      ..color = DrivePalette.throttleGreen.withValues(alpha: 0.10)
-      ..strokeWidth = 8
-      ..strokeCap = StrokeCap.round;
-    final centerlinePaint = Paint()
-      ..color = DrivePalette.pitWhite.withValues(alpha: 0.12)
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-
-    final y = size.height * 0.54;
-    final halfSpan = size.width * 0.38;
-
-    canvas.save();
-    canvas.translate(size.width / 2, y);
-    canvas.rotate(steering * -0.18);
-    canvas.drawLine(Offset(-halfSpan, 0), Offset(halfSpan, 0), ribbonPaint);
-
-    const dashCount = 5;
-    final step = (halfSpan * 2) / dashCount;
-    for (var i = 0; i < dashCount; i++) {
-      final startX = -halfSpan + i * step + 4;
-      final endX = startX + step * 0.45;
-      canvas.drawLine(Offset(startX, 0), Offset(endX, 0), centerlinePaint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TelemetryHorizonPainter oldDelegate) =>
       oldDelegate.steering != steering;
 }

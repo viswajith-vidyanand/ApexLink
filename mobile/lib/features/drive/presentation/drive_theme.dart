@@ -17,6 +17,8 @@ abstract final class DrivePalette {
   static const onSurfaceVariant = Color(0xFFA89F9F);
 
   static const accentAmber = Color(0xFFFFB800);
+  static const amberContainer = Color(0xFF2E2000);
+  static const onAmberContainer = Color(0xFFFFDEA8);
   static const brakeRed = Color(0xFFFF3B4E);
   static const brakeRedBright = Color(0xFFFF525C);
   static const brakeContainer = Color(0xFF3D0A10);

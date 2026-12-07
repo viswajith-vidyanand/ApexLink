@@ -40,12 +40,19 @@ final class DeckSlot {
 }
 
 enum DeckPreset {
+  // Default layout mirrors the Stitch AMOLED footer 1:1:
+  // E-Brake / Shift - | Lights / Map / Cam / Menu | Shift + / Rewind.
+  // The footer groups slots by button (A/X left, B/Y right, the rest in the
+  // middle utility well), so customized decks keep the same structure.
   horizonRace('FORZA RACE', <DeckSlot>[
-    DeckSlot(id: 'slot-1', label: 'HANDBRAKE', button: XboxButton.a),
-    DeckSlot(id: 'slot-2', label: 'SHIFT -', button: XboxButton.x),
-    DeckSlot(id: 'slot-3', label: 'SHIFT +', button: XboxButton.b),
-    DeckSlot(id: 'slot-4', label: 'REWIND', button: XboxButton.y),
-    DeckSlot(id: 'slot-5', label: 'CAMERA', button: XboxButton.rightShoulder),
+    DeckSlot(id: 'slot-1', label: 'E-Brake', button: XboxButton.a),
+    DeckSlot(id: 'slot-2', label: 'Shift -', button: XboxButton.x),
+    DeckSlot(id: 'slot-3', label: 'Lights', button: XboxButton.leftThumb),
+    DeckSlot(id: 'slot-4', label: 'Map', button: XboxButton.back),
+    DeckSlot(id: 'slot-5', label: 'Cam', button: XboxButton.rightShoulder),
+    DeckSlot(id: 'slot-6', label: 'Menu', button: XboxButton.start),
+    DeckSlot(id: 'slot-7', label: 'Shift +', button: XboxButton.b),
+    DeckSlot(id: 'slot-8', label: 'Rewind', button: XboxButton.y),
   ]),
   driftManual('DRIFT / CLUTCH', <DeckSlot>[
     DeckSlot(id: 'slot-1', label: 'HANDBRAKE', button: XboxButton.a),

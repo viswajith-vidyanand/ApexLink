@@ -57,29 +57,101 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
     widget.onButtonsChanged(XboxButton.combineMasks(_activeSlots.values));
   }
 
+  IconData? _utilityIcon(DeckSlot slot) {
+    return switch (slot.button) {
+      XboxButton.back => Icons.map_outlined,
+      XboxButton.rightShoulder => Icons.videocam_outlined,
+      XboxButton.start => Icons.menu,
+      XboxButton.leftThumb =>
+        slot.label.toUpperCase().contains('LIGHT')
+            ? Icons.light_mode_outlined
+            : Icons.volume_up_outlined,
+      XboxButton.guide => Icons.sports_esports_outlined,
+      _ => null,
+    };
+  }
+
+  Widget _slot(DeckSlot slot, {required bool utility}) {
+    return _DeckActionButton(
+      key: ValueKey<String>('deck-slot-${slot.id}'),
+      slot: slot,
+      pressed: _activeSlots.containsKey(slot.id),
+      enabled: widget.enabled,
+      resetGeneration: widget.resetGeneration,
+      compact: widget.compact,
+      utility: utility,
+      icon: utility ? _utilityIcon(slot) : null,
+      onChanged: (pressed) => _setSlotPressed(slot, pressed),
+    );
+  }
+
+  Widget _groupRow(List<DeckSlot> group, {required bool utility}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (var i = 0; i < group.length; i++) ...<Widget>[
+          Expanded(child: _slot(group[i], utility: utility)),
+          if (i != group.length - 1) const SizedBox(width: 6),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final height = widget.compact ? 42.0 : 48.0;
+    // Stitch footer grouping: A/X primary left, utilities in a bordered
+    // middle well, B/Y primary right (Rewind highlighted amber). Customized
+    // decks keep this structure; any other buttons join the middle well.
+    final slots = widget.slots;
+    final left = <DeckSlot>[
+      for (final button in <XboxButton>[XboxButton.a, XboxButton.x])
+        for (final slot in slots)
+          if (slot.button == button) slot,
+    ];
+    final right = <DeckSlot>[
+      for (final button in <XboxButton>[XboxButton.b, XboxButton.y])
+        for (final slot in slots)
+          if (slot.button == button) slot,
+    ];
+    final middle = <DeckSlot>[
+      for (final slot in slots)
+        if (slot.button != XboxButton.a &&
+            slot.button != XboxButton.x &&
+            slot.button != XboxButton.b &&
+            slot.button != XboxButton.y)
+          slot,
+    ];
+    final groups = <Widget>[];
+    void addGroup(Widget group, int flex) {
+      if (groups.isNotEmpty) groups.add(const SizedBox(width: 8));
+      groups.add(Expanded(flex: flex, child: group));
+    }
+
+    if (left.isNotEmpty) addGroup(_groupRow(left, utility: false), 3);
+    if (middle.isNotEmpty) {
+      addGroup(
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: DrivePalette.pitSlate,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: _groupRow(middle, utility: true),
+        ),
+        6,
+      );
+    }
+    if (right.isNotEmpty) addGroup(_groupRow(right, utility: false), 3);
+
     return SizedBox(
       height: height,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (var i = 0; i < widget.slots.length; i++) ...<Widget>[
-            Expanded(
-              child: _DeckActionButton(
-                key: ValueKey<String>('deck-slot-${widget.slots[i].id}'),
-                slot: widget.slots[i],
-                pressed: _activeSlots.containsKey(widget.slots[i].id),
-                enabled: widget.enabled,
-                resetGeneration: widget.resetGeneration,
-                compact: widget.compact,
-                onChanged: (pressed) =>
-                    _setSlotPressed(widget.slots[i], pressed),
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
+          ...groups,
+          if (groups.isNotEmpty) const SizedBox(width: 8),
           SizedBox(
             height: height,
             child: Semantics(
@@ -143,6 +215,8 @@ final class _DeckActionButton extends StatefulWidget {
     required this.resetGeneration,
     required this.compact,
     required this.onChanged,
+    this.utility = false,
+    this.icon,
     super.key,
   });
 
@@ -151,6 +225,8 @@ final class _DeckActionButton extends StatefulWidget {
   final bool enabled;
   final int resetGeneration;
   final bool compact;
+  final bool utility;
+  final IconData? icon;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -196,8 +272,13 @@ class _DeckActionButtonState extends State<_DeckActionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final isRewind = !widget.utility && widget.slot.button == XboxButton.y;
     final foreground = widget.pressed
-        ? DrivePalette.onThrottleContainer
+        ? isRewind
+              ? DrivePalette.carbon
+              : DrivePalette.onThrottleContainer
+        : isRewind
+        ? DrivePalette.onAmberContainer
         : DrivePalette.pitWhite;
     return Semantics(
       button: true,
@@ -221,44 +302,87 @@ class _DeckActionButtonState extends State<_DeckActionButton> {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: widget.pressed
-                  ? DrivePalette.throttleContainer
+                  ? isRewind
+                        ? DrivePalette.accentAmber
+                        : DrivePalette.throttleContainer
+                  : isRewind
+                  ? DrivePalette.amberContainer
                   : DrivePalette.pitElevated,
               border: Border.all(
                 color: widget.pressed
-                    ? DrivePalette.throttleGreen
+                    ? isRewind
+                          ? DrivePalette.accentAmber
+                          : DrivePalette.throttleGreen
+                    : isRewind
+                    ? DrivePalette.accentAmber
                     : DrivePalette.gunmetal,
-                width: widget.pressed ? 1.5 : 1,
+                width: widget.pressed || isRewind ? 1.5 : 1,
               ),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(widget.utility ? 8 : 12),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    widget.slot.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: widget.compact ? 10 : 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
+            child: widget.utility
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (widget.icon != null) ...<Widget>[
+                          Icon(widget.icon, size: 15, color: foreground),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          widget.slot.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: widget.compact ? 10 : 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: widget.compact ? 5 : 8,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              widget.slot.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: foreground,
+                                fontSize: widget.compact ? 10 : 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!widget.compact) ...<Widget>[
+                          const SizedBox(width: 4),
+                          Text(
+                            widget.slot.button.shortCode,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: isRewind && !widget.pressed
+                                  ? DrivePalette.accentAmber
+                                  : foreground.withValues(alpha: 0.72),
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (!widget.compact)
-                    Text(
-                      widget.slot.button.shortCode,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: foreground.withValues(alpha: 0.72),
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                ],
-              ),
-            ),
           ),
         ),
       ),

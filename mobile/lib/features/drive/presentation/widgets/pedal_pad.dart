@@ -156,10 +156,10 @@ class _PedalPadState extends State<PedalPad> {
                     color: engaged ? widget.foreground : widget.color,
                     width: engaged ? 2 : 1.5,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(15),
                   child: Stack(
                     children: <Widget>[
                       Positioned.fill(
@@ -225,7 +225,7 @@ class _PedalPadState extends State<PedalPad> {
                               ),
                             const Spacer(),
                             Align(
-                              alignment: Alignment.centerRight,
+                              alignment: Alignment.centerLeft,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(

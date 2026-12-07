@@ -248,7 +248,7 @@ void main() {
   });
 
   testWidgets(
-    'button steering pads are slim thumb pads with large arrows and low labels',
+    'button steering pads fill the panel with large arrows and low labels',
     (tester) async {
       final values = <double>[];
       await _pump(tester, mode: SteeringMode.buttons, values: values);
@@ -257,8 +257,7 @@ void main() {
         const ValueKey<String>('left-steer-button'),
       );
       final leftSize = tester.getSize(leftButton);
-      expect(leftSize.height, greaterThanOrEqualTo(72));
-      expect(leftSize.height, lessThan(120));
+      expect(leftSize.height, greaterThanOrEqualTo(160));
 
       final leftIcon = tester.widget<Icon>(
         find.descendant(
@@ -319,4 +318,27 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('wheel step buttons nudge steering by 15 degrees and recenter', (
+    tester,
+  ) async {
+    final values = <double>[];
+    await _pump(tester, mode: SteeringMode.wheel, values: values);
+
+    await tester.tap(find.byKey(const ValueKey<String>('steer-right-step')));
+    await tester.pump();
+    expect(values.last, closeTo(15 / 90, 0.001));
+
+    await tester.tap(find.byKey(const ValueKey<String>('steer-right-step')));
+    await tester.pump();
+    expect(values.last, closeTo(30 / 90, 0.001));
+
+    await tester.tap(find.byKey(const ValueKey<String>('steer-left-step')));
+    await tester.pump();
+    expect(values.last, closeTo(15 / 90, 0.001));
+
+    await tester.tap(find.byKey(const ValueKey<String>('steer-recenter')));
+    await tester.pump();
+    expect(values.last, 0);
+  });
 }

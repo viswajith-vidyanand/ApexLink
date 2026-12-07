@@ -88,6 +88,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   double _neutralAngleRad = 0;
   double _gyroBiasRate = 0;
   int _lastMotionTimestampMs = 0;
+
+  /// Fine steering trim (degrees) adjusted by the gyro HUD -15°/+15°
+  /// buttons; reset whenever neutral is recalibrated.
+  double _gyroTrimDegrees = 0;
   double _throttle = 0;
   double _brake = 0;
   int _deckButtonMask = 0;
@@ -309,6 +313,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _steeringFilter.reset();
     _lastMotionTimestampMs = 0;
     _gyroBiasRate = 0;
+    _gyroTrimDegrees = 0;
     final samples = widget.tiltSamples;
     if (samples == null) return;
     _tiltSubscription = samples.listen(
@@ -393,7 +398,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       dtSeconds: dtSeconds,
     );
     final deltaDegrees =
-        wrapAngleRadians(filtered - _neutralAngleRad) * 180 / math.pi;
+        wrapAngleRadians(filtered - _neutralAngleRad) * 180 / math.pi +
+        _gyroTrimDegrees;
     var raw = gyroSteering(
       deltaDegrees,
       fullLockDegrees: _settings.fullLockDegrees,
@@ -434,9 +440,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _steeringFilter.reset();
   }
 
+  void _adjustGyroTrim(double deltaDegrees) {
+    if (!_controlsEnabled) return;
+    setState(() {
+      _gyroTrimDegrees = (_gyroTrimDegrees + deltaDegrees).clamp(-45, 45);
+    });
+  }
+
   void _recenter() {
     // Re-run neutral averaging from the current pose and reset smoothing
     // so the next samples re-center without a steering jump.
+    _gyroTrimDegrees = 0;
     _tiltCalculator = null;
     _resetCalibration();
     _steeringFilter.reset();
@@ -658,7 +672,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final effectiveTelemetry = _effectiveTelemetry();
     return Scaffold(
-      backgroundColor: DrivePalette.asphalt,
+      backgroundColor: DrivePalette.surface,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -668,10 +682,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final compactHeight = constraints.maxHeight < 340;
             final compactWidth = constraints.maxWidth < 680;
             final compact = compactHeight || constraints.maxWidth < 700;
-            final spacing = compact ? 6.0 : 10.0;
+            final spacing = compact ? 6.0 : 8.0;
 
             final brakePedal = Expanded(
-              flex: 24,
+              flex: 2,
               child: PedalPad(
                 key: const ValueKey<String>('brake-pedal'),
                 label: 'BRAKE',
@@ -686,7 +700,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             );
 
             final throttlePedal = Expanded(
-              flex: 24,
+              flex: 2,
               child: PedalPad(
                 key: const ValueKey<String>('throttle-pedal'),
                 label: 'THROTTLE',
@@ -701,7 +715,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             );
 
             final steeringPanel = Expanded(
-              flex: 31,
+              flex: 4,
               child: SteeringPanel(
                 key: const ValueKey<String>('steering-panel'),
                 mode: _mode,
@@ -715,32 +729,24 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             );
 
             final dashboardPanel = Expanded(
-              flex: _mode == SteeringMode.gyro ? 52 : 38,
+              flex: _mode == SteeringMode.gyro ? 8 : 4,
               child: DashboardPanel(
                 key: const ValueKey<String>('dashboard-panel'),
                 telemetry: effectiveTelemetry,
                 steering: _steering,
+                steeringDegrees: _steering * _settings.fullLockDegrees,
                 showSteeringBar: _mode == SteeringMode.gyro,
                 steeringUnavailable: _sensorError != null,
                 onRecenter: _sensorError == null ? _recenter : null,
+                onTrimSteering: _sensorError == null && _controlsEnabled
+                    ? _adjustGyroTrim
+                    : null,
               ),
             );
 
-            final pedalsPanel = Expanded(
-              flex: 31,
-              child: PedalsPanel(
-                key: const ValueKey<String>('pedals-panel'),
-                enabled: _controlsEnabled,
-                resetGeneration: _resetGeneration,
-                onThrottleChanged: _setThrottle,
-                onBrakeChanged: _setBrake,
-              ),
-            );
-
-            // Gyro mode has no on-screen wheel: brake and throttle own the
-            // two screen edges (thumbs rest there while holding the phone),
-            // with the dashboard anchored in the center. Swap Sides mirrors
-            // the pedals. Other modes keep steering opposite the pedals.
+            // Stitch layout: gyro = brake 2 / dash 8 / throttle 2 with no
+            // wheel; wheel & buttons = steering 4 / dash 4 / brake 2 /
+            // throttle 2. Swap Sides mirrors the whole row.
             final mainRowChildren = _mode == SteeringMode.gyro
                 ? _settings.swapSides
                       ? <Widget>[
@@ -759,7 +765,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                         ]
                 : _settings.swapSides
                 ? <Widget>[
-                    pedalsPanel,
+                    throttlePedal,
+                    SizedBox(width: spacing),
+                    brakePedal,
                     SizedBox(width: spacing),
                     dashboardPanel,
                     SizedBox(width: spacing),
@@ -770,7 +778,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     SizedBox(width: spacing),
                     dashboardPanel,
                     SizedBox(width: spacing),
-                    pedalsPanel,
+                    brakePedal,
+                    SizedBox(width: spacing),
+                    throttlePedal,
                   ];
 
             return Padding(
@@ -856,7 +866,7 @@ final class _TopBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: DrivePalette.pitSlate,
         border: Border.all(color: DrivePalette.gunmetal),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -914,11 +924,9 @@ final class _TopBar extends StatelessWidget {
                 key: const ValueKey<String>('connection-button'),
                 onPressed: onConnection,
                 tooltip: connected ? 'Disconnect laptop' : 'Connect laptop',
-                icon: Icon(connected ? Icons.link : Icons.link_off, size: 20),
+                icon: const Icon(Icons.arrow_back, size: 20),
                 style: IconButton.styleFrom(
-                  foregroundColor: connected
-                      ? DrivePalette.throttleGreen
-                      : DrivePalette.cautionAmber,
+                  foregroundColor: DrivePalette.pitWhite,
                   backgroundColor: DrivePalette.pitElevated,
                   side: const BorderSide(color: DrivePalette.gunmetal),
                   shape: RoundedRectangleBorder(
@@ -926,6 +934,55 @@ final class _TopBar extends StatelessWidget {
                   ),
                   minimumSize: buttonMin,
                   padding: EdgeInsets.zero,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Semantics(
+                label: connected ? 'LAN connected' : 'LAN offline',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: connected
+                        ? DrivePalette.throttleContainer
+                        : DrivePalette.pitElevated,
+                    border: Border.all(
+                      color: connected
+                          ? DrivePalette.throttleGreen
+                          : DrivePalette.gunmetal,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: connected
+                              ? DrivePalette.throttleBright
+                              : DrivePalette.cautionAmber,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        connected ? 'LAN · LIVE' : 'LAN · OFFLINE',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: connected
+                              ? DrivePalette.onThrottleContainer
+                              : DrivePalette.cautionAmber,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -994,17 +1051,16 @@ final class _TopBar extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      Text(
-                        connectionLabel,
+                      const Text(
+                        'ApexLink · FH6',
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: connected
-                              ? DrivePalette.throttleGreen
-                              : DrivePalette.pitWhite,
-                          fontSize: 10,
+                          color: DrivePalette.pitWhite,
+                          fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.7,
                         ),
@@ -1012,11 +1068,14 @@ final class _TopBar extends StatelessWidget {
                       Text(
                         locked
                             ? 'RACE LOCK · MODE & LINK LOCKED'
-                            : 'PRIVATE TRUSTED LAN · MANUAL SESSION',
+                            : connectionLabel,
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: locked
                               ? DrivePalette.cautionAmber
+                              : connected
+                              ? DrivePalette.throttleGreen
                               : DrivePalette.slateMuted,
                           fontSize: 8,
                           fontWeight: FontWeight.w700,

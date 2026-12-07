@@ -107,14 +107,14 @@ void main() {
     },
   );
 
-  test('DriveSettings.fromJson bounds parsed deckSlots to at most six', () {
+  test('DriveSettings.fromJson bounds parsed deckSlots to at most eight', () {
     final loaded = DriveSettings.fromJson(<String, dynamic>{
       'deckSlots': <Object?>[
-        for (var i = 1; i <= 8; i++)
+        for (var i = 1; i <= 10; i++)
           <String, dynamic>{'id': 's$i', 'label': 'SLOT $i', 'button': 'a'},
       ],
     });
-    expect(loaded.deckSlots, hasLength(6));
+    expect(loaded.deckSlots, hasLength(8));
     expect(loaded.deckSlots.map((slot) => slot.label), <String>[
       'SLOT 1',
       'SLOT 2',
@@ -122,6 +122,8 @@ void main() {
       'SLOT 4',
       'SLOT 5',
       'SLOT 6',
+      'SLOT 7',
+      'SLOT 8',
     ]);
   });
 

@@ -8,9 +8,11 @@ final class DashboardPanel extends StatelessWidget {
   const DashboardPanel({
     required this.telemetry,
     this.steering = 0,
+    this.steeringDegrees = 0,
     this.showSteeringBar = false,
     this.steeringUnavailable = false,
     this.onRecenter,
+    this.onTrimSteering,
     super.key,
   });
 
@@ -18,9 +20,15 @@ final class DashboardPanel extends StatelessWidget {
 
   /// Live gyro steering (-1..1) shown only when [showSteeringBar] is true.
   final double steering;
+
+  /// Steering angle in degrees for the gyro HUD readout.
+  final double steeringDegrees;
   final bool showSteeringBar;
   final bool steeringUnavailable;
   final VoidCallback? onRecenter;
+
+  /// Nudges gyro trim by the given degrees (HUD -15°/+15° buttons).
+  final ValueChanged<double>? onTrimSteering;
 
   @override
   Widget build(BuildContext context) {
@@ -69,14 +77,36 @@ final class DashboardPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 220;
+        final indicatorWidgets = <Widget>[
+          _Indicator(
+            name: 'SHIFT',
+            state: shiftState,
+            activeColor: DrivePalette.brakeContainer,
+            activeInk: DrivePalette.onBrakeContainer,
+            activeBorderColor: DrivePalette.brakeRedBright,
+          ),
+          _Indicator(
+            name: 'SLIP',
+            state: slipState,
+            activeColor: DrivePalette.cautionAmber,
+            activeInk: DrivePalette.carbon,
+          ),
+          _Indicator(
+            name: 'LIGHTS',
+            state: lightsState,
+            activeColor: DrivePalette.throttleContainer,
+            activeInk: DrivePalette.onThrottleContainer,
+            activeBorderColor: DrivePalette.throttleGreen,
+          ),
+        ];
         return Container(
           decoration: BoxDecoration(
             color: DrivePalette.pitSlate,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(15),
             child: Stack(
               children: <Widget>[
                 _MiniMapLayer(state: telemetry.miniMap),
@@ -86,36 +116,43 @@ final class DashboardPanel extends StatelessWidget {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          if (!compact)
-                            const Expanded(
-                              child: Text(
-                                'FH6 · DASH',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: DrivePalette.slateMuted,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1,
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: AnimatedDefaultTextStyle(
+                                  duration: DriveMotion.duration(context, 150),
+                                  style: DefaultTextStyle.of(context).style
+                                      .copyWith(
+                                        color: telemetry.isLive
+                                            ? DrivePalette.throttleGreen
+                                            : DrivePalette.cautionAmber,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.7,
+                                      ),
+                                  child: Text(statusLabel, maxLines: 1),
                                 ),
                               ),
-                            )
-                          else
-                            const Spacer(),
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: AnimatedDefaultTextStyle(
-                              duration: DriveMotion.duration(context, 150),
-                              style: DefaultTextStyle.of(context).style
-                                  .copyWith(
-                                    color: telemetry.isLive
-                                        ? DrivePalette.racingBlue
-                                        : DrivePalette.cautionAmber,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.7,
-                                  ),
-                              child: Text(statusLabel, maxLines: 1),
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: DrivePalette.pitWhite,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -126,184 +163,177 @@ final class DashboardPanel extends StatelessWidget {
                         value: rpmRatio,
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
+                      SizedBox(
+                        height: 14,
+                        child: mapLabel == null
+                            ? null
+                            : Align(
+                                alignment: Alignment.centerRight,
                                 child: Text(
-                                  hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
+                                  mapLabel,
                                   maxLines: 1,
                                   style: const TextStyle(
-                                    color: DrivePalette.pitWhite,
-                                    fontSize: 12,
+                                    color: DrivePalette.slateMuted,
+                                    fontSize: 8,
                                     fontWeight: FontWeight.w700,
-                                    fontFeatures: <FontFeature>[
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                    letterSpacing: 0.8,
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          if (mapLabel != null) ...<Widget>[
-                            const SizedBox(width: 6),
-                            Text(
-                              mapLabel,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: DrivePalette.slateMuted,
-                                fontSize: 8,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ],
                       ),
                       if (showSteeringBar) ...<Widget>[
                         const SizedBox(height: 6),
-                        _GyroSteeringBar(
-                          steering: steering,
-                          unavailable: steeringUnavailable,
-                          onRecenter: onRecenter,
-                        ),
+                        if (constraints.maxHeight >= 240)
+                          _GyroHud(
+                            steering: steering,
+                            steeringDegrees: steeringDegrees,
+                            unavailable: steeringUnavailable,
+                            onRecenter: onRecenter,
+                            onTrimSteering: onTrimSteering,
+                          )
+                        else
+                          _GyroSteeringBar(
+                            steering: steering,
+                            unavailable: steeringUnavailable,
+                            onRecenter: onRecenter,
+                          ),
                       ],
                       Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  TweenAnimationBuilder<double>(
-                                    key: ValueKey<String?>(
-                                      'gear-${telemetry.gear}',
-                                    ),
-                                    tween: Tween<double>(
-                                      begin: telemetry.gear == null
-                                          ? 1.0
-                                          : 1.09,
-                                      end: 1.0,
-                                    ),
-                                    duration: DriveMotion.duration(
-                                      context,
-                                      180,
-                                    ),
-                                    curve: DriveMotion.easeOut,
-                                    builder: (context, scale, child) {
-                                      return Transform.scale(
-                                        scale: scale,
-                                        child: child,
-                                      );
-                                    },
-                                    child: Text(
-                                      telemetry.gear ?? 'N/A',
-                                      style: TextStyle(
-                                        color: telemetry.gear == null
-                                            ? DrivePalette.slateMuted
-                                            : DrivePalette.brakeRedBright,
-                                        fontSize: telemetry.gear == null
-                                            ? 28
-                                            : 64,
-                                        height: 0.9,
-                                        fontWeight: FontWeight.w900,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: DrivePalette.trackWell.withValues(
+                              alpha: 0.55,
+                            ),
+                            border: Border.all(color: DrivePalette.gunmetal),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    TweenAnimationBuilder<double>(
+                                      key: ValueKey<String?>(
+                                        'gear-${telemetry.gear}',
+                                      ),
+                                      tween: Tween<double>(
+                                        begin: telemetry.gear == null
+                                            ? 1.0
+                                            : 1.09,
+                                        end: 1.0,
+                                      ),
+                                      duration: DriveMotion.duration(
+                                        context,
+                                        180,
+                                      ),
+                                      curve: DriveMotion.easeOut,
+                                      builder: (context, scale, child) {
+                                        return Transform.scale(
+                                          scale: scale,
+                                          child: child,
+                                        );
+                                      },
+                                      child: Text(
+                                        telemetry.gear ?? 'N/A',
+                                        style: TextStyle(
+                                          color: telemetry.gear == null
+                                              ? DrivePalette.slateMuted
+                                              : DrivePalette.brakeRedBright,
+                                          fontSize: telemetry.gear == null
+                                              ? 28
+                                              : 64,
+                                          height: 0.9,
+                                          fontWeight: FontWeight.w900,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  AnimatedContainer(
-                                    duration: DriveMotion.duration(
-                                      context,
-                                      130,
+                                    const SizedBox(height: 3),
+                                    AnimatedContainer(
+                                      duration: DriveMotion.duration(
+                                        context,
+                                        130,
+                                      ),
+                                      width: 28,
+                                      height: 2.5,
+                                      decoration: BoxDecoration(
+                                        color: telemetry.gear == null
+                                            ? DrivePalette.gunmetal
+                                            : shiftState == true
+                                            ? DrivePalette.racingCrimson
+                                            : DrivePalette.racingBlue,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
                                     ),
-                                    width: 28,
-                                    height: 2.5,
-                                    decoration: BoxDecoration(
-                                      color: telemetry.gear == null
-                                          ? DrivePalette.gunmetal
-                                          : shiftState == true
-                                          ? DrivePalette.racingCrimson
-                                          : DrivePalette.racingBlue,
-                                      borderRadius: BorderRadius.circular(2),
+                                    const SizedBox(height: 3),
+                                    const Text(
+                                      'GEAR',
+                                      style: TextStyle(
+                                        color: DrivePalette.slateMuted,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.5,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  const Text(
-                                    'GEAR',
-                                    style: TextStyle(
-                                      color: DrivePalette.slateMuted,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.5,
+                                  ],
+                                ),
+                                const SizedBox(width: 24),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: <Widget>[
+                                    Text(
+                                      hasSpeed
+                                          ? speed.round().toString()
+                                          : 'N/A',
+                                      style: TextStyle(
+                                        color: hasSpeed
+                                            ? DrivePalette.pitWhite
+                                            : DrivePalette.slateMuted,
+                                        fontSize: hasSpeed ? 30 : 20,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 24),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: <Widget>[
-                                  Text(
-                                    hasSpeed ? speed.round().toString() : 'N/A',
-                                    style: TextStyle(
-                                      color: hasSpeed
-                                          ? DrivePalette.pitWhite
-                                          : DrivePalette.slateMuted,
-                                      fontSize: hasSpeed ? 30 : 20,
-                                      fontWeight: FontWeight.w800,
-                                      fontFeatures: const <FontFeature>[
-                                        FontFeature.tabularFigures(),
-                                      ],
+                                    const Text(
+                                      'km/h',
+                                      style: TextStyle(
+                                        color: DrivePalette.slateMuted,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                  const Text(
-                                    'km/h',
-                                    style: TextStyle(
-                                      color: DrivePalette.slateMuted,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        alignment: WrapAlignment.center,
-                        children: <Widget>[
-                          _Indicator(
-                            name: 'SHIFT',
-                            state: shiftState,
-                            activeColor: DrivePalette.brakeContainer,
-                            activeInk: DrivePalette.onBrakeContainer,
-                            activeBorderColor: DrivePalette.brakeRedBright,
-                          ),
-                          _Indicator(
-                            name: 'SLIP',
-                            state: slipState,
-                            activeColor: DrivePalette.cautionAmber,
-                            activeInk: DrivePalette.carbon,
-                          ),
-                          _Indicator(
-                            name: 'LIGHTS',
-                            state: lightsState,
-                            activeColor: DrivePalette.throttleContainer,
-                            activeInk: DrivePalette.onThrottleContainer,
-                            activeBorderColor: DrivePalette.throttleGreen,
-                          ),
-                        ],
-                      ),
+                      const SizedBox(height: 6),
+                      if (compact)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.center,
+                          children: indicatorWidgets,
+                        )
+                      else
+                        Row(
+                          children: <Widget>[
+                            Expanded(child: indicatorWidgets[0]),
+                            const SizedBox(width: 6),
+                            Expanded(child: indicatorWidgets[1]),
+                            const SizedBox(width: 6),
+                            Expanded(child: indicatorWidgets[2]),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -323,8 +353,195 @@ final class DashboardPanel extends StatelessWidget {
   }
 }
 
-/// Slim gyro steering readout used in place of the on-screen wheel:
-/// a center-detent track with a marker, signed percentage, and CENTER.
+/// Full gyro HUD from the Stitch design: angle readout, center-detent bar,
+/// and -15° / Recenter Gyro / +15° trim buttons. Trim buttons nudge the
+/// gyro neutral by 15°; Recenter recalibrates and clears trim.
+final class _GyroHud extends StatelessWidget {
+  const _GyroHud({
+    required this.steering,
+    required this.steeringDegrees,
+    required this.unavailable,
+    this.onRecenter,
+    this.onTrimSteering,
+  });
+
+  final double steering;
+  final double steeringDegrees;
+  final bool unavailable;
+  final VoidCallback? onRecenter;
+  final ValueChanged<double>? onTrimSteering;
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = steering.clamp(-1.0, 1.0);
+    final degrees = steeringDegrees.round();
+    final readout = unavailable
+        ? '—'
+        : '$degrees° · ${degrees == 0
+              ? 'CENTER'
+              : degrees < 0
+              ? 'LEFT'
+              : 'RIGHT'}';
+    final trimEnabled = onTrimSteering != null && !unavailable;
+    return Semantics(
+      label: unavailable
+          ? 'Gyro steering sensor unavailable'
+          : 'Gyro steering $degrees degrees',
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: DrivePalette.trackWell,
+          border: Border.all(color: DrivePalette.gunmetal),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Text(
+                  'GYRO TILT',
+                  style: TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  readout,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: unavailable
+                        ? DrivePalette.cautionAmber
+                        : DrivePalette.throttleBright,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 10,
+              child: Stack(
+                children: <Widget>[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: DrivePalette.surfaceHigh,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(width: 2, color: DrivePalette.outline),
+                  ),
+                  Align(
+                    alignment: Alignment(clamped, 0),
+                    child: Container(
+                      width: 24,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: DrivePalette.pitWhite,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _HudButton(
+                    label: '-15°',
+                    semanticLabel: 'Trim gyro left 15 degrees',
+                    enabled: trimEnabled,
+                    onTap: () => onTrimSteering!(-15),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 2,
+                  child: _HudButton(
+                    label: 'Recenter Gyro',
+                    semanticLabel: 'Recenter gyro',
+                    enabled: onRecenter != null && !unavailable,
+                    onTap: onRecenter,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _HudButton(
+                    label: '+15°',
+                    semanticLabel: 'Trim gyro right 15 degrees',
+                    enabled: trimEnabled,
+                    onTap: () => onTrimSteering!(15),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+final class _HudButton extends StatelessWidget {
+  const _HudButton({
+    required this.label,
+    required this.semanticLabel,
+    required this.enabled,
+    this.onTap,
+  });
+
+  final String label;
+  final String semanticLabel;
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
+          duration: DriveMotion.duration(context, 80),
+          curve: DriveMotion.easeOut,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DrivePalette.pitElevated,
+            border: Border.all(color: DrivePalette.gunmetal),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              color: enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slim gyro steering readout used in place of the on-screen wheel on
+/// short screens: a center-detent track with a marker, percentage, CENTER.
 final class _GyroSteeringBar extends StatelessWidget {
   const _GyroSteeringBar({
     required this.steering,
@@ -540,53 +757,71 @@ final class _Indicator extends StatelessWidget {
         scale: active ? 1.04 : 1.0,
         duration: DriveMotion.duration(context, 130),
         curve: DriveMotion.easeOut,
-        child: AnimatedContainer(
-          duration: DriveMotion.duration(context, 150),
-          curve: DriveMotion.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-          decoration: BoxDecoration(
-            color: active ? activeColor : DrivePalette.surfaceHigh,
-            border: Border.all(
-              color: active
-                  ? (activeBorderColor ?? activeInk)
-                  : known
-                  ? DrivePalette.pitWhite.withValues(alpha: 0.45)
-                  : DrivePalette.gunmetal,
-              width: active ? 1.5 : 1,
-            ),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow =
+                constraints.hasBoundedWidth && constraints.maxWidth < 88;
+            final medium =
+                constraints.hasBoundedWidth && constraints.maxWidth < 112;
+            return AnimatedContainer(
+              duration: DriveMotion.duration(context, 150),
+              curve: DriveMotion.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              decoration: BoxDecoration(
+                color: active ? activeColor : DrivePalette.surfaceHigh,
+                border: Border.all(
                   color: active
-                      ? activeInk
+                      ? (activeBorderColor ?? activeInk)
                       : known
-                      ? DrivePalette.slateMuted
+                      ? DrivePalette.pitWhite.withValues(alpha: 0.45)
                       : DrivePalette.gunmetal,
+                  width: active ? 1.5 : 1,
                 ),
+                borderRadius: BorderRadius.circular(999),
               ),
-              const SizedBox(width: 5),
-              Text(
-                text,
-                style: TextStyle(
-                  color: active
-                      ? activeInk
-                      : known
-                      ? DrivePalette.pitWhite
-                      : DrivePalette.slateMuted,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.7,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: active
+                          ? activeInk
+                          : known
+                          ? DrivePalette.slateMuted
+                          : DrivePalette.gunmetal,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    text,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: active
+                          ? activeInk
+                          : known
+                          ? DrivePalette.pitWhite
+                          : DrivePalette.slateMuted,
+                      fontSize: narrow
+                          ? 6.5
+                          : medium
+                          ? 7.5
+                          : 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: narrow
+                          ? 0
+                          : medium
+                          ? 0.2
+                          : 0.7,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

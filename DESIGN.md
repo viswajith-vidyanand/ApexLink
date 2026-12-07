@@ -163,7 +163,7 @@ Every state communicates through explicit text labels, LED pips, border weight, 
 
 Zero decorative neon drop shadows, zero frosted blur clutter—visual hierarchy is built cleanly from stepped luminance wells (`#000000` sunken wells < `#050505` canvas < `#0C0B0C` instrument cards < `#1A1718` raised tiles) and `1px–2px` stroke shifts on focus or pointer hold.
 
-- **Mobile Landscape Cockpit:** Slim `42–48px` top bar (`Link`, `Settings`, `Race Lock`, `PAUSE`, connection status, sliding `GYRO | WHEEL | BUTTONS` track), 3-column swappable main deck (`31%` Steering / `38%` Telemetry / `31%` Pedals), and `42–48px` bottom customizable Xbox action strip.
+- **Mobile Landscape Cockpit:** Slim `42–48px` top bar (back/link, `LAN` status pill, `Settings`, `Race Lock`, `PAUSE`, centered `ApexLink · FH6` identity, pill `GYRO | WHEEL | BUTTONS` track), mode-adaptive main deck matching the Stitch grid (gyro: Brake `2` / Telemetry `8` / Throttle `2`; wheel & buttons: Steering `4` / Telemetry `4` / Brake `2` / Throttle `2`), and a `42–48px` grouped action footer (primary pair, utility well, primary pair).
 - **Windows Bridge (`820x590`, min `740x540`):** Matching wheel emblem header + `IP ... · COPY` chip + `HUD CAPTURE` toggle, compact connection strip, twin live FH6 & Xbox 360 instrument cards, `220ms` slide-over capture drawer, and collapsible `LOG ▾` drawer.
 
 ## Shapes & Motion

@@ -61,7 +61,7 @@ class _DeckDialogState extends State<_DeckDialog> {
   }
 
   void _addSlot() {
-    if (_slots.length >= 6) return;
+    if (_slots.length >= 8) return;
     final used = _slots.map((s) => s.button).toSet();
     final candidate = XboxButton.values.firstWhere(
       (b) => !used.contains(b),
@@ -228,7 +228,7 @@ class _DeckDialogState extends State<_DeckDialog> {
                         onRemoveSlot: _slots.length > 2
                             ? (index) => setState(() => _slots.removeAt(index))
                             : null,
-                        onAddSlot: _slots.length < 6 ? _addSlot : null,
+                        onAddSlot: _slots.length < 8 ? _addSlot : null,
                       )
                     : _FullPadGrid(
                         heldButtons: _heldButtons,
