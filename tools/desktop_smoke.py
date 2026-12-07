@@ -71,21 +71,13 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
 
         cap_mode = capture_window(window, ARTIFACTS / "desktop-bridge-stopped.png")
 
-        # Expand the collapsible log drawer and confirm log area opens cleanly.
-        log_toggle = window.child_window(auto_id="LogToggleButton")
-        press_button(log_toggle)
-        log_box = window.child_window(auto_id="LogBox")
-        wait_until(
-            lambda: (log_box.rectangle().bottom - log_box.rectangle().top) >= 80,
-            timeout=5,
-            error_message="Collapsible LogBox did not expand cleanly.",
-        )
-
-        # Open HUD capture drawer, run crop test, and close drawer.
+        # Open slide-over Calibration & Settings drawer (PhoneIpBox, HUD capture, LogBox).
         capture_toggle = window.child_window(auto_id="CaptureToggleButton")
         press_button(capture_toggle)
         test_capture = window.child_window(auto_id="TestCaptureButton")
-        wait_until(lambda: test_capture.exists(), timeout=5, error_message="Capture drawer did not open.")
+        wait_until(lambda: test_capture.exists(), timeout=5, error_message="Calibration drawer did not open.")
+
+        log_box = window.child_window(auto_id="LogBox")
         press_button(test_capture)
         wait_until(
             lambda: "Capture test" in log_box.window_text(),
@@ -93,14 +85,12 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
             error_message="Capture test did not log a result.",
         )
         capture_window(window, ARTIFACTS / "desktop-bridge-capture.png")
-        close_capture = window.child_window(auto_id="CloseCaptureDrawerButton")
-        press_button(close_capture)
-
-        # Collapse log back to keep default minimalist view for running screenshot.
-        press_button(log_toggle)
 
         phone_box = window.child_window(auto_id="PhoneIpBox")
         phone_box.set_edit_text("not-an-ip")
+        close_capture = window.child_window(auto_id="CloseCaptureDrawerButton")
+        press_button(close_capture)
+
         start = window.child_window(auto_id="StartStopButton")
         press_button(start)
         validation = window.child_window(auto_id="ValidationText")
@@ -110,7 +100,12 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
             error_message="Validation message did not appear for invalid IP.",
         )
 
+        # Restore valid IP inside drawer and start bridge.
+        press_button(capture_toggle)
+        wait_until(lambda: phone_box.exists(), timeout=5, error_message="Drawer failed to reopen.")
         phone_box.set_edit_text("127.0.0.1")
+        press_button(close_capture)
+
         press_button(start)
         status = window.child_window(auto_id="StatusText")
         wait_until(
@@ -119,19 +114,36 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
             timeout=15,
             error_message="Bridge did not enter its running/listening state.",
         )
+
+        # Open drawer briefly to verify live startup log inside LogBox, then close for running snapshot.
+        press_button(capture_toggle)
+        wait_until(lambda: log_box.exists(), timeout=5, error_message="Drawer failed to reopen for log verification.")
         wait_until(
             lambda: "Virtual Xbox 360 controller ready." in log_box.window_text(),
             timeout=10,
             error_message="Virtual controller startup was not observed in the session log.",
         )
-        try:
-            window.child_window(auto_id="MainScroll").wrapper_object().scroll_vertical(0)
-            time.sleep(0.3)
-        except Exception:
-            pass
+        press_button(close_capture)
+        time.sleep(0.35)
         capture_window(window, ARTIFACTS / "desktop-bridge-running.png")
 
-        press_button(start)
+        # Verify Pause/Resume and Stop controls.
+        pause = window.child_window(auto_id="PauseResumeButton")
+        press_button(pause)
+        wait_until(
+            lambda: status.window_text() == "PAUSED",
+            timeout=5,
+            error_message="Bridge did not enter PAUSED state.",
+        )
+        press_button(pause)
+        wait_until(
+            lambda: status.window_text() in ("Listening", "Connected"),
+            timeout=5,
+            error_message="Bridge did not resume cleanly.",
+        )
+
+        stop = window.child_window(auto_id="StopButton")
+        press_button(stop)
         wait_until(
             lambda: status.window_text() == "STOPPED",
             timeout=15,
@@ -139,8 +151,8 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
         )
 
         print(
-            f"PASS: minimalist desktop bridge opened (capture={cap_mode}), "
-            "log & HUD drawers animated, validation verified, bridge started and stopped cleanly."
+            f"PASS: minimalist Stitch v3 bridge opened (capture={cap_mode}), "
+            "drawer/calibration animated, validation verified, Connect/Pause/Resume/Stop tested cleanly."
         )
     finally:
         try:

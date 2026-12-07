@@ -26,39 +26,28 @@ public partial class MainWindow : Window
     private const string ViGEmBusReleaseUrl = "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0";
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaCaptionColor = 35;
-    private const int RevLedCount = 12;
 
     private static readonly Duration FastEaseDuration = TimeSpan.FromMilliseconds(160);
     private static readonly Duration DrawerDuration = TimeSpan.FromMilliseconds(220);
-
-    private static readonly Color LedUnlitColor = Color.FromRgb(0x24, 0x20, 0x22);
-    private static readonly Color ThrottleGreenColor = Color.FromRgb(0x1C, 0xE8, 0x8A);
-    private static readonly Color CautionAmberColor = Color.FromRgb(0xFF, 0xB8, 0x00);
-    private static readonly Color BrakeRedColor = Color.FromRgb(0xFF, 0x3B, 0x4E);
 
     private CancellationTokenSource? sessionCancellation;
     private Task? sessionTask;
     private List<string> laptopAddresses = [];
     private int selectedIpIndex;
-    private bool logExpanded;
     private bool captureDrawerOpen;
     private bool closingAfterStop;
     private bool useUniversalProfile;
     private bool wasPaired;
-    private string? lastGear;
     private string lastDisplayedTitle = string.Empty;
     private DispatcherTimer? copyResetTimer;
     private DispatcherTimer? qrRefreshTimer;
-    private DispatcherTimer? bootSweepTimer;
-    private int bootSweepStep;
     private Storyboard? qrPulseStoryboard;
     private Storyboard? statusPulseStoryboard;
-    private readonly List<Border> revLeds = [];
+    private Storyboard? spinnerStoryboard;
 
     public MainWindow()
     {
         InitializeComponent();
-        BuildRevLedBar();
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -67,23 +56,6 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         TryApplyDarkWindowChrome();
-    }
-
-    private void BuildRevLedBar()
-    {
-        RevLedPanel.Children.Clear();
-        revLeds.Clear();
-        for (var i = 0; i < RevLedCount; i++)
-        {
-            var cell = new Border
-            {
-                Background = new SolidColorBrush(LedUnlitColor),
-                CornerRadius = new CornerRadius(5),
-                Margin = new Thickness(i == 0 ? 0 : 1.5, 0, i == RevLedCount - 1 ? 0 : 1.5, 0),
-            };
-            revLeds.Add(cell);
-            RevLedPanel.Children.Add(cell);
-        }
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -117,30 +89,31 @@ public partial class MainWindow : Window
         LightsXBox.Text = saved.LightsPixelX.ToString();
         LightsYBox.Text = saved.LightsPixelY.ToString();
         RefreshPairQrThumb();
-        RenderDeviceTitle("Awaiting Phone", isConnected: false, animate: true);
-        StartQrPulse();
+        RenderDeviceTitle("No Device Linked", animate: false);
 
         if (!IsViGEmBusInstalled())
         {
             HeaderSubText.Text = "WIN · VIGEMBUS MISSING";
-            VirtualOutputDetail.Text = "ViGEmBus missing";
+            VirtualOutputDetail.Text = "MISSING";
+            VirtualOutputDetail.Foreground = (Brush)FindResource("Amber");
             VirtualOutputDot.Fill = (Brush)FindResource("Amber");
             ShowValidation(
                 "ViGEmBus driver not detected — install once so Windows sees a virtual Xbox 360 gamepad.",
                 offerViGEmBusLink: true,
                 warning: true);
-            Log("ViGEmBus driver missing. Install it from GET VIGEMBUS or the Windows Setup installer.");
+            Log("ViGEmBus driver missing. Install it from Get ViGEmBus or the Windows Setup installer.");
         }
         else
         {
             HeaderSubText.Text = "WIN · VIGEMBUS V1.22";
-            VirtualOutputDetail.Text = "Xbox 360 #1 Ready";
+            VirtualOutputDetail.Text = "READY";
+            VirtualOutputDetail.Foreground = (Brush)FindResource("Route");
             VirtualOutputDot.Fill = (Brush)FindResource("Route");
-            Log("Ready · Match Session PIN & start.");
+            Log("Ready. Scan the QR card with ApexLink mobile or press Connect.");
         }
 
         ApplyProfileSelection();
-        ScheduleSnapshot("desktop-bridge-stopped.png", 680);
+        TrySaveDiagnosticSnapshot("desktop-bridge-stopped.png");
     }
 
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
@@ -152,15 +125,13 @@ public partial class MainWindow : Window
     private void CloseWindow_Click(object sender, RoutedEventArgs e) =>
         Close();
 
-    private void RenderDeviceTitle(string title, bool isConnected, bool animate)
+    private void OpenSettingsPin_MouseDown(object sender, MouseButtonEventArgs e) =>
+        SetCaptureDrawer(true);
+
+    private void RenderDeviceTitle(string title, bool animate)
     {
         if (string.Equals(title, lastDisplayedTitle, StringComparison.Ordinal) && DeviceNamePanel.Children.Count > 0)
         {
-            var sameBrush = (Brush)FindResource(isConnected ? "Ink" : "Ink");
-            foreach (var child in DeviceNamePanel.Children.OfType<TextBlock>())
-            {
-                child.Foreground = sameBrush;
-            }
             return;
         }
 
@@ -181,7 +152,7 @@ public partial class MainWindow : Window
             var letter = new TextBlock
             {
                 Text = ch == ' ' ? "\u00A0" : ch.ToString(),
-                FontSize = 34,
+                FontSize = 30,
                 FontWeight = FontWeights.Bold,
                 Foreground = ink,
                 RenderTransformOrigin = new Point(0.5, 0.5),
@@ -192,8 +163,8 @@ public partial class MainWindow : Window
 
             if (animate)
             {
-                var delay = TimeSpan.FromMilliseconds(index * 18);
-                var duration = TimeSpan.FromMilliseconds(240);
+                var delay = TimeSpan.FromMilliseconds(index * 28);
+                var duration = TimeSpan.FromMilliseconds(280);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
                 var opacityAnim = new DoubleAnimation(0, 1, duration)
@@ -225,16 +196,16 @@ public partial class MainWindow : Window
     private void StartQrPulse()
     {
         qrPulseStoryboard?.Stop(this);
-        QrPulseRing.Opacity = 0.65;
-        QrPulseScale.ScaleX = 0.94;
-        QrPulseScale.ScaleY = 0.94;
+        QrPulseRing.Opacity = 0.6;
+        QrPulseScale.ScaleX = 0.95;
+        QrPulseScale.ScaleY = 0.95;
 
         var duration = TimeSpan.FromSeconds(2.0);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        var sx = new DoubleAnimation(0.94, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var sy = new DoubleAnimation(0.94, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var op = new DoubleAnimation(0.65, 0.0, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var sx = new DoubleAnimation(0.95, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var sy = new DoubleAnimation(0.95, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var op = new DoubleAnimation(0.6, 0.0, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
 
         Storyboard.SetTarget(sx, QrPulseRing);
         Storyboard.SetTargetProperty(sx, new PropertyPath("(UIElement.RenderTransform).(ScaleTransform.ScaleX)"));
@@ -286,11 +257,31 @@ public partial class MainWindow : Window
         StatusPulseRing.Opacity = 0;
     }
 
+    private void StartSpinner()
+    {
+        spinnerStoryboard?.Stop(this);
+        var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(750))
+        {
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        Storyboard.SetTarget(spin, ConnGlyphHost);
+        Storyboard.SetTargetProperty(spin, new PropertyPath("(UIElement.RenderTransform).(RotateTransform.Angle)"));
+        spinnerStoryboard = new Storyboard();
+        spinnerStoryboard.Children.Add(spin);
+        spinnerStoryboard.Begin(this, isControllable: true);
+    }
+
+    private void StopSpinner()
+    {
+        spinnerStoryboard?.Stop(this);
+        ConnSpinnerRotate.Angle = 0;
+    }
+
     private void PlaySuccessPop()
     {
-        var ease = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut };
-        var sx = new DoubleAnimation(0.92, 1.0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease };
-        var sy = new DoubleAnimation(0.92, 1.0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease };
+        var ease = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut };
+        var sx = new DoubleAnimation(0.88, 1.0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease };
+        var sy = new DoubleAnimation(0.88, 1.0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease };
         StartStopScale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
         StartStopScale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
     }
@@ -346,8 +337,9 @@ public partial class MainWindow : Window
     private void UpdateLaptopIpPill()
     {
         var ip = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
-        LaptopIpText.Text = $"IP {ip}";
-        HostEndpointText.Text = $"{ip}:20128";
+        LaptopIpText.Text = $"{ip}:20128";
+        DrawerAdapterText.Text = $"Host: {ip}:20128";
+        HeroRateText.Text = $"   {ip} · 60 Hz";
     }
 
     private void CycleIp_Click(object sender, RoutedEventArgs e)
@@ -369,15 +361,13 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(address);
-            CopyHintText.Text = " · COPIED";
-            CopyHintText.Foreground = (Brush)FindResource("Route");
+            CopyHintText.Text = "COPIED";
             copyResetTimer?.Stop();
             copyResetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             copyResetTimer.Tick += (_, _) =>
             {
                 copyResetTimer?.Stop();
-                CopyHintText.Text = " · COPY";
-                CopyHintText.Foreground = (Brush)FindResource("Muted");
+                CopyHintText.Text = string.Empty;
             };
             copyResetTimer.Start();
             Log($"Copied laptop IPv4 {address}.");
@@ -385,21 +375,6 @@ public partial class MainWindow : Window
         catch (ExternalException ex)
         {
             Log($"Clipboard unavailable ({ex.Message}); laptop IPv4 is {address}.");
-        }
-    }
-
-    private void TogglePair_Click(object sender, RoutedEventArgs e)
-    {
-        if (PairOverlay.Visibility == Visibility.Visible)
-        {
-            PairOverlay.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        RefreshPairQr();
-        if (PairQrImage.Source is not null)
-        {
-            PairOverlay.Visibility = Visibility.Visible;
         }
     }
 
@@ -471,37 +446,31 @@ public partial class MainWindow : Window
     {
         useUniversalProfile = true;
         ApplyProfileSelection();
-        Log("Active profile: Universal PC & Browser (standard Xbox 360 XInput).");
+        Log("Active profile: PC & Browser (standard Xbox 360 XInput).");
     }
 
     private void ApplyProfileSelection()
     {
         var elevated = (Brush)FindResource("Elevated");
-        var hairline = (Brush)FindResource("Hairline");
+        var raised = (Brush)FindResource("Raised");
         var crimson = (Brush)FindResource("CriticalBright");
         var route = (Brush)FindResource("Route");
         var muted = (Brush)FindResource("Muted");
         var ink = (Brush)FindResource("Ink");
+        var subtleBorder = new SolidColorBrush(Color.FromArgb(0x80, 0x2B, 0x26, 0x28));
 
-        ProfileFh6Button.Background = useUniversalProfile ? Brushes.Transparent : elevated;
-        ProfileFh6Button.BorderBrush = useUniversalProfile ? hairline : crimson;
+        ProfileFh6Button.Background = useUniversalProfile ? raised : elevated;
+        ProfileFh6Button.BorderBrush = useUniversalProfile ? subtleBorder : crimson;
         ProfileFh6Button.Foreground = useUniversalProfile ? muted : ink;
-        ProfileFh6Mark.Text = useUniversalProfile ? "○" : "●";
+        ProfileFh6Mark.Text = useUniversalProfile ? "○" : "✓";
         ProfileFh6Mark.Foreground = useUniversalProfile ? muted : crimson;
 
-        ProfileUniversalButton.Background = useUniversalProfile ? elevated : Brushes.Transparent;
-        ProfileUniversalButton.BorderBrush = useUniversalProfile ? route : hairline;
+        ProfileUniversalButton.Background = useUniversalProfile ? elevated : raised;
+        ProfileUniversalButton.BorderBrush = useUniversalProfile ? route : subtleBorder;
         ProfileUniversalButton.Foreground = useUniversalProfile ? ink : muted;
-        ProfileUniversalMark.Text = useUniversalProfile ? "●" : "○";
+        ProfileUniversalMark.Text = useUniversalProfile ? "✓" : "○";
         ProfileUniversalMark.Foreground = useUniversalProfile ? route : muted;
-
-        Fh6GuideText.Text = useUniversalProfile
-            ? "XInput ready for Assetto Corsa, LibreCorsa & PC games"
-            : "FH6 Data Out: 127.0.0.1 : 20127";
     }
-
-    private void Calibrate_Click(object sender, RoutedEventArgs e) =>
-        SetCaptureDrawer(true);
 
     private void TestRumble_Click(object sender, RoutedEventArgs e)
     {
@@ -550,7 +519,7 @@ public partial class MainWindow : Window
             CaptureOverlay.Visibility = Visibility.Visible;
         }
 
-        var slide = new DoubleAnimation(open ? 0 : 340, DrawerDuration) { EasingFunction = ease };
+        var slide = new DoubleAnimation(open ? 0 : 380, DrawerDuration) { EasingFunction = ease };
         var fade = new DoubleAnimation(open ? 1 : 0, DrawerDuration) { EasingFunction = ease };
         if (!open)
         {
@@ -569,17 +538,6 @@ public partial class MainWindow : Window
         {
             ScheduleSnapshot("desktop-bridge-capture.png", 260);
         }
-    }
-
-    private void ToggleLogDrawer_Click(object sender, RoutedEventArgs e)
-    {
-        logExpanded = !logExpanded;
-        LogToggleButton.Content = logExpanded ? "LOG ▴" : "LOG ▾";
-        var anim = new DoubleAnimation(logExpanded ? 132 : 0, DrawerDuration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        LogPanel.BeginAnimation(HeightProperty, anim);
     }
 
     private void TestCapture_Click(object sender, RoutedEventArgs e)
@@ -622,21 +580,39 @@ public partial class MainWindow : Window
 
     private void UpdatePauseButtonVisual(bool paused)
     {
-        PauseResumeButton.Content = paused ? "Resume" : "Pause";
+        PauseResumeLabel.Text = paused ? "RESUME" : "PAUSE";
+        PauseIconPath.Data = Geometry.Parse(paused ? "M 2,1 L 9,5 L 2,9 Z" : "M 2,1 L 2,9 M 7,1 L 7,9");
         PauseResumeButton.Background = (Brush)FindResource(paused ? "AmberContainer" : "Elevated");
         PauseResumeButton.BorderBrush = (Brush)FindResource(paused ? "Amber" : "Hairline");
-        PauseResumeButton.Foreground = (Brush)FindResource(paused ? "Amber" : "Ink");
+        PauseResumeButton.Foreground = (Brush)FindResource(paused ? "AmberSoftInk" : "Ink");
 
         if (paused)
         {
-            StatusText.Text = "Paused";
-            StatusText.Foreground = (Brush)FindResource("Amber");
+            StopStatusPulse();
+            StopQrPulse();
+            StatusText.Text = "PAUSED";
+            StatusText.Foreground = (Brush)FindResource("AmberSoftInk");
             StatusDot.Fill = (Brush)FindResource("Amber");
+            AnimateBrushColor(StatusBadge, "AmberContainer");
+            StatusBadge.BorderBrush = (Brush)FindResource("Amber");
             HeroEyebrowText.Text = "STREAM PAUSED";
             HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-            HeroEyebrowDot.Fill = (Brush)FindResource("Amber");
-            DriverStateBadge.Text = "PAUSED";
-            DriverStateBadge.Foreground = (Brush)FindResource("Amber");
+            DeviceDetailText.Text = "Input forwarding is paused. Click Resume to continue driving.";
+        }
+        else if (sessionTask is { IsCompleted: false })
+        {
+            StartStatusPulse();
+            StartQrPulse();
+            StatusText.Text = wasPaired ? "Connected" : "Listening";
+            StatusText.Foreground = (Brush)FindResource("RouteSoftInk");
+            StatusDot.Fill = (Brush)FindResource("Route");
+            AnimateBrushColor(StatusBadge, "RouteDeep");
+            StatusBadge.BorderBrush = (Brush)FindResource("Route");
+            HeroEyebrowText.Text = wasPaired ? "DEVICE LINKED" : "HANDSHAKING";
+            HeroEyebrowText.Foreground = (Brush)FindResource(wasPaired ? "Route" : "Amber");
+            DeviceDetailText.Text = wasPaired
+                ? "Streaming steering and pedal axes directly to Virtual Xbox 360 #1."
+                : "Verifying LAN endpoint and initializing ViGEmBus controller.";
         }
     }
 
@@ -644,14 +620,35 @@ public partial class MainWindow : Window
     {
         if (sessionTask is { IsCompleted: false })
         {
-            StopBootSweep();
-            StartStopButton.IsEnabled = false;
-            sessionCancellation?.Cancel();
-            StatusText.Text = "STOPPING";
-            Log("Stopping; neutralizing controller input.");
+            // When running & paired cleanly, re-trigger letter-by-letter reveal just like code.html line 490
+            if (wasPaired)
+            {
+                var current = lastDisplayedTitle;
+                lastDisplayedTitle = string.Empty;
+                RenderDeviceTitle(current, animate: true);
+            }
             return;
         }
 
+        StartSession();
+    }
+
+    private void Stop_Click(object sender, RoutedEventArgs e) =>
+        RequestStop();
+
+    private void RequestStop()
+    {
+        if (sessionTask is not { IsCompleted: false }) return;
+        StartStopButton.IsEnabled = false;
+        StopButton.IsEnabled = false;
+        PauseResumeButton.IsEnabled = false;
+        sessionCancellation?.Cancel();
+        StatusText.Text = "STOPPING";
+        Log("Stopping; neutralizing controller input.");
+    }
+
+    private void StartSession()
+    {
         if (!DriveConnectionSettings.TryCreate(
                 PhoneIpBox.Text,
                 SessionBox.Text,
@@ -674,7 +671,6 @@ public partial class MainWindow : Window
         wasPaired = false;
         sessionCancellation = new CancellationTokenSource();
         SetRunning(true);
-        StartBootSweep();
         Log($"Starting bridge for phone {settings!.PhoneIp} on session {settings.SessionId}.");
 
         Func<uint, uint, byte[]?>? captureCallback = captureSettings!.Enabled
@@ -690,38 +686,6 @@ public partial class MainWindow : Window
             UpdateLiveSnapshot,
             captureCallback));
         _ = ObserveSessionAsync(sessionTask, cancellation);
-    }
-
-    private void StartBootSweep()
-    {
-        StopBootSweep();
-        bootSweepStep = 0;
-        bootSweepTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
-        bootSweepTimer.Tick += (_, _) =>
-        {
-            bootSweepStep += 2;
-            if (bootSweepStep <= RevLedCount)
-            {
-                SetRevLedRatio(bootSweepStep / (double)RevLedCount);
-            }
-            else if (bootSweepStep <= RevLedCount + 8)
-            {
-                var down = (RevLedCount + 8 - bootSweepStep) / 8.0;
-                SetRevLedRatio(down);
-            }
-            else
-            {
-                SetRevLedRatio(0);
-                StopBootSweep();
-            }
-        };
-        bootSweepTimer.Start();
-    }
-
-    private void StopBootSweep()
-    {
-        bootSweepTimer?.Stop();
-        bootSweepTimer = null;
     }
 
     private void ShowValidation(string? message, bool offerViGEmBusLink = false, bool warning = false)
@@ -778,54 +742,49 @@ public partial class MainWindow : Window
         }
 
         var paused = DriveSessionRunner.IsPaused;
-        DriverStateBadge.Text = paused ? "PAUSED" : snapshot.ControlsNeutral ? "NEUTRAL" : "ACTIVE";
-        DriverStateBadge.Foreground = (Brush)FindResource(paused ? "Amber" : snapshot.ControlsNeutral ? "Route" : "Amber");
-
-        SteerPctText.Text = $"{snapshot.Steering * 100:+0;-0;0}%";
-        var halfTrack = Math.Max(0, (SteerIndicator.Parent as FrameworkElement)?.ActualWidth / 2 - 12 ?? 80);
-        AnimateTranslate(SteerTranslate, snapshot.Steering * halfTrack);
-
-        ThrottlePctText.Text = $"{snapshot.Throttle * 100:0}%";
-        BrakePctText.Text = $"{snapshot.Brake * 100:0}%";
-        AnimateWidth(ThrottleFill, ThrottleTrack.ActualWidth * Math.Clamp(snapshot.Throttle, 0, 1));
-        AnimateWidth(BrakeFill, BrakeTrack.ActualWidth * Math.Clamp(snapshot.Brake, 0, 1));
-
-        PacketStatsText.Text = $"{snapshot.ControlPacketsAccepted} pkts · {snapshot.MapFramesSent} maps";
+        LiveStatsSummary.Text =
+            $"Steer {snapshot.Steering * 100:+0;-0;0}% · Brake {snapshot.Brake * 100:0}% · Throttle {snapshot.Throttle * 100:0}% · {snapshot.ControlPacketsAccepted} pkts";
 
         var paired = !string.IsNullOrWhiteSpace(snapshot.PairedPhoneAddress);
         if (paired)
         {
-            RenderDeviceTitle($"Phone · {snapshot.PairedPhoneAddress}", isConnected: true, animate: !wasPaired);
+            RenderDeviceTitle($"Phone · {snapshot.PairedPhoneAddress}", animate: !wasPaired);
+            HeroRateText.Text = $"   {snapshot.PairedPhoneAddress} · 60 Hz";
+
             if (!wasPaired)
             {
                 wasPaired = true;
+                StopSpinner();
+                ConnGlyphPath.Visibility = Visibility.Visible;
+                ConnLinkPath.Visibility = Visibility.Collapsed;
+                StartStopLabel.Text = "CONNECTED";
+                AnimateBrushColorButton(StartStopButton, "Route");
+                StartStopButton.Foreground = (Brush)FindResource("OnRoute");
                 PlaySuccessPop();
-                StopQrPulse();
+                AnimateBrushColor(StatusBadge, "RouteDeep");
+                StatusBadge.BorderBrush = (Brush)FindResource("Route");
+                StatusDot.Fill = (Brush)FindResource("Route");
+                StatusText.Foreground = (Brush)FindResource("RouteSoftInk");
+                StartQrPulse();
             }
 
-            DeviceDetailText.Text = $"Session {SessionBox.Text.Trim()} · {FormatAge(snapshot.ControlAgeSeconds)} · {snapshot.ControlPacketsAccepted:N0} pkts";
             if (!paused)
             {
                 StatusText.Text = $"Connected · {FormatAge(snapshot.ControlAgeSeconds)}";
-                StatusText.Foreground = (Brush)FindResource("Route");
-                StatusDot.Fill = (Brush)FindResource("Route");
                 HeroEyebrowText.Text = "DEVICE LINKED";
                 HeroEyebrowText.Foreground = (Brush)FindResource("Route");
-                HeroEyebrowDot.Fill = (Brush)FindResource("Route");
+                DeviceDetailText.Text = "Streaming steering and pedal axes directly to Virtual Xbox 360 #1.";
             }
         }
         else
         {
-            RenderDeviceTitle("Listening for Phone…", isConnected: false, animate: false);
-            DeviceDetailText.Text = "Point the ApexLink phone scanner at the QR card to pair.";
+            RenderDeviceTitle("Waiting for device...", animate: false);
             if (!paused)
             {
                 StatusText.Text = "Listening";
-                StatusText.Foreground = (Brush)FindResource("Route");
-                StatusDot.Fill = (Brush)FindResource("Route");
                 HeroEyebrowText.Text = "HANDSHAKING";
                 HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-                HeroEyebrowDot.Fill = (Brush)FindResource("Amber");
+                DeviceDetailText.Text = "Verifying LAN endpoint and initializing ViGEmBus controller.";
             }
         }
 
@@ -840,147 +799,15 @@ public partial class MainWindow : Window
             snapshot.TelemetryState == Fh6TelemetryFreshness.Live
                 ? "Route"
                 : snapshot.TelemetryPacketsReceived > 0 ? "Amber" : "Muted");
-        GameDetailText.Text = snapshot.TelemetryPacketsReceived > 0
-            ? $" · {snapshot.TelemetryPacketsReceived:N0} pkts"
-            : " · Waiting";
-
-        var steerHalfWidth = Math.Max(0, SteerTrack.ActualWidth / 2 - 2);
-        SteerFill.HorizontalAlignment = snapshot.Steering >= 0
-            ? HorizontalAlignment.Right
-            : HorizontalAlignment.Left;
-        AnimateWidth(SteerFill, steerHalfWidth * Math.Abs(snapshot.Steering));
-
-        SetMappedActive(MapHandbrake, (snapshot.Buttons & 0x1000) != 0, "Ink");
-        SetMappedActive(MapShiftDown, (snapshot.Buttons & 0x4000) != 0, "Ink");
-        SetMappedActive(MapShiftUp, (snapshot.Buttons & 0x2000) != 0, "Ink");
-        SetMappedActive(MapRewind, (snapshot.Buttons & 0x8000) != 0, "Amber", "AmberContainer");
-
-        var live = snapshot.TelemetryState == Fh6TelemetryFreshness.Live;
-        TelemetryStateText.Text = snapshot.TelemetryState switch
-        {
-            Fh6TelemetryFreshness.Live => "LIVE",
-            Fh6TelemetryFreshness.NotRacingOrPaused => "PAUSED",
-            Fh6TelemetryFreshness.Stale => "STALE",
-            _ => "WAITING",
-        };
-        TelemetryStateText.Foreground = (Brush)FindResource(live ? "Route" : "Amber");
-
-        if (live && snapshot.Rpm is { } rpm)
-        {
-            StopBootSweep();
-            var ratio = Math.Clamp(rpm / 8000.0, 0, 1);
-            SetRevLedRatio(ratio);
-
-            RpmText.Text = $"{rpm:N0} RPM";
-            RpmText.Foreground = (Brush)FindResource("Ink");
-            var gear = snapshot.Gear;
-            if (gear != lastGear && gear is not null)
-            {
-                lastGear = gear;
-                AnimateGearPop();
-            }
-            GearText.Text = gear ?? "—";
-            GearText.FontSize = gear is null ? 24 : 52;
-            GearText.LineHeight = gear is null ? 24 : 52;
-            GearText.FontWeight = gear is null ? FontWeights.SemiBold : FontWeights.ExtraBold;
-            GearText.Foreground = (Brush)FindResource(gear is null ? "Muted" : "CriticalBright");
-            GearUnderline.Background = (Brush)FindResource(gear is null ? "Hairline" : ratio >= 0.8 ? "CriticalBright" : "Route");
-
-            SpeedText.Text = snapshot.SpeedKph is { } kph ? $"{kph:0}" : "—";
-            SpeedText.FontSize = snapshot.SpeedKph is null ? 20 : 30;
-            SpeedText.FontWeight = snapshot.SpeedKph is null ? FontWeights.SemiBold : FontWeights.Bold;
-            SpeedText.Foreground = (Brush)FindResource(snapshot.SpeedKph is null ? "Muted" : "Ink");
-        }
-        else if (bootSweepTimer is null)
-        {
-            SetRevLedRatio(0);
-            RpmText.Text = "— RPM";
-            RpmText.Foreground = (Brush)FindResource("Muted");
-            lastGear = null;
-            GearText.Text = "—";
-            GearText.FontSize = 24;
-            GearText.LineHeight = 24;
-            GearText.FontWeight = FontWeights.SemiBold;
-            GearText.Foreground = (Brush)FindResource("Muted");
-            GearUnderline.Background = (Brush)FindResource("Hairline");
-            SpeedText.Text = "—";
-            SpeedText.FontSize = 20;
-            SpeedText.FontWeight = FontWeights.SemiBold;
-            SpeedText.Foreground = (Brush)FindResource("Muted");
-        }
-    }
-
-    private void SetRevLedRatio(double ratio)
-    {
-        var clamped = Math.Clamp(ratio, 0, 1);
-        var exactLit = clamped * RevLedCount;
-        for (var i = 0; i < revLeds.Count; i++)
-        {
-            var litColor = i >= 8
-                ? BrakeRedColor
-                : i >= 5
-                    ? CautionAmberColor
-                    : ThrottleGreenColor;
-            var factor = Math.Clamp(exactLit - i, 0, 1);
-            var target = LerpColor(LedUnlitColor, litColor, factor);
-            if (revLeds[i].Background is SolidColorBrush brush)
-            {
-                brush.Color = target;
-            }
-        }
-    }
-
-    private void SetMappedActive(
-        Border card,
-        bool active,
-        string activeBorderKey,
-        string activeBackgroundKey = "Elevated")
-    {
-        card.Background = (Brush)FindResource(active ? activeBackgroundKey : "Asphalt");
-        card.BorderBrush = (Brush)FindResource(active ? activeBorderKey : "Hairline");
+        GameDetailText.Text = $"{snapshot.TelemetryPacketsReceived:N0} pkts";
     }
 
     private static string FormatAge(double? ageSeconds) =>
         ageSeconds is null
             ? "—"
             : ageSeconds.Value < 1
-                ? $"{ageSeconds.Value * 1000:0} ms ago"
-                : $"{ageSeconds.Value:0.0} s ago";
-
-    private static Color LerpColor(Color from, Color to, double t)
-    {
-        var r = (byte)Math.Round(from.R + (to.R - from.R) * t);
-        var g = (byte)Math.Round(from.G + (to.G - from.G) * t);
-        var b = (byte)Math.Round(from.B + (to.B - from.B) * t);
-        return Color.FromRgb(r, g, b);
-    }
-
-    private void AnimateGearPop()
-    {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var sx = new DoubleAnimation(1.14, 1.0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
-        var sy = new DoubleAnimation(1.14, 1.0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
-        GearScale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
-        GearScale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
-    }
-
-    private static void AnimateWidth(FrameworkElement element, double targetWidth)
-    {
-        var anim = new DoubleAnimation(Math.Max(0, targetWidth), TimeSpan.FromMilliseconds(70))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        element.BeginAnimation(WidthProperty, anim);
-    }
-
-    private static void AnimateTranslate(TranslateTransform transform, double targetX)
-    {
-        var anim = new DoubleAnimation(targetX, TimeSpan.FromMilliseconds(55))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        transform.BeginAnimation(TranslateTransform.XProperty, anim);
-    }
+                ? $"{ageSeconds.Value * 1000:0} ms"
+                : $"{ageSeconds.Value:0.0} s";
 
     private static void AnimateBrushColor(Border target, string resourceKey)
     {
@@ -988,6 +815,22 @@ public partial class MainWindow : Window
         var current = target.Background is SolidColorBrush solid
             ? solid.Color
             : Color.FromRgb(0x0C, 0x0B, 0x0C);
+        var brush = new SolidColorBrush(current);
+        target.Background = brush;
+        brush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new ColorAnimation(destination, FastEaseDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            });
+    }
+
+    private static void AnimateBrushColorButton(Button target, string resourceKey)
+    {
+        var destination = ((SolidColorBrush)target.FindResource(resourceKey)).Color;
+        var current = target.Background is SolidColorBrush solid
+            ? solid.Color
+            : Color.FromRgb(0x1A, 0x17, 0x18);
         var brush = new SolidColorBrush(current);
         target.Background = brush;
         brush.BeginAnimation(
@@ -1012,7 +855,7 @@ public partial class MainWindow : Window
         {
             var missingDriver = exception is VigemBusNotFoundException or DllNotFoundException;
             var message = missingDriver
-                ? "ViGEmBus driver is missing or needs a reboot. Click GET VIGEMBUS to install."
+                ? "ViGEmBus driver is missing or needs a reboot. Click Get ViGEmBus to install."
                 : $"Bridge error: {exception.Message}";
             await Dispatcher.InvokeAsync(() =>
             {
@@ -1040,58 +883,59 @@ public partial class MainWindow : Window
     private void SetRunning(bool running)
     {
         StartStopButton.IsEnabled = true;
-        StartStopButton.Content = running ? "Stop Bridge" : "Start Bridge";
-        var targetBg = ((SolidColorBrush)FindResource(running ? "Elevated" : "CriticalBright")).Color;
-        var currentBg = StartStopButton.Background is SolidColorBrush s ? s.Color : targetBg;
-        var animatedButtonBrush = new SolidColorBrush(currentBg);
-        StartStopButton.Background = animatedButtonBrush;
-        animatedButtonBrush.BeginAnimation(
-            SolidColorBrush.ColorProperty,
-            new ColorAnimation(targetBg, FastEaseDuration));
-
-        StartStopButton.Foreground = (Brush)FindResource(running ? "CriticalBright" : "Ink");
-        StartStopButton.BorderBrush = running
-            ? (Brush)FindResource("CriticalBright")
-            : Brushes.Transparent;
-
-        PauseResumeButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        PauseResumeButton.IsEnabled = running;
+        StopButton.IsEnabled = running;
+        StopButton.Foreground = (Brush)FindResource(running ? "Muted" : "Muted");
         UpdatePauseButtonVisual(false);
-
-        StatusText.Text = running ? "Listening" : "STOPPED";
-        StatusText.Foreground = (Brush)FindResource(running ? "Route" : "Amber");
-        StatusDot.Fill = (Brush)FindResource(running ? "Route" : "Amber");
-        AnimateBrushColor(StatusBadge, running ? "RouteDeep" : "Raised");
-        StatusBadge.BorderBrush = (Brush)FindResource(running ? "Route" : "Hairline");
 
         if (running)
         {
+            AnimateBrushColorButton(StartStopButton, "Highest");
+            StartStopButton.Foreground = (Brush)FindResource("Ink");
+            StartStopLabel.Text = "LINKING";
+            ConnGlyphPath.Visibility = Visibility.Collapsed;
+            ConnLinkPath.Visibility = Visibility.Visible;
+            StartSpinner();
+
+            StatusText.Text = "Listening";
+            StatusText.Foreground = (Brush)FindResource("AmberSoftInk");
+            StatusDot.Fill = (Brush)FindResource("Amber");
+            AnimateBrushColor(StatusBadge, "AmberContainer");
+            StatusBadge.BorderBrush = (Brush)FindResource("Amber");
             StartStatusPulse();
             StartQrPulse();
-            RenderDeviceTitle("Listening for Phone…", isConnected: false, animate: true);
+
+            RenderDeviceTitle("Waiting for device...", animate: false);
             HeroEyebrowText.Text = "HANDSHAKING";
             HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-            HeroEyebrowDot.Fill = (Brush)FindResource("Amber");
-            PlaySuccessPop();
+            DeviceDetailText.Text = "Verifying LAN endpoint and initializing ViGEmBus controller.";
         }
         else
         {
+            wasPaired = false;
+            StopSpinner();
             StopStatusPulse();
-            StartQrPulse();
-            RenderDeviceTitle("Awaiting Phone", isConnected: false, animate: true);
+            StopQrPulse();
+
+            AnimateBrushColorButton(StartStopButton, "CriticalBright");
+            StartStopButton.Foreground = (Brush)FindResource("OnPrimary");
+            StartStopLabel.Text = "CONNECT";
+            ConnGlyphPath.Visibility = Visibility.Collapsed;
+            ConnLinkPath.Visibility = Visibility.Visible;
+
+            StatusText.Text = "STOPPED";
+            StatusText.Foreground = (Brush)FindResource("Muted");
+            StatusDot.Fill = (Brush)FindResource("Muted");
+            AnimateBrushColor(StatusBadge, "Elevated");
+            StatusBadge.BorderBrush = (Brush)FindResource("Hairline");
+
+            RenderDeviceTitle("No Device Linked", animate: false);
             HeroEyebrowText.Text = "AWAITING PHONE";
-            HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-            HeroEyebrowDot.Fill = (Brush)FindResource("Amber");
+            HeroEyebrowText.Foreground = (Brush)FindResource("Muted");
+            DeviceDetailText.Text = "Scan the QR code on the right or click Connect to pair your phone.";
+            LiveStatsSummary.Text = "Steer 0% · Brake 0% · Throttle 0% · 0 pkts";
+            UpdateLaptopIpPill();
         }
-
-        DriverStateBadge.Text = running ? "READY" : "OFFLINE";
-        DriverStateBadge.Foreground = (Brush)FindResource(running ? "Route" : "Muted");
-        DeviceDetailText.Text = running
-            ? "Scan the QR card with ApexLink mobile to link instantly."
-            : "Virtual Xbox 360 #1 ready for Forza Horizon 6, PC & browser games.";
-
-        GameNameText.Text = "Forza UDP 20127";
-        GameDot.Fill = (Brush)FindResource(running ? "Amber" : "Muted");
-        GameDetailText.Text = running ? " · Listening" : " · Waiting";
 
         PhoneIpBox.IsEnabled = !running;
         SessionBox.IsEnabled = !running;
@@ -1103,39 +947,11 @@ public partial class MainWindow : Window
         LightsSampleBox.IsEnabled = !running;
         LightsXBox.IsEnabled = !running;
         LightsYBox.IsEnabled = !running;
-
-        if (!running)
-        {
-            StopBootSweep();
-            wasPaired = false;
-            SetRevLedRatio(0);
-            lastGear = null;
-            SteerPctText.Text = "0%";
-            ThrottlePctText.Text = "0%";
-            BrakePctText.Text = "0%";
-            AnimateTranslate(SteerTranslate, 0);
-            AnimateWidth(ThrottleFill, 0);
-            AnimateWidth(BrakeFill, 0);
-            TelemetryStateText.Text = "WAITING";
-            TelemetryStateText.Foreground = (Brush)FindResource("Amber");
-            RpmText.Text = "— RPM";
-            RpmText.Foreground = (Brush)FindResource("Muted");
-            GearText.Text = "—";
-            GearText.FontSize = 24;
-            GearText.LineHeight = 24;
-            GearText.FontWeight = FontWeights.SemiBold;
-            GearText.Foreground = (Brush)FindResource("Muted");
-            GearUnderline.Background = (Brush)FindResource("Hairline");
-            SpeedText.Text = "—";
-            SpeedText.FontSize = 20;
-            SpeedText.FontWeight = FontWeights.SemiBold;
-            SpeedText.Foreground = (Brush)FindResource("Muted");
-        }
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        StopBootSweep();
+        StopSpinner();
         StopQrPulse();
         StopStatusPulse();
         if (TryReadCaptureSettings(forceEnabled: false, out var captureSettings, out _))
@@ -1148,9 +964,7 @@ public partial class MainWindow : Window
             e.Cancel = true;
             if (closingAfterStop) return;
             closingAfterStop = true;
-            StatusText.Text = "STOPPING";
-            StartStopButton.IsEnabled = false;
-            sessionCancellation?.Cancel();
+            RequestStop();
             Log("Closing after controller input is neutralized.");
         }
     }
@@ -1163,7 +977,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        LatestLogText.Text = message;
         if (LogBox.Text.Length > 0) LogBox.AppendText(Environment.NewLine);
         LogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}");
         LogBox.ScrollToEnd();

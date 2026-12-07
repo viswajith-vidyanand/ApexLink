@@ -5,11 +5,11 @@
         Icon="Assets/app.ico"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Width="1120" Height="740" MinWidth="980" MinHeight="640"
+        Width="1040" Height="560" MinWidth="920" MinHeight="500"
         Background="#000000" Foreground="#F3EFEF"
         FontFamily="pack://application:,,,/Assets/Fonts/SpaceGrotesk.ttf#Space Grotesk, Segoe UI, sans-serif">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="64"
+        <WindowChrome CaptionHeight="72"
                       ResizeBorderThickness="6"
                       GlassFrameThickness="0"
                       CornerRadius="0"
@@ -21,20 +21,21 @@
         <SolidColorBrush x:Key="Raised" Color="#0C0B0C"/>
         <SolidColorBrush x:Key="Container" Color="#121011"/>
         <SolidColorBrush x:Key="Elevated" Color="#1A1718"/>
-        <SolidColorBrush x:Key="Sunken" Color="#000000"/>
+        <SolidColorBrush x:Key="Highest" Color="#242022"/>
         <SolidColorBrush x:Key="Hairline" Color="#2B2628"/>
-        <SolidColorBrush x:Key="Route" Color="#1CE88A"/>
+        <SolidColorBrush x:Key="Route" Color="#44FD9D"/>
         <SolidColorBrush x:Key="RouteDeep" Color="#052E1A"/>
+        <SolidColorBrush x:Key="RouteSoftInk" Color="#9CFFC6"/>
         <SolidColorBrush x:Key="OnRoute" Color="#00391D"/>
         <SolidColorBrush x:Key="OnPrimary" Color="#2B0004"/>
         <SolidColorBrush x:Key="Ink" Color="#F3EFEF"/>
         <SolidColorBrush x:Key="Muted" Color="#A89F9F"/>
-        <SolidColorBrush x:Key="Amber" Color="#FFB800"/>
+        <SolidColorBrush x:Key="Amber" Color="#FFBA20"/>
         <SolidColorBrush x:Key="AmberContainer" Color="#2E2000"/>
+        <SolidColorBrush x:Key="AmberSoftInk" Color="#FFDEA8"/>
         <SolidColorBrush x:Key="Critical" Color="#FF3B4E"/>
         <SolidColorBrush x:Key="CriticalBright" Color="#FF525C"/>
         <SolidColorBrush x:Key="CriticalDeep" Color="#3D0A10"/>
-        <SolidColorBrush x:Key="StopCrimson" Color="#FF525C"/>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Ink}"/>
@@ -42,12 +43,12 @@
         </Style>
 
         <Style x:Key="MinimalInput" TargetType="TextBox">
-            <Setter Property="Background" Value="{StaticResource Sunken}"/>
+            <Setter Property="Background" Value="{StaticResource Asphalt}"/>
             <Setter Property="Foreground" Value="{StaticResource Ink}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
             <Setter Property="SelectionBrush" Value="{StaticResource Route}"/>
@@ -59,7 +60,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10">
+                                CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -79,15 +80,15 @@
 
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <Style TargetType="ScrollBar">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Width" Value="7"/>
-            <Setter Property="MinWidth" Value="7"/>
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -99,7 +100,7 @@
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border x:Name="Grip"
                                                         Background="#2B2628"
-                                                        CornerRadius="3.5"
+                                                        CornerRadius="3"
                                                         Margin="1,2"/>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
@@ -117,16 +118,17 @@
             </Setter>
         </Style>
 
-        <Style x:Key="PillButton" TargetType="Button">
+        <!-- Clean Rectangular Action Button (drawer / utility actions; NEVER oval) -->
+        <Style x:Key="RectButton" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource Ink}"/>
             <Setter Property="Background" Value="{StaticResource Elevated}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Padding" Value="16,9"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="MinHeight" Value="36"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -134,7 +136,64 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="999"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="RectScale" ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="{StaticResource Highest}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.06"/>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.06"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Border" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fixed CornerRadius (19 = height/2) produces semicircular ends matching CSS rounded-full cleanly -->
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Background" Value="{StaticResource Elevated}"/>
+            <Setter Property="BorderBrush" Value="#992B2628"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="19"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -144,15 +203,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#252123"/>
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#484144"/>
+                                <Setter TargetName="Border" Property="Background" Value="{StaticResource Highest}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.06"/>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.06"/>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.06"/>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.06"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -166,7 +224,7 @@
                                 </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Border" Property="Opacity" Value="0.45"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.4"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -174,51 +232,17 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ChromeCircleButton" TargetType="Button">
-            <Setter Property="Width" Value="30"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-            <Setter Property="Background" Value="{StaticResource Raised}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ChromeDot"
-                                Width="{TemplateBinding Width}"
-                                Height="{TemplateBinding Height}"
-                                CornerRadius="15"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChromeDot" Property="Background" Value="#252123"/>
-                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ChromeDot" Property="Opacity" Value="0.75"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <!-- Primary Connect/Connected Button (rounded-md = 12px, matches code.html line 224) -->
         <Style x:Key="PrimaryActionButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{StaticResource OnPrimary}"/>
             <Setter Property="Background" Value="{StaticResource CriticalBright}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="18,7"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="Height" Value="38"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="34"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -226,7 +250,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="999"
+                                CornerRadius="12"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -236,14 +260,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource Ink}"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.92"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.065"/>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.065"/>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.065"/>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.065"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -264,9 +288,42 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Minimal Window Chrome Circles (32x32, zero border, matching code.html lines 241-260) -->
+        <Style x:Key="ChromeCircleButton" TargetType="Button">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Background" Value="{StaticResource Raised}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ChromeDot"
+                                Width="{TemplateBinding Width}"
+                                Height="{TemplateBinding Height}"
+                                CornerRadius="16"
+                                Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChromeDot" Property="Background" Value="{StaticResource Elevated}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ChromeDot" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Border Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+    <Border Background="{StaticResource Asphalt}" BorderBrush="#552B2628" BorderThickness="1">
         <Grid x:Name="RootGrid" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform>
                 <TransformGroup>
@@ -275,44 +332,45 @@
                 </TransformGroup>
             </Grid.RenderTransform>
 
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+            <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="28,24">
+                <Grid MaxWidth="980">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-            <!-- Stitch v3 Minimalist Top Header (Custom Frameless Chrome) -->
-            <Border Grid.Row="0" Background="#050505" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1" Padding="24,14">
-                <Grid MaxWidth="1040">
-                    <DockPanel LastChildFill="False">
+                    <!-- 1. Floating Top Header (matches code.html lines 206-264) -->
+                    <DockPanel Grid.Row="0" LastChildFill="False">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border x:Name="HelmetEmblem" Background="{StaticResource CriticalBright}" CornerRadius="9" Width="38" Height="38" VerticalAlignment="Center">
-                                <Grid Width="21" Height="21" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Ellipse Stroke="#FFFFFF" StrokeThickness="2.2"/>
-                                    <Rectangle Width="16" Height="2" Fill="#FFFFFF" VerticalAlignment="Center"/>
-                                    <Rectangle Width="2" Height="8" Fill="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                            <Border x:Name="HelmetEmblem" Background="{StaticResource CriticalBright}" CornerRadius="10" Width="40" Height="40" VerticalAlignment="Center">
+                                <Grid Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse Stroke="{StaticResource OnPrimary}" StrokeThickness="2.2"/>
+                                    <Rectangle Width="16" Height="2" Fill="{StaticResource OnPrimary}" VerticalAlignment="Center"/>
+                                    <Rectangle Width="2" Height="8" Fill="{StaticResource OnPrimary}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
                                 </Grid>
                             </Border>
                             <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="ApexLink" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                <TextBlock x:Name="HeaderSubText" Text="WIN · VIGEMBUS V1.22" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                <TextBlock Text="ApexLink" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ink}" LineHeight="22"/>
+                                <TextBlock x:Name="HeaderSubText" Text="WIN · VIGEMBUS V1.22" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                             </StackPanel>
                         </StackPanel>
 
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                            <!-- Live Status Pill with concentric pulse ring -->
+                            <!-- Status Pill -->
                             <Border x:Name="StatusBadge"
-                                    Background="{StaticResource Raised}"
+                                    Background="{StaticResource Elevated}"
                                     BorderBrush="{StaticResource Hairline}"
                                     BorderThickness="1"
-                                    CornerRadius="999"
-                                    Padding="12,6"
+                                    CornerRadius="16"
+                                    Height="32"
+                                    Padding="14,0"
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Grid Width="12" Height="12" Margin="0,0,7,0">
+                                    <Grid Width="10" Height="10" Margin="0,0,8,0">
                                         <Ellipse x:Name="StatusPulseRing"
-                                                 Width="12" Height="12"
+                                                 Width="10" Height="10"
                                                  Stroke="{StaticResource Route}"
                                                  StrokeThickness="1.5"
                                                  Opacity="0"
@@ -321,21 +379,20 @@
                                                 <ScaleTransform x:Name="StatusPulseScale" ScaleX="1" ScaleY="1"/>
                                             </Ellipse.RenderTransform>
                                         </Ellipse>
-                                        <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Amber}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
                                     <TextBlock x:Name="StatusText"
                                                Text="STOPPED"
                                                FontSize="10.5"
                                                FontWeight="Bold"
-                                               Foreground="{StaticResource Amber}"
+                                               Foreground="{StaticResource Muted}"
                                                FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                 </StackPanel>
                             </Border>
 
+                            <!-- Primary Action Button (rounded-md = 12px rectangle, NOT oval) -->
                             <Button x:Name="StartStopButton"
-                                    MinWidth="128"
                                     Style="{StaticResource PrimaryActionButton}"
-                                    Content="Start Bridge"
                                     Margin="0,0,8,0"
                                     Click="StartStop_Click"
                                     WindowChrome.IsHitTestVisibleInChrome="True"
@@ -344,174 +401,230 @@
                                 <Button.RenderTransform>
                                     <ScaleTransform x:Name="StartStopScale" ScaleX="1" ScaleY="1"/>
                                 </Button.RenderTransform>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid x:Name="ConnGlyphHost" Width="15" Height="15" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5">
+                                        <Grid.RenderTransform>
+                                            <RotateTransform x:Name="ConnSpinnerRotate" Angle="0"/>
+                                        </Grid.RenderTransform>
+                                        <Path x:Name="ConnGlyphPath"
+                                              Data="M 3,8 L 6.2,11 L 12,4.5"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              Visibility="Collapsed"/>
+                                        <Path x:Name="ConnLinkPath"
+                                              Data="M 6,10 L 4,10 A 2.5,2.5 0 0 1 4,5 L 6,5 M 9,5 L 11,5 A 2.5,2.5 0 0 1 11,10 L 9,10 M 5.5,7.5 L 9.5,7.5"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.6"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"/>
+                                    </Grid>
+                                    <TextBlock x:Name="StartStopLabel"
+                                               Text="CONNECT"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               FontSize="12"
+                                               FontWeight="Bold"/>
+                                </StackPanel>
                             </Button>
 
+                            <!-- Pause / Resume Pill -->
                             <Button x:Name="PauseResumeButton"
                                     Style="{StaticResource PillButton}"
-                                    Content="Pause"
-                                    MinHeight="34"
-                                    Padding="14,7"
-                                    Margin="0,0,12,0"
-                                    Visibility="Collapsed"
+                                    IsEnabled="False"
+                                    Margin="0,0,8,0"
                                     Click="PauseResume_Click"
                                     WindowChrome.IsHitTestVisibleInChrome="True"
-                                    AutomationProperties.Name="Pause or resume virtual controller stream"/>
+                                    AutomationProperties.Name="Pause or resume stream">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path x:Name="PauseIconPath"
+                                          Data="M 2,1 L 2,9 M 7,1 L 7,9"
+                                          Width="10" Height="10"
+                                          Margin="0,0,7,0"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="2"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"/>
+                                    <TextBlock x:Name="PauseResumeLabel"
+                                               Text="PAUSE"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               FontSize="11"
+                                               FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Border Width="1" Height="20" Background="{StaticResource Hairline}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                            <!-- Stop Pill -->
+                            <Button x:Name="StopButton"
+                                    Style="{StaticResource PillButton}"
+                                    Foreground="{StaticResource Muted}"
+                                    IsEnabled="False"
+                                    Margin="0,0,10,0"
+                                    Click="Stop_Click"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
+                                    AutomationProperties.Name="Stop connection">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Rectangle Width="8" Height="8" RadiusX="1.5" RadiusY="1.5" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
+                                    <TextBlock Text="STOP"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               FontSize="11"
+                                               FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
 
+                            <!-- Custom Minimize, Expand & Close Window Chrome (code.html lines 240-262) -->
+                            <Border Width="1" Height="20" Background="#552B2628" Margin="2,0,10,0" VerticalAlignment="Center"/>
                             <Button x:Name="MinimizeButton"
                                     Style="{StaticResource ChromeCircleButton}"
                                     Click="MinimizeWindow_Click"
                                     Margin="0,0,6,0"
                                     ToolTip="Minimize"
                                     AutomationProperties.Name="Minimize window">
-                                <Path Data="M 0,4 L 10,4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+                                <Path Data="M 0,4 L 9,4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                             </Button>
                             <Button x:Name="MaximizeButton"
                                     Style="{StaticResource ChromeCircleButton}"
                                     Click="MaximizeWindow_Click"
                                     Margin="0,0,6,0"
-                                    ToolTip="Maximize or restore"
-                                    AutomationProperties.Name="Maximize or restore window">
-                                <Path Data="M 0,0 L 9,0 L 9,9 L 0,9 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"/>
+                                    ToolTip="Expand"
+                                    AutomationProperties.Name="Expand window">
+                                <Path Data="M 6,0 L 9,0 L 9,3 M 3,9 L 0,9 L 0,6 M 9,0 L 5.5,3.5 M 0,9 L 3.5,5.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                             </Button>
                             <Button x:Name="CloseButton"
                                     Style="{StaticResource ChromeCircleButton}"
                                     Click="CloseWindow_Click"
                                     ToolTip="Close"
                                     AutomationProperties.Name="Close window">
-                                <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+                                <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round"/>
                             </Button>
                         </StackPanel>
                     </DockPanel>
-                </Grid>
-            </Border>
 
-            <!-- Stitch v3 Main Stage (Hero Split + Live Axis/Telemetry Strip) -->
-            <ScrollViewer Grid.Row="1" x:Name="MainScroll" VerticalScrollBarVisibility="Auto" Padding="24,18">
-                <StackPanel MaxWidth="1040">
-                    <!-- 12-Col Hero Split: Device Reveal + Floating Pills Left | QR Pairing Card Right -->
-                    <Grid>
+                    <!-- 2. Hero Connection & QR Pairing Stage (matches code.html lines 267-342) -->
+                    <Grid Grid.Row="1" VerticalAlignment="Center" Margin="0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="7*"/>
-                            <ColumnDefinition Width="26"/>
+                            <ColumnDefinition Width="40"/>
                             <ColumnDefinition Width="5*"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left 7 Cols: Hero Device State & Floating Status Pills -->
+                        <!-- Left 7 Cols: Device Identity + Letter Reveal + 3 Flat Floating Pills -->
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                <Ellipse x:Name="HeroEyebrowDot" Width="7" Height="7" Fill="{StaticResource Amber}" Margin="0,0,8,0"/>
                                 <TextBlock x:Name="HeroEyebrowText"
                                            Text="AWAITING PHONE"
-                                           FontSize="10.5"
+                                           FontSize="11"
                                            FontWeight="Bold"
-                                           Foreground="{StaticResource Amber}"
+                                           Foreground="{StaticResource Muted}"
                                            FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                 <TextBlock x:Name="HeroRateText"
-                                           Text="  ·  UDP 20128 · 60 HZ"
+                                           Text="   127.0.0.1 · 60 Hz"
                                            FontSize="10.5"
                                            Foreground="{StaticResource Muted}"
                                            FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                             </StackPanel>
 
-                            <!-- Letter-by-letter Animated Device Name (charReveal) -->
                             <WrapPanel x:Name="DeviceNamePanel" MinHeight="48" Margin="0,0,0,6"/>
-                            <TextBlock x:Name="DeviceNameText" Text="No phone paired" Visibility="Collapsed"/>
+                            <TextBlock x:Name="DeviceNameText" Text="No Device Linked" Visibility="Collapsed"/>
 
                             <TextBlock x:Name="DeviceDetailText"
-                                       Text="Virtual Xbox 360 #1 ready for Forza Horizon 6, PC &amp; browser games."
-                                       FontSize="13.5"
+                                       Text="Scan the QR code on the right or click Connect to pair your phone."
+                                       FontSize="14"
                                        Foreground="{StaticResource Muted}"
                                        FontFamily="pack://application:,,,/Assets/Fonts/Ubuntu-Regular.ttf#Ubuntu, Segoe UI, sans-serif"
-                                       Margin="0,0,0,16"/>
+                                       Margin="0,0,0,22"/>
 
-                            <!-- Floating Pill Badges -->
-                            <WrapPanel Margin="0,0,0,14">
-                                <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="999" Padding="11,6" Margin="0,0,8,6">
+                            <!-- 3 Clean Borderless Floating Pills (NO thick borders, semicircular 18px cap) -->
+                            <WrapPanel>
+                                <Border Background="{StaticResource Raised}" CornerRadius="18" Height="36" Padding="14,0" Margin="0,0,10,8">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse x:Name="VirtualOutputDot" Width="6" Height="6" Fill="{StaticResource Route}" Margin="0,0,7,0"/>
-                                        <TextBlock x:Name="VirtualOutputDetail" Text="Xbox 360 #1 Ready" FontSize="11" FontWeight="SemiBold"/>
+                                        <Ellipse x:Name="VirtualOutputDot" Width="7" Height="7" Fill="{StaticResource Route}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Xbox 360 #1" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VirtualOutputDetail" Text="READY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Route}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="999" Padding="11,6" Margin="0,0,8,6">
+                                <Border Background="{StaticResource Raised}" CornerRadius="18" Height="36" Padding="14,0" Margin="0,0,10,8">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse x:Name="GameDot" Width="6" Height="6" Fill="{StaticResource Amber}" Margin="0,0,7,0"/>
-                                        <TextBlock x:Name="GameNameText" Text="Forza UDP 20127" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="GameDetailText" Text=" · Waiting" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="2,0,0,0" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                        <Ellipse x:Name="GameDot" Width="7" Height="7" Fill="{StaticResource Amber}" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="GameNameText" Text="Forza UDP 20127" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="GameDetailText" Text="0 pkts/s" FontSize="10" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
                                 </Border>
 
                                 <Button x:Name="CopyIpButton"
-                                        Style="{StaticResource PillButton}"
-                                        MinHeight="30"
-                                        Padding="11,5"
-                                        Margin="0,0,6,6"
+                                        Height="36"
+                                        Padding="14,0"
+                                        Margin="0,0,8,8"
+                                        Cursor="Hand"
                                         Click="CopyIp_Click"
+                                        ToolTip="Click to copy LAN IP (open Calibrate/Settings to switch adapter)"
                                         AutomationProperties.Name="Copy laptop IPv4 address">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="IpPill" Background="{StaticResource Raised}" CornerRadius="18" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="IpPill" Property="Background" Value="{StaticResource Elevated}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock x:Name="LaptopIpText" Text="IP 127.0.0.1" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Ink}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        <TextBlock x:Name="CopyHintText" Text=" · COPY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}"/>
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource CriticalBright}" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="LaptopIpText" Text="127.0.0.1:20128" FontSize="10.5" Foreground="{StaticResource Ink}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                        <TextBlock x:Name="CopyHintText" Text="" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Route}" Margin="6,0,0,0" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
                                 </Button>
-
-                                <Button x:Name="CycleIpButton"
-                                        Style="{StaticResource PillButton}"
-                                        Content="↻"
-                                        ToolTip="Cycle available laptop IPv4 addresses"
-                                        MinHeight="30"
-                                        Padding="9,5"
-                                        Margin="0,0,0,6"
-                                        Visibility="Collapsed"
-                                        Click="CycleIp_Click"
-                                        AutomationProperties.Name="Cycle laptop IPv4 address"/>
                             </WrapPanel>
 
-                            <!-- Sleek Inline Connection Target Strip (Phone IPv4 + Session PIN) -->
-                            <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="12,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.7*"/>
-                                        <ColumnDefinition Width="10"/>
-                                        <ColumnDefinition Width="1.0*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="TARGET PHONE IPv4" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="PhoneIpBox" Text="127.0.0.1" Padding="10,7" AutomationProperties.Name="Phone IPv4 address"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="SESSION PIN" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="SessionBox" Padding="10,7" AutomationProperties.Name="Session ID" TextChanged="SessionBox_TextChanged"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
+                            <!-- Inline Validation Warning (only visible on error or missing ViGEmBus) -->
+                            <DockPanel x:Name="ValidationPanel" Margin="0,12,0,0" Visibility="Collapsed" LastChildFill="True">
+                                <Button x:Name="GetViGEmBusButton"
+                                        DockPanel.Dock="Right"
+                                        Style="{StaticResource RectButton}"
+                                        Content="Get ViGEmBus"
+                                        Padding="12,5"
+                                        Margin="8,0,0,0"
+                                        Visibility="Collapsed"
+                                        Click="OpenViGEmBus_Click"
+                                        AutomationProperties.Name="Download ViGEmBus driver"/>
+                                <TextBlock x:Name="ValidationText"
+                                           Foreground="{StaticResource CriticalBright}"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
                         </StackPanel>
 
-                        <!-- Right 5 Cols: Stitch v3 Pair Android QR Card with Animated pulseRing -->
+                        <!-- Right 5 Cols: Clean Borderless Pair Android QR Card (code.html lines 309-341) -->
                         <Border Grid.Column="2"
+                                HorizontalAlignment="Right"
+                                Width="336"
                                 Background="{StaticResource Raised}"
-                                BorderBrush="{StaticResource Hairline}"
-                                BorderThickness="1"
-                                CornerRadius="20"
-                                Padding="20">
+                                CornerRadius="16"
+                                Padding="24">
                             <StackPanel>
-                                <DockPanel LastChildFill="False" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="Pair Android" FontSize="16" FontWeight="Bold"/>
-                                        <TextBlock x:Name="HostEndpointText" Text="127.0.0.1:20128" FontSize="10.5" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                    </StackPanel>
-                                    <Border DockPanel.Dock="Right" Background="{StaticResource CriticalDeep}" BorderBrush="{StaticResource CriticalBright}" BorderThickness="1" CornerRadius="999" Padding="10,4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="QrPinBadge" Text="PIN: 42" FontSize="10" FontWeight="Bold" Foreground="{StaticResource CriticalBright}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                    </Border>
+                                <DockPanel LastChildFill="False" Margin="0,0,0,16">
+                                    <TextBlock Text="PAIR ANDROID" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="QrPinBadge"
+                                               DockPanel.Dock="Right"
+                                               Text="PIN: 42"
+                                               FontSize="10.5"
+                                               Foreground="{StaticResource Ink}"
+                                               Cursor="Hand"
+                                               MouseDown="OpenSettingsPin_MouseDown"
+                                               ToolTip="Click to configure Session PIN or Phone IP"
+                                               FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                 </DockPanel>
 
-                                <Grid Width="178" Height="178" HorizontalAlignment="Center" Margin="0,2,0,14">
+                                <Grid Width="176" Height="176" HorizontalAlignment="Center" Margin="0,0,0,16">
                                     <Border x:Name="QrPulseRing"
-                                            Width="170" Height="170"
-                                            CornerRadius="18"
-                                            BorderBrush="{StaticResource Route}"
-                                            BorderThickness="2"
+                                            Width="176" Height="176"
+                                            CornerRadius="12"
+                                            BorderBrush="#6644FD9D"
+                                            BorderThickness="1.5"
                                             Opacity="0"
                                             RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
@@ -519,21 +632,19 @@
                                         </Border.RenderTransform>
                                     </Border>
                                     <Border Background="{StaticResource Asphalt}"
-                                            BorderBrush="{StaticResource Hairline}"
-                                            BorderThickness="1"
-                                            CornerRadius="16"
+                                            CornerRadius="12"
                                             Padding="12"
                                             Cursor="Hand"
                                             MouseDown="PairThumb_MouseDown"
                                             ToolTip="Click to enlarge QR code">
-                                        <Border Background="#FFFFFF" CornerRadius="10" Padding="7">
+                                        <Border Background="#FFFFFF" CornerRadius="6" Padding="6">
                                             <Image x:Name="PairQrThumb" Stretch="Uniform" AutomationProperties.Name="Pairing QR code thumbnail"/>
                                         </Border>
                                     </Border>
                                 </Grid>
 
                                 <TextBlock Text="Scan with ApexLink on your phone to link instantly"
-                                           FontSize="11.5"
+                                           FontSize="12"
                                            Foreground="{StaticResource Muted}"
                                            HorizontalAlignment="Center"
                                            TextAlignment="Center"
@@ -542,304 +653,163 @@
                         </Border>
                     </Grid>
 
-                    <!-- Compact Validation / ViGEmBus Warning Bar -->
-                    <DockPanel x:Name="ValidationPanel"
-                               Margin="0,14,0,0"
-                               Visibility="Collapsed"
-                               LastChildFill="True">
-                        <Button x:Name="GetViGEmBusButton"
-                                DockPanel.Dock="Right"
-                                Style="{StaticResource PillButton}"
-                                Content="GET VIGEMBUS"
-                                MinHeight="28"
-                                Padding="12,4"
-                                Margin="10,0,0,0"
-                                Visibility="Collapsed"
-                                Click="OpenViGEmBus_Click"
-                                AutomationProperties.Name="Download ViGEmBus driver"/>
-                        <Border Background="{StaticResource CriticalDeep}" BorderBrush="{StaticResource CriticalBright}" BorderThickness="1" CornerRadius="10" Padding="12,8">
-                            <TextBlock x:Name="ValidationText"
-                                       Foreground="{StaticResource CriticalBright}"
-                                       FontSize="11.5"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center"/>
-                        </Border>
-                    </DockPanel>
+                    <!-- 3. Clean Footer Bar (matches code.html lines 345-373) -->
+                    <Border Grid.Row="2" BorderBrush="#4D2B2628" BorderThickness="0,1,0,0" Padding="0,20,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="7*"/>
+                                <ColumnDefinition Width="5*"/>
+                            </Grid.ColumnDefinitions>
 
-                    <!-- Sleek Dual Instrument Strip: Live Inputs + Forza UDP 20127 -->
-                    <Grid Margin="0,16,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="6*"/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition Width="6*"/>
-                        </Grid.ColumnDefinitions>
+                            <!-- Left: Profile Pills -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="PROFILE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
-                        <!-- Live XInput Axes & Buttons -->
-                        <Border x:Name="MonitorCard" Grid.Column="0" Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="16,13">
-                            <StackPanel>
-                                <DockPanel LastChildFill="False" Margin="0,0,0,10">
-                                    <TextBlock Text="LIVE XINPUT STREAM" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                    <TextBlock x:Name="DriverStateBadge" DockPanel.Dock="Right" Text="OFFLINE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                </DockPanel>
-
-                                <DockPanel LastChildFill="False">
-                                    <TextBlock Text="STEERING (LX)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="SteerPctText" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="Bold" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                </DockPanel>
-                                <Border Height="9" Margin="0,5,0,10" Background="{StaticResource Elevated}" CornerRadius="4.5">
-                                    <Grid x:Name="SteerTrack">
-                                        <Rectangle Width="2" Fill="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                                        <Border x:Name="SteerFill" Width="0" HorizontalAlignment="Center" Background="{StaticResource Ink}" CornerRadius="4.5"/>
-                                        <Border x:Name="SteerIndicator" Width="16" HorizontalAlignment="Center" Background="{StaticResource Route}" CornerRadius="4.5">
-                                            <Border.RenderTransform>
-                                                <TranslateTransform x:Name="SteerTranslate" X="0"/>
-                                            </Border.RenderTransform>
-                                        </Border>
-                                    </Grid>
-                                </Border>
-
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="BRAKE (LT)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Critical}"/>
-                                            <TextBlock x:Name="BrakePctText" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="Bold" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                        <Border Height="9" Margin="0,5,0,0" Background="{StaticResource CriticalDeep}" CornerRadius="4.5">
-                                            <Grid x:Name="BrakeTrack">
-                                                <Border x:Name="BrakeFill" HorizontalAlignment="Left" Width="0" Background="{StaticResource Critical}" CornerRadius="4.5"/>
-                                            </Grid>
-                                        </Border>
+                                <Button x:Name="ProfileFh6Button"
+                                        Style="{StaticResource PillButton}"
+                                        Height="36"
+                                        Padding="14,0"
+                                        Margin="0,0,10,0"
+                                        Background="{StaticResource Elevated}"
+                                        BorderBrush="{StaticResource CriticalBright}"
+                                        Click="ProfileFh6_Click"
+                                        AutomationProperties.Name="Forza Horizon 6 profile">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ProfileFh6Mark" Text="✓" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CriticalBright}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Forza Horizon 6" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                        <TextBlock Text="UDP" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="THROTTLE (RT)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Route}"/>
-                                            <TextBlock x:Name="ThrottlePctText" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="Bold" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                        <Border Height="9" Margin="0,5,0,0" Background="{StaticResource RouteDeep}" CornerRadius="4.5">
-                                            <Grid x:Name="ThrottleTrack">
-                                                <Border x:Name="ThrottleFill" HorizontalAlignment="Left" Width="0" Background="{StaticResource Route}" CornerRadius="4.5"/>
-                                            </Grid>
-                                        </Border>
-                                    </StackPanel>
-                                </Grid>
+                                </Button>
 
-                                <UniformGrid Columns="4">
-                                    <Border x:Name="MapHandbrake" Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,6,0">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="E-Brake" FontSize="11"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="A" FontSize="10" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                    </Border>
-                                    <Border x:Name="MapShiftDown" Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,6,0">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="Shift -" FontSize="11"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="X" FontSize="10" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                    </Border>
-                                    <Border x:Name="MapShiftUp" Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,6,0">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="Shift +" FontSize="11"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="B" FontSize="10" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                    </Border>
-                                    <Border x:Name="MapRewind" Background="{StaticResource AmberContainer}" BorderBrush="{StaticResource Amber}" BorderThickness="1" CornerRadius="8" Padding="8,6">
-                                        <DockPanel LastChildFill="False">
-                                            <TextBlock Text="Rewind" FontSize="11" Foreground="#FFDEA8"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="Y" FontSize="10" Foreground="{StaticResource Amber}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                        </DockPanel>
-                                    </Border>
-                                </UniformGrid>
+                                <Button x:Name="ProfileUniversalButton"
+                                        Style="{StaticResource PillButton}"
+                                        Height="36"
+                                        Padding="14,0"
+                                        Background="{StaticResource Raised}"
+                                        BorderBrush="#802B2628"
+                                        Foreground="{StaticResource Muted}"
+                                        Click="ProfileUniversal_Click"
+                                        AutomationProperties.Name="Universal Xbox 360 profile for PC and browser games">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ProfileUniversalMark" Text="○" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="PC &amp; Browser" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                        <TextBlock Text="XInput" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
-                        </Border>
 
-                        <!-- Forza UDP 20127 Instrument -->
-                        <Border x:Name="TelemetryCard" Grid.Column="2" Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="16,13">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <DockPanel Grid.Row="0" LastChildFill="False">
-                                    <TextBlock Text="FORZA HORIZON 6 · DATA OUT" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                    <TextBlock x:Name="TelemetryStateText" DockPanel.Dock="Right" Text="WAITING" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Amber}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                </DockPanel>
-
-                                <StackPanel Grid.Row="1" Margin="0,8,0,0">
-                                    <Border Height="13" Background="{StaticResource Sunken}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="6.5" Padding="4,2">
-                                        <UniformGrid x:Name="RevLedPanel" Rows="1" Columns="12"/>
-                                    </Border>
-                                    <TextBlock x:Name="RpmText" Text="— RPM" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,4,0,0" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                </StackPanel>
-
-                                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4">
-                                    <StackPanel HorizontalAlignment="Center" Margin="0,0,28,0">
-                                        <TextBlock x:Name="GearText"
-                                                   Text="—"
-                                                   FontSize="24"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource Muted}"
-                                                   LineHeight="24"
-                                                   HorizontalAlignment="Center"
-                                                   RenderTransformOrigin="0.5,0.5">
-                                            <TextBlock.RenderTransform>
-                                                <ScaleTransform x:Name="GearScale" ScaleX="1" ScaleY="1"/>
-                                            </TextBlock.RenderTransform>
-                                        </TextBlock>
-                                        <Border x:Name="GearUnderline" Width="26" Height="2.5" Background="{StaticResource Hairline}" CornerRadius="2" Margin="0,2,0,2"/>
-                                        <TextBlock Text="GEAR" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+                            <!-- Right: Calibrate (Drawer) + Test Rumble -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="CaptureToggleButton"
+                                        Style="{StaticResource PillButton}"
+                                        Padding="18,0"
+                                        Margin="0,0,10,0"
+                                        Click="ToggleCaptureDrawer_Click"
+                                        AutomationProperties.Name="Calibrate and configure bridge">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Stroke="{StaticResource Ink}" StrokeThickness="1.5" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="CalibrateButtonLabel" Text="CALIBRATE" FontSize="11" FontWeight="Bold"/>
                                     </StackPanel>
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <TextBlock x:Name="SpeedText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Muted}" HorizontalAlignment="Right"/>
-                                        <TextBlock Text="km/h" FontSize="10.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Right"/>
+                                </Button>
+
+                                <Button x:Name="TestRumbleButton"
+                                        Style="{StaticResource PillButton}"
+                                        Background="{StaticResource CriticalBright}"
+                                        Foreground="{StaticResource OnPrimary}"
+                                        BorderThickness="0"
+                                        Padding="18,0"
+                                        Click="TestRumble_Click"
+                                        AutomationProperties.Name="Test virtual gamepad rumble and sweep">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="M 1,3 L 1,9 M 4,1 L 4,11 M 7,1 L 7,11 M 10,3 L 10,9"
+                                              Width="12" Height="12"
+                                              Margin="0,0,8,0"
+                                              Stroke="{StaticResource OnPrimary}"
+                                              StrokeThickness="1.7"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"/>
+                                        <TextBlock Text="TEST RUMBLE" Foreground="{StaticResource OnPrimary}" FontSize="11" FontWeight="Bold"/>
                                     </StackPanel>
-                                </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
 
-                                <DockPanel Grid.Row="3" LastChildFill="False">
-                                    <TextBlock x:Name="Fh6GuideText"
-                                               Text="FH6 Data Out: 127.0.0.1 : 20127"
-                                               FontSize="10.5"
-                                               Foreground="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="PacketStatsText" DockPanel.Dock="Right" Text="0 pkts · 0 maps" FontSize="10.5" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                                </DockPanel>
-                            </Grid>
-                        </Border>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- Stitch v3 Footer Bar (Profiles Left | Calibrate, Test Rumble, Log Drawer Right) -->
-            <Border Grid.Row="2" Background="#050505" BorderBrush="{StaticResource Hairline}" BorderThickness="0,1,0,0" Padding="24,11">
-                <StackPanel MaxWidth="1040">
-                    <DockPanel LastChildFill="False">
-                        <!-- Profile Pills -->
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="PROFILE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                            <Button x:Name="ProfileFh6Button"
-                                    Style="{StaticResource PillButton}"
-                                    MinHeight="30"
-                                    Padding="12,5"
-                                    Margin="0,0,8,0"
-                                    Background="{StaticResource Elevated}"
-                                    BorderBrush="{StaticResource CriticalBright}"
-                                    Click="ProfileFh6_Click"
-                                    AutomationProperties.Name="Forza Horizon 6 profile">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="ProfileFh6Mark" Text="●" FontSize="10" Foreground="{StaticResource CriticalBright}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Forza Horizon 6" FontSize="11.5" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="ProfileUniversalButton"
-                                    Style="{StaticResource PillButton}"
-                                    MinHeight="30"
-                                    Padding="12,5"
-                                    Background="Transparent"
-                                    BorderBrush="{StaticResource Hairline}"
-                                    Foreground="{StaticResource Muted}"
-                                    Click="ProfileUniversal_Click"
-                                    AutomationProperties.Name="Universal Xbox 360 profile for PC and browser games">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="ProfileUniversalMark" Text="○" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="PC &amp; Browser" FontSize="11.5" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-
-                        <!-- Right Utility Cluster: Latest Log Hint + Calibrate (Capture) + Test Rumble + Log Drawer -->
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="LatestLogText"
-                                       Text="Match Session PIN &amp; Start Bridge."
-                                       FontSize="11"
-                                       Foreground="{StaticResource Muted}"
-                                       MaxWidth="290"
-                                       TextWrapping="NoWrap"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,12,0"/>
-                            <Button x:Name="CaptureToggleButton"
-                                    Style="{StaticResource PillButton}"
-                                    Content="Calibrate"
-                                    MinHeight="32"
-                                    Padding="14,5"
-                                    Margin="0,0,8,0"
-                                    Click="ToggleCaptureDrawer_Click"
-                                    AutomationProperties.Name="Open HUD capture calibration drawer"/>
-                            <Button x:Name="TestRumbleButton"
-                                    Style="{StaticResource PillButton}"
-                                    Background="{StaticResource CriticalBright}"
-                                    Foreground="#FFFFFF"
-                                    BorderBrush="Transparent"
-                                    Content="Test Rumble"
-                                    MinHeight="32"
-                                    Padding="14,5"
-                                    Margin="0,0,8,0"
-                                    Click="TestRumble_Click"
-                                    AutomationProperties.Name="Test virtual gamepad output"/>
-                            <Button x:Name="LogToggleButton"
-                                    Style="{StaticResource PillButton}"
-                                    Content="LOG ▾"
-                                    MinHeight="30"
-                                    Padding="11,4"
-                                    FontSize="10"
-                                    Click="ToggleLogDrawer_Click"
-                                    AutomationProperties.Name="Expand or collapse session log"/>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Grid x:Name="LogPanel" Height="0" ClipToBounds="True" Margin="0,4,0,0">
-                        <TextBox x:Name="LogBox"
-                                 IsReadOnly="True"
-                                 BorderThickness="0"
-                                 Background="Transparent"
-                                 Foreground="{StaticResource Ink}"
-                                 FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"
-                                 FontSize="11"
-                                 Padding="2"
-                                 TextWrapping="Wrap"
-                                 VerticalContentAlignment="Top"
-                                 VerticalScrollBarVisibility="Auto"
-                                 AutomationProperties.Name="Session log"/>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- Slide-Over HUD Capture & Calibration Drawer -->
-            <Grid x:Name="CaptureOverlay" Visibility="Collapsed" Grid.RowSpan="3">
+            <!-- Slide-Over Settings, Capture & Live Diagnostics Drawer (keeps main UI pure!) -->
+            <Grid x:Name="CaptureOverlay" Visibility="Collapsed">
                 <Border x:Name="CaptureBackdrop" Background="#CC000000" Opacity="0" MouseDown="CaptureBackdrop_MouseDown"/>
                 <Border x:Name="CaptureDrawer"
-                        Width="328"
+                        Width="360"
                         HorizontalAlignment="Right"
                         Background="{StaticResource Raised}"
                         BorderBrush="{StaticResource Hairline}"
                         BorderThickness="1,0,0,0"
-                        Padding="20">
+                        Padding="22">
                     <Border.RenderTransform>
-                        <TranslateTransform x:Name="CaptureDrawerTranslate" X="340"/>
+                        <TranslateTransform x:Name="CaptureDrawerTranslate" X="380"/>
                     </Border.RenderTransform>
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-                            <Button x:Name="CloseCaptureDrawerButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="✕" MinHeight="30" Padding="8,2" Click="CloseCaptureDrawer_Click" AutomationProperties.Name="Close HUD capture drawer"/>
-                            <TextBlock Text="CALIBRATION &amp; HUD CAPTURE" FontSize="12.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Button x:Name="CloseCaptureDrawerButton"
+                                    DockPanel.Dock="Right"
+                                    Style="{StaticResource ChromeCircleButton}"
+                                    Background="{StaticResource Elevated}"
+                                    Click="CloseCaptureDrawer_Click"
+                                    AutomationProperties.Name="Close calibration and settings drawer">
+                                <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeStartLineCap="Round"/>
+                            </Button>
+                            <TextBlock Text="SETTINGS &amp; CALIBRATION" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                         </DockPanel>
 
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                            <Button x:Name="TestCaptureButton" Style="{StaticResource PillButton}" Content="Test Capture Crop" Click="TestCapture_Click" AutomationProperties.Name="Test mini-map capture crop"/>
+                            <Button x:Name="TestCaptureButton"
+                                    Style="{StaticResource RectButton}"
+                                    Content="Test Capture Crop"
+                                    Click="TestCapture_Click"
+                                    AutomationProperties.Name="Test mini-map capture crop"/>
                         </StackPanel>
 
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
-                                <TextBlock Text="Streams a cropped mini-map JPEG (UDP 20130, 4 Hz) to the phone dashboard. Leave disabled to use FH6 telemetry trail." FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,0,0,14"/>
+                                <!-- Target IPv4 & Session PIN -->
+                                <TextBlock Text="CONNECTION &amp; ADAPTER" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,0,0,8" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.6*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="1.0*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Phone IPv4" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                        <TextBox x:Name="PhoneIpBox" Text="127.0.0.1" AutomationProperties.Name="Phone IPv4 address"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Session PIN" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                        <TextBox x:Name="SessionBox" AutomationProperties.Name="Session ID" TextChanged="SessionBox_TextChanged"/>
+                                    </StackPanel>
+                                </Grid>
 
-                                <CheckBox x:Name="CaptureEnabledBox" Content="Enable mini-map capture stream" Margin="0,0,0,14" AutomationProperties.Name="Enable mini-map capture"/>
+                                <DockPanel LastChildFill="False" Margin="0,0,0,16">
+                                    <TextBlock x:Name="DrawerAdapterText" Text="Host: 127.0.0.1:20128" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                    <Button x:Name="CycleIpButton"
+                                            DockPanel.Dock="Right"
+                                            Style="{StaticResource RectButton}"
+                                            Content="Switch IP ↻"
+                                            MinHeight="28"
+                                            Padding="10,4"
+                                            FontSize="11"
+                                            Visibility="Collapsed"
+                                            Click="CycleIp_Click"
+                                            AutomationProperties.Name="Cycle laptop IPv4 address"/>
+                                </DockPanel>
 
-                                <TextBlock Text="MINI-MAP CROP REGION (PX)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,0,0,6"/>
-                                <Grid Margin="0,0,0,14">
+                                <!-- HUD Capture Region -->
+                                <TextBlock Text="MINI-MAP &amp; HUD CAPTURE (UDP 20130)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,0,0,8" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                <CheckBox x:Name="CaptureEnabledBox" Content="Stream cropped mini-map JPEG (4 Hz)" Margin="0,0,0,10" AutomationProperties.Name="Enable mini-map capture"/>
+
+                                <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="8"/>
@@ -868,8 +838,8 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <CheckBox x:Name="LightsSampleBox" Content="Sample headlight HUD pixel" Margin="0,0,0,10" AutomationProperties.Name="Sample headlight HUD pixel"/>
-                                <Grid Margin="0,0,0,10">
+                                <CheckBox x:Name="LightsSampleBox" Content="Sample headlight HUD pixel" Margin="0,0,0,8" AutomationProperties.Name="Sample headlight HUD pixel"/>
+                                <Grid Margin="0,0,0,16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="8"/>
@@ -884,6 +854,24 @@
                                         <TextBox x:Name="LightsYBox" Text="960" Padding="8,6" AutomationProperties.Name="Headlight pixel Y"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <!-- Session Log inside Drawer -->
+                                <TextBlock Text="SESSION LOG &amp; TELEMETRY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}" Margin="0,0,0,6" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                <TextBlock x:Name="LiveStatsSummary" Text="Steer 0% · Brake 0% · Throttle 0% · 0 pkts" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="0,0,0,8" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                <Border Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="8" Padding="8" Height="110">
+                                    <TextBox x:Name="LogBox"
+                                             IsReadOnly="True"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             Foreground="{StaticResource Ink}"
+                                             FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"
+                                             FontSize="10.5"
+                                             Padding="0"
+                                             TextWrapping="Wrap"
+                                             VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto"
+                                             AutomationProperties.Name="Session log"/>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
@@ -891,24 +879,24 @@
             </Grid>
 
             <!-- Zoomed QR Pairing Overlay -->
-            <Grid x:Name="PairOverlay" Visibility="Collapsed" Grid.RowSpan="3">
+            <Grid x:Name="PairOverlay" Visibility="Collapsed">
                 <Border Background="#CC000000" MouseDown="PairBackdrop_MouseDown"/>
-                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="360"
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="340"
                         Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}"
-                        BorderThickness="1" CornerRadius="18" Padding="22">
+                        BorderThickness="1" CornerRadius="16" Padding="24">
                     <StackPanel>
-                        <TextBlock Text="SCAN TO CONNECT" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Open ApexLink on your phone, tap Scan QR Code, and point the camera at this frame."
+                        <TextBlock Text="SCAN TO CONNECT" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Open ApexLink on your phone, tap Pair via QR Code, and point the camera at this code."
                                    Foreground="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center"
-                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,14"/>
-                        <Border Background="#FFFFFF" CornerRadius="12" Padding="10" HorizontalAlignment="Center">
-                            <Image x:Name="PairQrImage" Width="232" Height="232" Stretch="Uniform"
+                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
+                        <Border Background="#FFFFFF" CornerRadius="10" Padding="10" HorizontalAlignment="Center">
+                            <Image x:Name="PairQrImage" Width="220" Height="220" Stretch="Uniform"
                                    AutomationProperties.Name="Pairing QR code"/>
                         </Border>
                         <TextBlock x:Name="PairInfoText" HorizontalAlignment="Center"
-                                   Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,12,0,14"
+                                   Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,12,0,16"
                                    FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
-                        <Button Content="CLOSE" Style="{StaticResource PillButton}" HorizontalAlignment="Center"
+                        <Button Content="CLOSE" Style="{StaticResource RectButton}" HorizontalAlignment="Center"
                                 MinWidth="120" Click="ClosePair_Click" AutomationProperties.Name="Close pairing QR code"/>
                     </StackPanel>
                 </Border>
