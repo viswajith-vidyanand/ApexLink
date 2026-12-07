@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +88,12 @@ int _displayedDegrees(WidgetTester tester) {
   return int.parse(texts.single.replaceAll('°', ''));
 }
 
+/// Point on the wheel rim at [degrees] clockwise from top (0 = top).
+Offset _rimPoint(Offset center, double radius, double degrees) {
+  final rad = degrees * math.pi / 180;
+  return center + Offset(math.sin(rad) * radius, -math.cos(rad) * radius);
+}
+
 void main() {
   testWidgets('touch wheel display maps 1:1 while dragging', (tester) async {
     final values = <double>[];
@@ -93,8 +101,10 @@ void main() {
 
     final wheel = find.byKey(const ValueKey<String>('touch-wheel'));
     final size = tester.getSize(wheel);
-    final gesture = await tester.startGesture(tester.getCenter(wheel));
-    await gesture.moveBy(Offset(size.width * 0.25, 0));
+    final center = tester.getCenter(wheel);
+    final rimRadius = size.height * 0.4;
+    final gesture = await tester.startGesture(_rimPoint(center, rimRadius, 0));
+    await gesture.moveTo(_rimPoint(center, rimRadius, 45));
     await tester.pump();
 
     expect(values.last, closeTo(0.5, 0.001));
@@ -105,15 +115,19 @@ void main() {
   });
 
   testWidgets(
-    'touch wheel settles to center over a short ease-out on release and retargets on a new drag',
+    'touch wheel settles to center over a short spring on release and retargets on a new drag',
     (tester) async {
       final values = <double>[];
       await _pump(tester, mode: SteeringMode.wheel, values: values);
 
       final wheel = find.byKey(const ValueKey<String>('touch-wheel'));
       final size = tester.getSize(wheel);
-      final gesture = await tester.startGesture(tester.getCenter(wheel));
-      await gesture.moveBy(Offset(size.width * 0.25, 0));
+      final center = tester.getCenter(wheel);
+      final rimRadius = size.height * 0.4;
+      final gesture = await tester.startGesture(
+        _rimPoint(center, rimRadius, 0),
+      );
+      await gesture.moveTo(_rimPoint(center, rimRadius, 45));
       await tester.pump();
       expect(_displayedDegrees(tester), 45);
 
@@ -126,10 +140,12 @@ void main() {
       expect(midway, greaterThan(0));
       expect(midway, lessThan(45));
 
-      // A new drag interrupts (retargets) the settle animation and maps 1:1.
+      // A new drag interrupts (retargets) the settle animation and rotates
+      // relative to the new grab point.
       final retarget = await tester.startGesture(
-        tester.getCenter(wheel) + Offset(size.width * 0.4, 0),
+        _rimPoint(center, rimRadius, 0),
       );
+      await retarget.moveTo(_rimPoint(center, rimRadius, 72));
       await tester.pump();
       expect(values.last, closeTo(0.8, 0.001));
       expect(_displayedDegrees(tester), 72);
@@ -153,8 +169,10 @@ void main() {
 
     final wheel = find.byKey(const ValueKey<String>('touch-wheel'));
     final size = tester.getSize(wheel);
-    final gesture = await tester.startGesture(tester.getCenter(wheel));
-    await gesture.moveBy(Offset(size.width * 0.25, 0));
+    final center = tester.getCenter(wheel);
+    final rimRadius = size.height * 0.4;
+    final gesture = await tester.startGesture(_rimPoint(center, rimRadius, 0));
+    await gesture.moveTo(_rimPoint(center, rimRadius, 45));
     await tester.pump();
     expect(_displayedDegrees(tester), 45);
 
@@ -230,7 +248,10 @@ void main() {
       final values = <double>[];
       await _pump(tester, mode: SteeringMode.wheel, values: values);
 
-      expect(find.byKey(const ValueKey<String>('steer-label-pill')), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('steer-label-pill')),
+        findsNothing,
+      );
       expect(find.textContaining('%'), findsNothing);
       expect(find.text('STEER'), findsNothing);
       expect(find.text('0°'), findsOneWidget);

@@ -466,6 +466,8 @@ final class _TouchWheel extends StatefulWidget {
 
 class _TouchWheelState extends State<_TouchWheel> {
   int? _activePointer;
+  double _startSteerDeg = 0;
+  double _startPointerDeg = 0;
 
   @override
   void didUpdateWidget(_TouchWheel oldWidget) {
@@ -476,13 +478,47 @@ class _TouchWheelState extends State<_TouchWheel> {
     }
   }
 
-  void _update(PointerEvent event, double width) {
+  /// Pointer angle around the wheel centre, degrees clockwise from top
+  /// (top = 0, right = 90, bottom = ±180, left = -90).
+  static double _angleDeg(Offset local, double width, double height) {
+    final dx = local.dx - width / 2;
+    final dy = local.dy - height / 2;
+    return math.atan2(dx, -dy) * 180 / math.pi;
+  }
+
+  static double _normalizeDeg(double deg) {
+    var normalized = deg;
+    while (normalized > 180) {
+      normalized -= 360;
+    }
+    while (normalized <= -180) {
+      normalized += 360;
+    }
+    return normalized;
+  }
+
+  void _begin(PointerEvent event, double width, double height) {
+    if (!widget.enabled || _activePointer != null) return;
+    _activePointer = event.pointer;
+    _startSteerDeg = widget.controlSteering * 90;
+    _startPointerDeg = _angleDeg(event.localPosition, width, height);
+    widget.onDragChanged(true);
+  }
+
+  void _update(PointerEvent event, double width, double height) {
     if (!mounted || !widget.enabled || _activePointer != event.pointer) return;
-    final radius = width / 2;
+    final radius = math.min(width, height) / 2;
     if (radius <= 0) return;
-    widget.onChanged(
-      ((event.localPosition.dx - radius) / radius).clamp(-1.0, 1.0),
+    final center = Offset(width / 2, height / 2);
+    // Near the hub the angle is noise; hold the last value there.
+    if ((event.localPosition - center).distance < radius * 0.22) return;
+    // Angular drag relative to the grab point: rotating the finger around
+    // the rim turns the wheel like a real rim, from any grab angle.
+    final delta = _normalizeDeg(
+      _angleDeg(event.localPosition, width, height) - _startPointerDeg,
     );
+    final targetDeg = (_startSteerDeg + delta).clamp(-90.0, 90.0);
+    widget.onChanged(targetDeg / 90);
   }
 
   void _release(PointerEvent event) {
@@ -521,14 +557,16 @@ class _TouchWheelState extends State<_TouchWheel> {
                   return Listener(
                     key: const ValueKey<String>('touch-wheel'),
                     behavior: HitTestBehavior.opaque,
-                    onPointerDown: (event) {
-                      if (!widget.enabled || _activePointer != null) return;
-                      _activePointer = event.pointer;
-                      widget.onDragChanged(true);
-                      _update(event, constraints.maxWidth);
-                    },
-                    onPointerMove: (event) =>
-                        _update(event, constraints.maxWidth),
+                    onPointerDown: (event) => _begin(
+                      event,
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    ),
+                    onPointerMove: (event) => _update(
+                      event,
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    ),
                     onPointerUp: _release,
                     onPointerCancel: _release,
                     child: _WheelGraphic(steering: widget.displaySteering),

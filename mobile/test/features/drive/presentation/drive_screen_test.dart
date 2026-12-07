@@ -278,7 +278,9 @@ void main() {
       await tester.pump();
       expect(thumbAlignment().x, closeTo(0.0, 0.001));
       await tester.pump(const Duration(milliseconds: 120));
-      expect(find.byType(AnimatedPositioned), findsWidgets);
+      // HUD canvas blocks are laid out for the new mode (FLIP transforms
+      // animate them there without reflow).
+      expect(find.byType(Positioned), findsWidgets);
 
       await tester.tap(find.text('BUTTONS'));
       await tester.pump();

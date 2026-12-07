@@ -128,6 +128,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _pairingCanSkip = false;
   bool _shellExiting = false;
   bool _openingSettings = false;
+  final GlobalKey _canvasKey = GlobalKey();
+  final Map<String, GlobalKey> _hudFlipKeys = <String, GlobalKey>{};
+  Map<String, _FlipInverse> _flipInverses = const <String, _FlipInverse>{};
+  int _flipGeneration = 0;
+  double _canvasW = 0;
+  double _canvasH = 0;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
   BeamLightMode? _beamMode;
@@ -708,14 +714,53 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _leftSteerPressed = false;
     _rightSteerPressed = false;
     _pressedDeckSlots.clear();
+    // FLIP: measure current visual rects before the layout swaps so shared
+    // blocks animate via transform instead of reflowing (mock behaviour).
+    final newItems =
+        _settings.hudLayouts[mode.name] ?? HudLayoutDefaults.forMode(mode);
+    final inverses = _captureFlipInverses(newItems);
     setState(() {
       _mode = mode;
       _resetGeneration++;
+      _flipInverses = inverses;
+      _flipGeneration++;
     });
     _saveSettings(_settings.copyWith(steeringMode: mode));
     _hapticSelection();
     _smoothedSteering = 0;
     _setSteering(0);
+  }
+
+  Map<String, _FlipInverse> _captureFlipInverses(List<HudLayoutItem> newItems) {
+    final canvasBox = _canvasKey.currentContext?.findRenderObject();
+    if (canvasBox is! RenderBox || _canvasW <= 0 || _canvasH <= 0) {
+      return const <String, _FlipInverse>{};
+    }
+    final canvasOrigin = canvasBox.localToGlobal(Offset.zero);
+    final newById = <String, HudLayoutItem>{
+      for (final item in newItems) item.id: item,
+    };
+    final result = <String, _FlipInverse>{};
+    for (final entry in _hudFlipKeys.entries) {
+      final target = newById[entry.key];
+      if (target == null) continue;
+      final box = entry.value.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      final oldGlobal = box.localToGlobal(Offset.zero);
+      final oldBottomRight = box.localToGlobal(
+        Offset(box.size.width, box.size.height),
+      );
+      final newW = target.w / 100 * _canvasW;
+      final newH = target.h / 100 * _canvasH;
+      if (newW <= 0 || newH <= 0) continue;
+      result[entry.key] = _FlipInverse(
+        dx: oldGlobal.dx - canvasOrigin.dx - target.x / 100 * _canvasW,
+        dy: oldGlobal.dy - canvasOrigin.dy - target.y / 100 * _canvasH,
+        sx: (oldBottomRight.dx - oldGlobal.dx) / newW,
+        sy: (oldBottomRight.dy - oldGlobal.dy) / newH,
+      );
+    }
+    return result;
   }
 
   void _toggleLock() {
@@ -1192,25 +1237,34 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, canvas) {
+                          _canvasW = canvas.maxWidth;
+                          _canvasH = canvas.maxHeight;
                           return Stack(
+                            key: _canvasKey,
                             children: <Widget>[
                               for (final item in layoutItems)
-                                AnimatedPositioned(
+                                Positioned(
                                   key: ValueKey<String>('hud-pos-${item.id}'),
-                                  duration: DriveMotion.duration(context, 340),
-                                  curve: DriveMotion.springOut,
                                   left: item.x / 100 * canvas.maxWidth,
                                   top: item.y / 100 * canvas.maxHeight,
                                   width: item.w / 100 * canvas.maxWidth,
                                   height: item.h / 100 * canvas.maxHeight,
-                                  child: _HudReveal(
-                                    id: item.id,
-                                    opacity: (item.opacity / 100).clamp(
-                                      0.0,
-                                      1.0,
+                                  child: _HudFlip(
+                                    inverse: _flipInverses[item.id],
+                                    generation: _flipGeneration,
+                                    flipKey: _hudFlipKeys.putIfAbsent(
+                                      item.id,
+                                      () => GlobalKey(),
                                     ),
-                                    scale: item.scale / 100,
-                                    child: _hudBlock(item.id, canvas),
+                                    child: _HudReveal(
+                                      id: item.id,
+                                      opacity: (item.opacity / 100).clamp(
+                                        0.0,
+                                        1.0,
+                                      ),
+                                      scale: item.scale / 100,
+                                      child: _hudBlock(item.id, canvas),
+                                    ),
                                   ),
                                 ),
                             ],
@@ -1317,20 +1371,22 @@ final class _TopBar extends StatelessWidget {
 
           return Row(
             children: <Widget>[
-              IconButton(
-                key: const ValueKey<String>('connection-button'),
-                onPressed: onConnection,
-                tooltip: connected ? 'Disconnect laptop' : 'Connect laptop',
-                icon: const Icon(Icons.arrow_back, size: 20),
-                style: IconButton.styleFrom(
-                  foregroundColor: DrivePalette.pitWhite,
-                  backgroundColor: DrivePalette.pitElevated,
-                  side: const BorderSide(color: DrivePalette.gunmetal),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              PressScale(
+                child: IconButton(
+                  key: const ValueKey<String>('connection-button'),
+                  onPressed: onConnection,
+                  tooltip: connected ? 'Disconnect laptop' : 'Connect laptop',
+                  icon: const Icon(Icons.arrow_back, size: 20),
+                  style: IconButton.styleFrom(
+                    foregroundColor: DrivePalette.pitWhite,
+                    backgroundColor: DrivePalette.pitElevated,
+                    side: const BorderSide(color: DrivePalette.gunmetal),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    minimumSize: buttonMin,
+                    padding: EdgeInsets.zero,
                   ),
-                  minimumSize: buttonMin,
-                  padding: EdgeInsets.zero,
                 ),
               ),
               const SizedBox(width: 4),
@@ -1416,65 +1472,71 @@ final class _TopBar extends StatelessWidget {
                 size: buttonMin,
               ),
               const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('lock-button'),
-                onPressed: onToggleLock,
-                tooltip: locked ? 'Unlock layout & mode' : 'Lock layout & mode',
-                icon: AnimatedScale(
-                  scale: locked ? 1.08 : 1.0,
-                  duration: DriveMotion.duration(context, 150),
-                  curve: DriveMotion.easeOut,
-                  child: ElasticMorphIcon(
-                    icon: locked ? Icons.lock : Icons.lock_open_outlined,
-                    morphKey: locked,
-                    color: locked
+              PressScale(
+                child: IconButton(
+                  key: const ValueKey<String>('lock-button'),
+                  onPressed: onToggleLock,
+                  tooltip: locked
+                      ? 'Unlock layout & mode'
+                      : 'Lock layout & mode',
+                  icon: AnimatedScale(
+                    scale: locked ? 1.08 : 1.0,
+                    duration: DriveMotion.duration(context, 150),
+                    curve: DriveMotion.easeOut,
+                    child: ElasticMorphIcon(
+                      icon: locked ? Icons.lock : Icons.lock_open_outlined,
+                      morphKey: locked,
+                      color: locked
+                          ? DrivePalette.cautionAmber
+                          : DrivePalette.slateMuted,
+                      size: 19,
+                    ),
+                  ),
+                  style: IconButton.styleFrom(
+                    foregroundColor: locked
                         ? DrivePalette.cautionAmber
                         : DrivePalette.slateMuted,
-                    size: 19,
+                    backgroundColor: DrivePalette.pitElevated,
+                    side: const BorderSide(color: DrivePalette.gunmetal),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    minimumSize: buttonMin,
+                    padding: EdgeInsets.zero,
                   ),
-                ),
-                style: IconButton.styleFrom(
-                  foregroundColor: locked
-                      ? DrivePalette.cautionAmber
-                      : DrivePalette.slateMuted,
-                  backgroundColor: DrivePalette.pitElevated,
-                  side: const BorderSide(color: DrivePalette.gunmetal),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  minimumSize: buttonMin,
-                  padding: EdgeInsets.zero,
                 ),
               ),
               const SizedBox(width: 4),
-              TextButton.icon(
-                onPressed: onPause,
-                icon: ElasticMorphIcon(
-                  icon: paused ? Icons.play_arrow : Icons.pause,
-                  morphKey: paused,
-                  color: paused
-                      ? DrivePalette.throttleBright
-                      : DrivePalette.pitWhite,
-                  size: 16,
-                ),
-                label: const Text('PAUSE'),
-                style: TextButton.styleFrom(
-                  foregroundColor: paused
-                      ? DrivePalette.throttleBright
-                      : DrivePalette.pitWhite,
-                  backgroundColor: paused
-                      ? DrivePalette.throttleContainer
-                      : DrivePalette.pitElevated,
-                  side: BorderSide(
+              PressScale(
+                child: TextButton.icon(
+                  onPressed: onPause,
+                  icon: ElasticMorphIcon(
+                    icon: paused ? Icons.play_arrow : Icons.pause,
+                    morphKey: paused,
                     color: paused
-                        ? DrivePalette.throttleGreen
-                        : DrivePalette.gunmetal,
+                        ? DrivePalette.throttleBright
+                        : DrivePalette.pitWhite,
+                    size: 16,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                  label: const Text('PAUSE'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: paused
+                        ? DrivePalette.throttleBright
+                        : DrivePalette.pitWhite,
+                    backgroundColor: paused
+                        ? DrivePalette.throttleContainer
+                        : DrivePalette.pitElevated,
+                    side: BorderSide(
+                      color: paused
+                          ? DrivePalette.throttleGreen
+                          : DrivePalette.gunmetal,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    minimumSize: buttonMin,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
-                  minimumSize: buttonMin,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
               ),
               if (constraints.maxWidth >= 740) ...<Widget>[
@@ -1619,6 +1681,85 @@ final class _BatteryGauge extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Inverse-transform data captured before a mode switch for FLIP animation:
+/// translate by (dx, dy) and scale by (sx, sy) from the top-left corner.
+final class _FlipInverse {
+  const _FlipInverse({
+    required this.dx,
+    required this.dy,
+    required this.sx,
+    required this.sy,
+  });
+
+  final double dx;
+  final double dy;
+  final double sx;
+  final double sy;
+}
+
+/// FLIP wrapper for HUD canvas blocks: on mode change, shared blocks start
+/// from their previous visual rect (inverse transform) and settle to their
+/// new layout rect over 340ms springOut — transform-only, no reflow.
+final class _HudFlip extends StatelessWidget {
+  const _HudFlip({
+    required this.inverse,
+    required this.generation,
+    required this.flipKey,
+    required this.child,
+  });
+
+  final _FlipInverse? inverse;
+  final int generation;
+  final GlobalKey flipKey;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final inv = inverse;
+    final duration = DriveMotion.duration(context, 340);
+    if (inv == null || duration == Duration.zero) {
+      return Transform(
+        key: flipKey,
+        transform: Matrix4.identity(),
+        child: child,
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>('hud-flip-$generation'),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: duration,
+      curve: DriveMotion.springOut,
+      builder: (context, t, inner) {
+        final remaining = 1.0 - t;
+        return Transform(
+          key: flipKey,
+          alignment: Alignment.topLeft,
+          transform: Matrix4.fromList(<double>[
+            1 + (inv.sx - 1) * remaining,
+            0,
+            0,
+            0,
+            0,
+            1 + (inv.sy - 1) * remaining,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            inv.dx * remaining,
+            inv.dy * remaining,
+            0,
+            1,
+          ]),
+          child: inner,
+        );
+      },
+      child: child,
     );
   }
 }

@@ -351,8 +351,8 @@ class DeckActionButtonState extends State<DeckActionButton> {
         onPointerUp: (event) => _pointerUp(event.pointer),
         onPointerCancel: (event) => _pointerUp(event.pointer),
         child: AnimatedScale(
-          scale: widget.pressed ? 0.95 : 1.0,
-          duration: DriveMotion.duration(context, 70),
+          scale: widget.pressed ? 0.93 : 1.0,
+          duration: DriveMotion.duration(context, 110),
           curve: DriveMotion.easeOut,
           child: AnimatedContainer(
             duration: DriveMotion.duration(context, 160),
@@ -418,13 +418,17 @@ class DeckActionButtonState extends State<DeckActionButton> {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         if (widget.slot.button == XboxButton.a &&
-                            widget.slot.label.toUpperCase().contains('BRAKE')) ...<Widget>[
+                            widget.slot.label.toUpperCase().contains(
+                              'BRAKE',
+                            )) ...<Widget>[
                           _HandbrakeGlyph(
                             color: foreground,
                             size: widget.compact ? 16 : 18,
                           ),
                           const SizedBox(width: 5),
-                        ] else if ((widget.icon ?? deckActionIcon(widget.slot)) != null) ...<Widget>[
+                        ] else if ((widget.icon ??
+                                deckActionIcon(widget.slot)) !=
+                            null) ...<Widget>[
                           Icon(
                             widget.icon ?? deckActionIcon(widget.slot),
                             size: widget.compact ? 16 : 18,
@@ -495,7 +499,10 @@ final class _HandbrakePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     canvas.drawCircle(Offset(12 * s, 12 * s), 6 * s, stroke);
-    final leftArc = Rect.fromCircle(center: Offset(12 * s, 12 * s), radius: 9.2 * s);
+    final leftArc = Rect.fromCircle(
+      center: Offset(12 * s, 12 * s),
+      radius: 9.2 * s,
+    );
     canvas.drawArc(leftArc, 2.35, 1.58, false, stroke);
     canvas.drawArc(leftArc, -0.79, 1.58, false, stroke);
 
@@ -515,5 +522,6 @@ final class _HandbrakePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HandbrakePainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_HandbrakePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

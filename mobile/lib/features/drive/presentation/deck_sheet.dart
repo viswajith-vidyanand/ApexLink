@@ -177,11 +177,14 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                IconButton(
-                  onPressed: () =>
-                      Navigator.of(context).pop(widget.canEdit ? _slots : null),
-                  tooltip: 'Back to controller',
-                  icon: const Icon(Icons.arrow_back),
+                PressScale(
+                  child: IconButton(
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(widget.canEdit ? _slots : null),
+                    tooltip: 'Back to controller',
+                    icon: const Icon(Icons.arrow_back),
+                  ),
                 ),
                 const SizedBox(width: 4),
                 const Expanded(

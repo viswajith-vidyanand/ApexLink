@@ -95,6 +95,11 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   String? _selectedId = 'brake';
   bool _snapToGrid = true;
   bool _draggingNode = false;
+  bool _sliderActive = false;
+  int? _panPointer;
+  Offset? _panLast;
+  int? _resizePointer;
+  Offset? _resizeLast;
   List<HudLayoutItem> _ghostItems = const <HudLayoutItem>[];
   int _ghostGeneration = 0;
   Timer? _ghostTimer;
@@ -230,6 +235,20 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     });
   }
 
+  void _endPan(int pointer) {
+    if (_panPointer != pointer) return;
+    _panPointer = null;
+    _panLast = null;
+    if (mounted) setState(() => _draggingNode = false);
+  }
+
+  void _endResize(int pointer) {
+    if (_resizePointer != pointer) return;
+    _resizePointer = null;
+    _resizeLast = null;
+    if (mounted) setState(() => _draggingNode = false);
+  }
+
   void _handleSaveFlash() {
     if (_savedFlash) return;
     setState(() => _savedFlash = true);
@@ -317,10 +336,12 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   Widget _header() {
     return Row(
       children: <Widget>[
-        IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          tooltip: 'Back to controller',
-          icon: const Icon(Icons.arrow_back),
+        PressScale(
+          child: IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'Back to controller',
+            icon: const Icon(Icons.arrow_back),
+          ),
         ),
         const SizedBox(width: 4),
         const Flexible(
@@ -853,7 +874,8 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     final top = item.y / 100 * canvas.maxHeight;
     final width = item.w / 100 * canvas.maxWidth;
     final height = item.h / 100 * canvas.maxHeight;
-    final draggingThis = _draggingNode && _selectedId == item.id;
+    final draggingThis =
+        (_draggingNode && _selectedId == item.id) || _sliderActive;
     final motionDuration = draggingThis
         ? Duration.zero
         : DriveMotion.duration(context, 360);
@@ -865,26 +887,32 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
       top: top,
       width: width,
       height: height,
-      child: GestureDetector(
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _selectedId = item.id),
-        onPanStart: (_) => setState(() {
-          _selectedId = item.id;
-          _draggingNode = true;
-        }),
-        onPanUpdate: (details) {
+        onPointerDown: (event) {
+          if (_resizePointer != null || _panPointer != null) return;
+          _panPointer = event.pointer;
+          _panLast = event.position;
+          setState(() {
+            _selectedId = item.id;
+            _draggingNode = true;
+          });
+        },
+        onPointerMove: (event) {
+          if (event.pointer != _panPointer) return;
+          final last = _panLast;
+          if (last == null) return;
+          _panLast = event.position;
+          final delta = event.position - last;
           _updateSelected(
             (s) => s.copyWith(
-              x: _clampPct(s.x + details.delta.dx / canvas.maxWidth * 100, s.w),
-              y: _clampPct(
-                s.y + details.delta.dy / canvas.maxHeight * 100,
-                s.h,
-              ),
+              x: _clampPct(s.x + delta.dx / canvas.maxWidth * 100, s.w),
+              y: _clampPct(s.y + delta.dy / canvas.maxHeight * 100, s.h),
             ),
           );
         },
-        onPanEnd: (_) => setState(() => _draggingNode = false),
-        onPanCancel: () => setState(() => _draggingNode = false),
+        onPointerUp: (event) => _endPan(event.pointer),
+        onPointerCancel: (event) => _endPan(event.pointer),
         child: TweenAnimationBuilder<double>(
           key: ValueKey<String>('node-enter-${item.id}'),
           tween: Tween<double>(begin: 0.0, end: 1.0),
@@ -983,47 +1011,65 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
               ),
               if (isSelected)
                 Positioned(
-                  right: -4,
-                  bottom: -4,
-                  child: GestureDetector(
+                  right: -10,
+                  bottom: -10,
+                  child: Listener(
                     behavior: HitTestBehavior.opaque,
-                    onPanStart: (_) => setState(() {
-                      _selectedId = item.id;
-                      _draggingNode = true;
-                    }),
-                    onPanUpdate: (details) {
+                    onPointerDown: (event) {
+                      _resizePointer = event.pointer;
+                      _resizeLast = event.position;
+                      setState(() {
+                        _selectedId = item.id;
+                        _draggingNode = true;
+                      });
+                    },
+                    onPointerMove: (event) {
+                      if (event.pointer != _resizePointer) return;
+                      final last = _resizeLast;
+                      if (last == null) return;
+                      _resizeLast = event.position;
+                      final delta = event.position - last;
                       _updateSelected(
                         (s) => s.copyWith(
                           w: _snap(
-                            (s.w + details.delta.dx / canvas.maxWidth * 100)
-                                .clamp(8, 60),
+                            (s.w + delta.dx / canvas.maxWidth * 100).clamp(
+                              8,
+                              60,
+                            ),
                           ),
                           h: _snap(
-                            (s.h + details.delta.dy / canvas.maxHeight * 100)
-                                .clamp(10, 88),
+                            (s.h + delta.dy / canvas.maxHeight * 100).clamp(
+                              10,
+                              88,
+                            ),
                           ),
                         ),
                       );
                     },
-                    onPanEnd: (_) => setState(() => _draggingNode = false),
-                    onPanCancel: () => setState(() => _draggingNode = false),
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? DrivePalette.brakeRedBright
-                            : DrivePalette.pitElevated,
-                        border: Border.all(color: DrivePalette.gunmetal),
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(6),
-                          bottomRight: Radius.circular(7),
+                    onPointerUp: (event) => _endResize(event.pointer),
+                    onPointerCancel: (event) => _endResize(event.pointer),
+                    child: SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: DrivePalette.brakeRedBright,
+                            border: Border.all(color: DrivePalette.gunmetal),
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(8),
+                              bottomRight: Radius.circular(9),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_full,
+                            size: 11,
+                            color: DrivePalette.pitWhite,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.open_in_full,
-                        size: 9,
-                        color: DrivePalette.pitWhite,
                       ),
                     ),
                   ),
@@ -1297,12 +1343,19 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
             ),
           ],
         ),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: divisions,
-          onChanged: onChanged,
+        AnimatedScale(
+          scale: _sliderActive ? 1.03 : 1.0,
+          duration: DriveMotion.duration(context, 120),
+          curve: DriveMotion.springOut,
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+            onChangeStart: (_) => setState(() => _sliderActive = true),
+            onChangeEnd: (_) => setState(() => _sliderActive = false),
+          ),
         ),
       ],
     );
@@ -1342,12 +1395,21 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
             ),
           ],
         ),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: (max - min).round(),
-          onChanged: onChanged,
+        AnimatedScale(
+          scale: _sliderActive ? 1.03 : 1.0,
+          duration: DriveMotion.duration(context, 120),
+          curve: DriveMotion.springOut,
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: (max - min).round(),
+            onChanged: onChanged,
+            onChangeStart: onChanged == null
+                ? null
+                : (_) => setState(() => _sliderActive = true),
+            onChangeEnd: (_) => setState(() => _sliderActive = false),
+          ),
         ),
       ],
     );
