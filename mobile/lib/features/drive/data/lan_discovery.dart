@@ -31,47 +31,142 @@ abstract final class LanDiscovery {
     InternetAddress? broadcastAddress,
   }) async {
     final results = <String, DiscoveredHost>{};
-    RawDatagramSocket? socket;
     final stopwatch = Stopwatch()..start();
+    final sockets = <RawDatagramSocket>[];
+    final cleanups = <Future<void> Function()>[];
+    final sends = <void Function()>[];
     try {
-      socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-      socket.broadcastEnabled = true;
-      final target = broadcastAddress ?? InternetAddress('255.255.255.255');
       final payload = utf8.encode(probePayload);
-      socket.send(payload, target, discoveryPort);
-      final subscription = socket.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        final datagram = socket!.receive();
-        if (datagram == null) return;
+
+      Future<void> attachProbe(
+        InternetAddress bindAddress,
+        List<InternetAddress> targets,
+      ) async {
+        RawDatagramSocket? sock;
         try {
-          final decoded = jsonDecode(utf8.decode(datagram.data));
-          if (decoded is! Map<String, dynamic>) return;
-          if (decoded['app'] != 'ApexLink') return;
-          final session = decoded['session'];
-          if (session is! num) return;
-          final host = datagram.address.address;
-          results.putIfAbsent(
-            host,
-            () => DiscoveredHost(
-              name: decoded['name']?.toString() ?? host,
-              host: host,
-              sessionId: session.toInt(),
-              latencyMs: stopwatch.elapsedMilliseconds,
-            ),
+          sock = await RawDatagramSocket.bind(bindAddress, 0);
+          sock.broadcastEnabled = true;
+          sockets.add(sock);
+          final sub = sock.listen(
+            (event) {
+              if (event != RawSocketEvent.read) return;
+              _collectDatagrams(sock!, stopwatch, results);
+            },
+            onError: (_) {},
           );
-        } on FormatException {
-          // Not a bridge reply; ignore.
+          cleanups.add(sub.cancel);
+          void emit() {
+            for (final target in targets) {
+              try {
+                sock!.send(payload, target, discoveryPort);
+              } on Object {
+                // Ignore per-interface send errors; other targets remain active.
+              }
+            }
+          }
+
+          sends.add(emit);
+          emit();
+        } on Object {
+          sock?.close();
         }
-      });
-      await Future<void>.delayed(timeout);
-      await subscription.cancel();
+      }
+
+      if (broadcastAddress != null) {
+        await attachProbe(InternetAddress.anyIPv4, [broadcastAddress]);
+      } else {
+        final targetsByKey = <String, InternetAddress>{
+          '255.255.255.255': InternetAddress('255.255.255.255'),
+        };
+        final interfaceAddrs = <InternetAddress>[];
+        try {
+          final interfaces = await NetworkInterface.list(
+            includeLoopback: false,
+            type: InternetAddressType.IPv4,
+          );
+          for (final iface in interfaces) {
+            for (final addr in iface.addresses) {
+              final bytes = addr.rawAddress;
+              if (bytes.length != 4) continue;
+              interfaceAddrs.add(addr);
+              final directed = '${bytes[0]}.${bytes[1]}.${bytes[2]}.255';
+              targetsByKey.putIfAbsent(directed, () => InternetAddress(directed));
+            }
+          }
+        } on Object {
+          // Interface enumeration is best-effort; limited broadcast still runs.
+        }
+
+        await attachProbe(
+          InternetAddress.anyIPv4,
+          targetsByKey.values.toList(growable: false),
+        );
+        for (final addr in interfaceAddrs) {
+          final bytes = addr.rawAddress;
+          final directed = '${bytes[0]}.${bytes[1]}.${bytes[2]}.255';
+          await attachProbe(addr, [
+            InternetAddress(directed),
+            InternetAddress('255.255.255.255'),
+          ]);
+        }
+      }
+
+      const retryDelay = Duration(milliseconds: 250);
+      if (timeout > const Duration(milliseconds: 350)) {
+        await Future<void>.delayed(retryDelay);
+        for (final emit in sends) {
+          emit();
+        }
+        await Future<void>.delayed(timeout - retryDelay);
+      } else {
+        await Future<void>.delayed(timeout);
+      }
     } on Object {
       // Discovery is best-effort: manual entry remains available.
     } finally {
-      socket?.close();
+      for (final cleanup in cleanups) {
+        try {
+          await cleanup();
+        } on Object {
+          // Ignore cleanup errors.
+        }
+      }
+      for (final sock in sockets) {
+        sock.close();
+      }
     }
     final hosts = results.values.toList()
       ..sort((a, b) => a.latencyMs.compareTo(b.latencyMs));
     return hosts;
+  }
+
+  static void _collectDatagrams(
+    RawDatagramSocket sock,
+    Stopwatch stopwatch,
+    Map<String, DiscoveredHost> results,
+  ) {
+    while (true) {
+      final datagram = sock.receive();
+      if (datagram == null) break;
+      try {
+        final decoded = jsonDecode(utf8.decode(datagram.data));
+        if (decoded is! Map<String, dynamic>) continue;
+        if (decoded['app'] != 'ApexLink') continue;
+        final session = decoded['session'];
+        if (session is! num) continue;
+        final host = datagram.address.address;
+        results.putIfAbsent(
+          host,
+          () => DiscoveredHost(
+            name: decoded['name']?.toString() ?? host,
+            host: host,
+            sessionId: session.toInt(),
+            latencyMs: stopwatch.elapsedMilliseconds,
+          ),
+        );
+      } on FormatException {
+        // Not a bridge reply; ignore.
+      }
+    }
   }
 }

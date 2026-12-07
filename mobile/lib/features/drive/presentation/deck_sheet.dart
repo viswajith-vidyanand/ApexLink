@@ -11,7 +11,9 @@ Future<List<DeckSlot>?> showDeckSheet(
 }) async {
   try {
     return await Navigator.of(context).push<List<DeckSlot>>(
-      MaterialPageRoute<List<DeckSlot>>(
+      buildFluidPageRoute<List<DeckSlot>>(
+        context,
+        expandFrom: const Alignment(0.92, 0.85),
         builder: (context) => ControlDeckPage(
           currentSlots: currentSlots,
           onPadButtonsChanged: onPadButtonsChanged,
@@ -168,10 +170,9 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: DrivePalette.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
@@ -232,20 +233,23 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: _editMode
-                    ? _CustomizeView(
-                        slots: _slots,
-                        onApplyPreset: _applyPreset,
-                        onEditSlot: _editSlot,
-                        onRemoveSlot: _slots.length > 2
-                            ? (index) => setState(() => _slots.removeAt(index))
-                            : null,
-                        onAddSlot: _slots.length < 8 ? _addSlot : null,
-                      )
-                    : _FullPadGrid(
-                        heldButtons: _heldButtons,
-                        onButtonHeld: _setButtonHeld,
-                      ),
+                child: SlidingFadeSwitcher(
+                  switchKey: _editMode,
+                  child: _editMode
+                      ? _CustomizeView(
+                          slots: _slots,
+                          onApplyPreset: _applyPreset,
+                          onEditSlot: _editSlot,
+                          onRemoveSlot: _slots.length > 2
+                              ? (index) => setState(() => _slots.removeAt(index))
+                              : null,
+                          onAddSlot: _slots.length < 8 ? _addSlot : null,
+                        )
+                      : _FullPadGrid(
+                          heldButtons: _heldButtons,
+                          onButtonHeld: _setButtonHeld,
+                        ),
+                ),
               ),
               if (_editMode) ...<Widget>[
                 const SizedBox(height: 10),
@@ -267,8 +271,7 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

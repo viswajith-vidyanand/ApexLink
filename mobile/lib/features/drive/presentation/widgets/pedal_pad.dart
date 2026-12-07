@@ -88,9 +88,23 @@ final class PedalPad extends StatefulWidget {
 }
 
 class _PedalPadState extends State<PedalPad> {
+  final GlobalKey _lockKey = GlobalKey();
   int? _activePointer;
   double _value = 0;
   bool _locked = false;
+
+  bool _isOverLock(Offset globalPosition) {
+    final context = _lockKey.currentContext;
+    if (context == null) return false;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final local = box.globalToLocal(globalPosition);
+    const pad = 6.0;
+    return local.dx >= -pad &&
+        local.dy >= -pad &&
+        local.dx <= box.size.width + pad &&
+        local.dy <= box.size.height + pad;
+  }
 
   @override
   void didUpdateWidget(PedalPad oldWidget) {
@@ -183,10 +197,8 @@ class _PedalPadState extends State<PedalPad> {
             behavior: HitTestBehavior.opaque,
             onPointerDown: (event) {
               if (!widget.enabled || _locked || _activePointer != null) return;
-              // The lock toggle occupies the bottom-right corner; don't
-              // let taps on it also press the pedal.
-              if (event.localPosition.dx >= constraints.maxWidth - 44 &&
-                  event.localPosition.dy >= constraints.maxHeight - 48) {
+              // Do not press the pedal when tapping the lock toggle.
+              if (_isOverLock(event.position)) {
                 return;
               }
               _activePointer = event.pointer;
@@ -203,13 +215,13 @@ class _PedalPadState extends State<PedalPad> {
                 duration: DriveMotion.duration(context, 100),
                 curve: DriveMotion.easeOut,
                 decoration: BoxDecoration(
-                  color: DrivePalette.trackWell,
+                  color: DrivePalette.trackWell.withValues(alpha: 0.72),
                   border: Border.all(
                     color: _locked
                         ? DrivePalette.cautionAmber
                         : engaged
                         ? widget.foreground
-                        : widget.color,
+                        : widget.color.withValues(alpha: 0.72),
                     width: engaged ? 2 : 1.5,
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -230,8 +242,10 @@ class _PedalPadState extends State<PedalPad> {
                       Align(
                         alignment: Alignment.bottomCenter,
                         child: AnimatedFractionallySizedBox(
-                          duration: DriveMotion.duration(context, 48),
-                          curve: DriveMotion.easeOut,
+                          duration: _activePointer != null
+                              ? Duration.zero
+                              : DriveMotion.duration(context, 240),
+                          curve: DriveMotion.springOut,
                           widthFactor: 1,
                           heightFactor: _value,
                           child: DecoratedBox(
@@ -280,68 +294,64 @@ class _PedalPadState extends State<PedalPad> {
                                 ),
                               ),
                             const Spacer(),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '$percentage%',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    color: _locked
-                                        ? DrivePalette.cautionAmber
-                                        : widget.foreground,
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: const <FontFeature>[
-                                      FontFeature.tabularFigures(),
-                                    ],
+                            if (constraints.maxWidth >= 96)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '$percentage%',
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: _locked
+                                                ? DrivePalette.cautionAmber
+                                                : widget.foreground,
+                                            fontSize: 32,
+                                            fontWeight: FontWeight.w800,
+                                            fontFeatures: const <FontFeature>[
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  _buildLockButton(size: compact ? 30 : 34),
+                                ],
+                              )
+                            else ...<Widget>[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '$percentage%',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: _locked
+                                          ? DrivePalette.cautionAmber
+                                          : widget.foreground,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const <FontFeature>[
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 4),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: _buildLockButton(size: 28),
+                              ),
+                            ],
                           ],
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 10,
-                        right: 6,
-                        child: Semantics(
-                          button: true,
-                          enabled: widget.enabled,
-                          toggled: _locked,
-                          label: _locked
-                              ? 'Unlock ${widget.label}'
-                              : 'Lock ${widget.label} at current value',
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: widget.enabled ? _toggleLock : null,
-                            child: Container(
-                              key: ValueKey<String>(
-                                'pedal-lock-${widget.label}',
-                              ),
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: DrivePalette.pitElevated.withValues(
-                                  alpha: 0.92,
-                                ),
-                                border: Border.all(
-                                  color: _locked
-                                      ? DrivePalette.cautionAmber
-                                      : DrivePalette.gunmetal,
-                                ),
-                              ),
-                              child: Icon(
-                                _locked ? Icons.lock : Icons.lock_open_outlined,
-                                size: 17,
-                                color: _locked
-                                    ? DrivePalette.cautionAmber
-                                    : DrivePalette.slateMuted,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ],
@@ -351,6 +361,60 @@ class _PedalPadState extends State<PedalPad> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildLockButton({required double size}) {
+    return Semantics(
+      button: true,
+      enabled: widget.enabled,
+      toggled: _locked,
+      label: _locked
+          ? 'Unlock ${widget.label}'
+          : 'Lock ${widget.label} at current value',
+      child: GestureDetector(
+        key: _lockKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? _toggleLock : null,
+        child: AnimatedContainer(
+          key: ValueKey<String>('pedal-lock-${widget.label}'),
+          duration: DriveMotion.duration(context, 180),
+          curve: DriveMotion.springOut,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _locked
+                ? DrivePalette.amberContainer
+                : DrivePalette.pitElevated.withValues(alpha: 0.92),
+            border: Border.all(
+              color: _locked
+                  ? DrivePalette.cautionAmber
+                  : DrivePalette.gunmetal,
+            ),
+            boxShadow: _locked
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: DrivePalette.cautionAmber.withValues(alpha: 0.35),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : null,
+          ),
+          child: AnimatedSwitcher(
+            duration: DriveMotion.duration(context, 160),
+            switchInCurve: DriveMotion.springOut,
+            child: Icon(
+              _locked ? Icons.lock : Icons.lock_open_outlined,
+              key: ValueKey<bool>(_locked),
+              size: size * 0.5,
+              color: _locked
+                  ? DrivePalette.cautionAmber
+                  : DrivePalette.slateMuted,
+            ),
+          ),
+        ),
       ),
     );
   }

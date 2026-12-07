@@ -2,7 +2,7 @@
 
 # ApexLink
 
-**Your phone. Your wheel.** ApexLink turns an Android or iPhone into a landscape steering wheel with analog pedals and a live Forza Horizon 6 telemetry dash — paired over Wi-Fi to a native Windows virtual Xbox 360 bridge.
+**Your phone. Your wheel.** ApexLink turns an Android or iPhone into a landscape steering wheel with analog pedals and a live Forza telemetry dash — paired over Wi-Fi, hotspot, or USB tether to a native Windows virtual Xbox 360 bridge for **Forza, PC racing sims, and browser games**.
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 [![Release Builds](../../actions/workflows/release.yml/badge.svg)](../../actions/workflows/release.yml)
@@ -19,10 +19,10 @@
 
 ## 60-Second Setup
 
-1. **Install:** Download the **Windows Setup** file above on your PC and the **Android APK** on your phone (iPhone: build from source — see [Download & Install](#download--install)). Put both devices on the same private Wi-Fi.
-2. **Start the bridge:** Open **ApexLink Bridge** on Windows, enter your phone's Wi-Fi IPv4, keep the generated **Session ID**, and click **START BRIDGE** (badge shows `Listening`, then `Connected · …` once the phone pairs).
-3. **Enable telemetry:** In Forza Horizon 6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1`, port `20127`.
-4. **Connect & drive:** Open **ApexLink** on your phone — it opens on the **scan-to-pair** screen. Tap **`SCAN QR CODE`** and point the camera at the bridge's code (or type the PC IPv4 + Session ID manually) and tap **CONNECT**. Pairing hands off to the controller; pick **GYRO / WHEEL / BUTTONS** and drive. (The top-bar back arrow disconnects and returns to the pair screen.)
+1. **Install:** Download the **Windows Setup** file above on your PC and the **Android APK** on your phone (iPhone: build from source — see [Download & Install](#download--install)). Put both devices on the same Wi-Fi, phone hotspot, or USB tether.
+2. **Start the bridge:** Open **ApexLink Bridge** on Windows, optionally enter your phone's IPv4 (or let it pair on first packet), keep the **Session PIN**, and click **Start Bridge** (badge shows `Listening`, then `Connected · …` once the phone pairs; click **Pause** anytime to neutralize outputs while keeping telemetry alive). Your virtual Xbox 360 controller is now active for **any XInput PC game or browser game**.
+3. **Enable Forza telemetry *(optional — Forza only)*:** In Forza Horizon 4/5/6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1`, port `20127`.
+4. **Connect & drive:** Open **ApexLink** on your phone — it opens on the **Connect Hub** (`Scan QR` / `LAN Scan` / `Manual IP`). Tap **`PAIR VIA QR CODE`** and scan the bridge's sidebar QR, pick your PC from **`LAN SCAN`**, or enter the PC IPv4 + Session ID manually and tap **`LAUNCH RACING CONTROLLER`**. Pick **GYRO / WHEEL / BUTTONS** and drive. *(For browser games such as LibreCorsa, click the game page once, tap any deck button like **`E-Brake`** or **`Shift +`** on your phone to wake the browser's Gamepad API, and select **`Controller`** as the active device.)*
 
 > Stuck? The [full setup guide](#quick-setup-guide) covers firewall prompts, multiple network adapters, and the optional mini-map capture.
 
@@ -31,9 +31,9 @@
 Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. **ApexLink** uses a unified **AMOLED Motorsport** cockpit design built around deep AMOLED black surfaces, signal-red braking & shift redlines, signal-green throttle & steering telemetry, and crisp multi-segment tachometer LED bars:
 
 - **Ergonomic landscape zones:** Steering owns one side, dynamic red **Brake** and green **Throttle** touch columns own the opposite side, and live **Forza Horizon 6** gear/RPM/speed telemetry anchors the center — with one-tap **Swap Sides** for left- or right-hand preference.
-- **Native Windows Virtual Xbox 360 Bridge:** Pairs directly over UDP to emulate a standard Xbox 360 gamepad via **ViGEmBus** (`SimRacingController.Bridge.Desktop`), so Forza Horizon 6 recognizes your phone out of the box without Steam Input hacks.
-- **Truthful live telemetry:** 12-segment tachometer LED array, gear shift pop, `km/h` speed, `SHIFT`, `SLIP`, optional `LIGHTS`, and faded mini-map (`UDP 20130` screen capture or automatic `POS TRAIL` coordinate ribbon). Unknown, stale, or paused states display muted `N/A` (gear/speed) or `—` (RPM/indicators) rather than misleading zeros.
-- **Unified mobile + desktop aesthetic:** The Windows companion matches the phone app token-for-token with AMOLED Black (`#000000`) chrome, 12-segment tachometer LEDs, boot gauge sweep, dual-instrument FH6/Xbox 360 gauges, tactile press animations, clickable IP copying, and a slide-over `HUD CAPTURE` drawer.
+- **Native Windows Virtual Xbox 360 Bridge:** Pairs directly over UDP to emulate a standard Xbox 360 gamepad via **ViGEmBus** (`SimRacingController.Bridge.Desktop`), so **Forza**, PC sims, and **browser Gamepad API games** recognize your phone out of the box without Steam Input hacks.
+- **Truthful live telemetry:** 24-segment mobile tachometer LED bar (12-segment on the Windows gauge card), gear shift pop, `km/h` speed, `SHIFT`, `SLIP`, optional `LIGHTS`, and faded mini-map (`UDP 20130` screen capture or automatic `POS TRAIL` coordinate ribbon). Unknown, stale, or paused states display muted `N/A` (gear/speed) or `—` (RPM/indicators) rather than misleading zeros.
+- **Unified mobile + desktop aesthetic:** The Windows companion matches the phone app token-for-token with custom dark chrome AMOLED Black (`#000000`) surfaces, staggered letter-by-letter status reveals (`charReveal`), QR `pulseRing` pairing card, 12-segment tachometer LEDs, live FH6/XInput gauges, `Pause`/`Resume` stream control, `Test Rumble` haptic shake feedback, clickable IP copying, and a slide-over `Calibrate` HUD capture drawer.
 
 ---
 
@@ -49,7 +49,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | Control Deck Editor (`844×390`) |
 | :---: |
 | ![Control Deck Editor](docs/images/mobile-control-deck.png) |
-| *Full-screen editor behind the footer `DECK` button: hold-to-press Full Pad (all 15 Xbox buttons) plus the `CUSTOMIZE` tab — presets, add/edit/remove quick slots, then `SAVE DECK`. The gear icon opens the matching full-screen ergonomics & gyro calibration page.* |
+| *Full-screen editor behind the footer `DECK` button: hold-to-press Full Pad (all 15 Xbox buttons) plus the `CUSTOMIZE` tab — presets, add/edit/remove quick slots, then `SAVE DECK`. The settings gear opens **Controller Studio** (`Layout` snap-grid HUD editor, `Gyro & Pedals`, and `LAN & UDP`).* |
 
 
 
@@ -68,7 +68,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | Ready to Pair | Bridge Running (Live Gauges) | Slide-Over HUD Capture Drawer |
 | :---: | :---: | :---: |
 | ![Windows Bridge Ready](docs/images/desktop-bridge-stopped.png) | ![Windows Bridge Running](docs/images/desktop-bridge-running.png) | ![Windows Bridge HUD Capture](docs/images/desktop-bridge-capture.png) |
-| *Sidebar companion (Stitch Windows design): brand + section nav, always-visible pairing QR in the sidebar, host-endpoint/trust card, Paired Device / Virtual Output / Telemetry Bridge status cards.* | *Bridge running (`Pause Stream`): Live Input Monitor with steering/brake/throttle axes and mapped-action highlighting, Active Game Profile (FH6 detection, session PIN, Calibrate, Test Rumble), Connection & Pairing card.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler slid out over the workspace.* |
+| *Frameless AMOLED companion (`ApexLink WIN · VIGEMBUS V1.22`): animated status header (`STOPPED` / `Start Bridge`), floating device/Xbox 360/UDP pill badges, inline target IPv4 & Session PIN inputs, `Pair Android` card with animated emerald QR ring, live XInput/Forza instruments, and profile footer (`Calibrate`, `Test Rumble`, `LOG ▾`).* | *Bridge running (`Listening` / `Stop Bridge` / `Pause`): live steering/brake/throttle monitor, mapped XInput pills, pulsing connection ring, and live RPM/Gear/Speed deck above the fold.* | *Optional UDP `20130` mini-map region crop & headlight pixel sampler slid out over the workspace via `Calibrate`.* |
 
 ---
 
@@ -80,7 +80,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 
 | Platform | Download | What It Does |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) Installer** | **[ApexLink-Setup-win-x64.exe](../../releases/latest/download/ApexLink-Setup-win-x64.exe)** | One-click Windows Setup: installs **ApexLink Bridge** + CLI (no `.NET` install needed), installs the **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** driver *(BSD 3-Clause)* if missing, opens Private Wi-Fi Firewall UDP ports `20127–20128`, and creates Start Menu / Desktop shortcuts. |
+| **Windows 10/11 (x64) Installer** | **[ApexLink-Setup-win-x64.exe](../../releases/latest/download/ApexLink-Setup-win-x64.exe)** | One-click Windows Setup: installs **ApexLink Bridge** + CLI (no `.NET` install needed), installs the **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** driver *(BSD 3-Clause)* if missing, adds app-scoped Firewall rules for UDP `20127`, `20128`, and `20131` (Private & Public networks for hotspots/USB tethering), and creates Start Menu / Desktop shortcuts. |
 | **Windows 10/11 (x64) Portable** | **[ApexLink-Bridge-win-x64.exe](../../releases/latest/download/ApexLink-Bridge-win-x64.exe)** | Standalone single-file Windows `.exe` with zero installation — if ViGEmBus is missing on launch, click the built-in **`GET VIGEMBUS`** button in the app. |
 | **Android Phone / Tablet** | **[ApexLink-android.apk](../../releases/latest/download/ApexLink-android.apk)** | Download directly on your Android device, tap to open, and allow **Install unknown apps** when prompted. |
 
@@ -127,18 +127,23 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 4. Click **`START BRIDGE`**. Confirm the badge shows `Listening` (then `Connected · …` after pairing) and the collapsible log reports `Virtual Xbox 360 controller ready.`
 5. Click **`PAIR BY QR`** to show a pairing code containing this PC's address and Session ID.
 
-> **Windows Firewall:** **`ApexLink-Setup-win-x64.exe`** opens Private Wi-Fi **UDP `20127`** (FH6 Data Out) and **UDP `20128`** (phone control) automatically. If using the portable `.exe`, allow those ports on Private networks when prompted.
+> **Windows Firewall:** **`ApexLink-Setup-win-x64.exe`** adds app-scoped rules allowing **ApexLink Bridge** on UDP `20127` (Forza Data Out), `20128` (phone control), and `20131` (LAN Scan) across both Private Wi-Fi and Public networks (hotspot / USB tethering). If running the portable `.exe` or CLI directly on Windows, allow it on **both Private and Public** networks when prompted.
 
-### 2. Enable Forza Horizon 6 Data Out
-In Forza Horizon 6, navigate to **Settings → HUD and Gameplay → Data Out**:
-- **Data Out:** `On`
-- **Data Out IP Address:** `127.0.0.1`
-- **Data Out IP Port:** `20127` *(avoid ports `5200–5300`, which FH6 uses internally for its outgoing socket)*
+### 2. Forza, PC Games & Browser Games (e.g. LibreCorsa)
+- **Forza Horizon (optional live phone telemetry):** Navigate to **Settings → HUD and Gameplay → Data Out**:
+  - **Data Out:** `On`
+  - **Data Out IP Address:** `127.0.0.1`
+  - **Data Out IP Port:** `20127` *(avoid ports `5200–5300`, which Forza uses internally for its outgoing socket)*
+- **Any XInput PC game:** Works automatically as Xbox 360 Controller Slot 1 via **ViGEmBus** (`Left Stick X` = steer, `RT` = throttle, `LT` = brake, plus all 15 action deck buttons). Telemetry `UDP 20127` is optional; games without telemetry still receive full controls while the phone shows `—` waiting telemetry.
+- **Browser games (`https://librecorsa.org/play`, etc.):**
+  1. Click inside the browser game window so it has focus.
+  2. **Tap any action button on your phone** (e.g. **`E-Brake`** = `A`, **`Shift +`** = `B`, **`Menu`** = `Start`) — Chromium / Edge / Firefox hide gamepads until a button press wakes the Web Gamepad API (tilting/pedals alone will not wake it).
+  3. In **LibreCorsa**, open **Settings → Controls → Device**, switch **Active device** from `Keyboard` to **`Controller`**, keep **Controller input events** `OFF`, and optionally pick **`Forza style`** under *Controller → Buttons → Button layout*. On track, hold **Throttle (`RT`)** to launch and **`Cam` (`RB`)** to adjust seat view.
 
 ### 3. Pair & Drive on Your Phone
-1. Launch **ApexLink** (locked cleanly in landscape).
-2. Tap the **Link** button (top-left), tap **`SCAN QR CODE`**, and point the camera at the bridge's `PAIR BY QR` code — or type the PC IPv4 + Session ID manually — then tap **`CONNECT`**.
-3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), tap the **Settings** gear if you want to **Swap Sides**, invert/calibrate gyro angle (`25°–90°`), and tap the **Lock** icon before grid start to prevent accidental taps mid-corner.
+1. Launch **ApexLink** (Connect Hub launches immediately).
+2. Tap **`PAIR VIA QR CODE`** under **Scan QR**, pick your PC automatically in **LAN Scan** (`UDP 20131`), or enter PC IPv4 + Session ID in **Manual IP**, then tap **`LAUNCH RACING CONTROLLER`**.
+3. Pick your steering style (**`GYRO`**, **`WHEEL`**, or **`BUTTONS`**), open **Settings** (`Controller Studio`) to drag/resize HUD blocks, **Swap Pedals**, toggle **Haptic Gear Shift** or **Exponential Throttle**, or calibrate gyro angle (`25°–90°`), and tap **Lock** before grid start to prevent accidental layout/mode taps mid-corner.
 
 ### 4. *(Optional)* Stream In-Game Mini-Map & Headlight Status
 Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, enable **mini-map capture stream** (`UDP 20130`, `4 Hz`), and enter your HUD crop (`X/Y/Width/Height`) + optional headlight indicator pixel (`Light X/Y`), then press **`Test Capture Crop`**. Leaving it off automatically uses the built-in FH6 `POS TRAIL` ribbon.
@@ -150,7 +155,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 | Feature | Details |
 | :--- | :--- |
 | **3 Steering Modes** | **`GYRO`** (no on-screen wheel: brake owns the left edge, throttle the right edge, slim steer bar + `CENTER` recalibration in the dash; averaged neutral calibration, smoothing, and a 1.5° dead zone keep it stable — `WHEEL TURN X/Y` default, `FLAT TILT X/Z` optional), **`WHEEL`** (multi-touch drag wheel with elastic center return), and **`BUTTONS`** (multi-pointer hold left/right). |
-| **Whole-Region Pedals** | Full vertical **Brake** (signal-red) and **Throttle** (signal-green) slide columns with calibrated ticks and leading fill caps — immediate linear travel (`0–100%`), resetting to `0%` on release. Each pedal has a **lock toggle** (top-right padlock): tap it while holding a value to freeze the pedal there (cruise throttle / held brake, amber percent + border); tap again to release to `0%`. Pause, disconnect, and mode resets always clear locks. |
+| **Whole-Region Pedals** | Full vertical **Brake** (signal-red) and **Throttle** (signal-green) slide columns with calibrated ticks, leading fill caps, and optional exponential response (`v^1.5`) — immediate travel (`0–100%`), resetting to `0%` on release. Each pedal has a **lock toggle** (cleanly positioned bottom-right beside/below the readout): tap while holding a value to freeze the pedal there (amber readout + border); tap again to release to `0%`. Pause, disconnect, and mode resets always clear locks. |
 | **Customizable Action Deck** | `2–8` configurable quick-hold slots in the Stitch footer layout — primary pair left (`E-Brake`, `Shift -`), icon utility well in the middle (`Lights`, `Map`, `Cam`, `Menu`), primary pair right (`Shift +`, amber `Rewind`) — with `Forza Race`, `Drift / Clutch`, and `Cruise / Explore` presets plus **Full Pad** access to all 15 Xbox 360 buttons (`A`, `B`, `X`, `Y`, `LB`, `RB`, `LS`, `RS`, `D-Pad`, `View`, `Menu`, `Guide`). |
 | **Safety & Fail-Safes** | **Race Lock** guards mode/link/deck edits while keeping `PAUSE`, `RECENTER`, steering, pedals, and actions live. **Pause**, backgrounding, disconnect, or a `250 ms` UDP drop on Windows immediately neutralizes every axis, trigger, and button. |
 | **Settings Persistence** | Last PC/Phone IPv4, `sessionId`, side swap, gyro calibration, action deck slots, and HUD crop coordinates persist locally on both devices. |
@@ -180,7 +185,7 @@ Click **`HUD CAPTURE`** on the Windows Bridge to slide open the capture drawer, 
 - `bridge/` — .NET 10 solution (`SimRacingController.Bridge.slnx`):
   - `SimRacingController.Bridge.Core` — `SRC1` & `SRM1` binary codecs, FH6 324-byte parser, freshness/fail-safe evaluators, settings persistence.
   - `SimRacingController.Bridge.Gamepad` — `VigemVirtualGamepad` (`Nefarius.ViGEm.Client`), `GamepadSmokeRunner`, and `DriveSessionRunner`.
-  - `SimRacingController.Bridge.Desktop` — AMOLED Motorsport WPF companion (`820×590` minimal instrument UI + GDI crop capture).
+  - `SimRacingController.Bridge.Desktop` — Frameless AMOLED Motorsport WPF companion (`1120×740`, QR pairing card, XInput/FH6 instruments, GDI crop capture, and fluid animations).
   - `SimRacingController.Bridge.Cli` — Headless CLI (`drive`, `gamepad-smoke`, standalone UDP `20127` monitor).
   - `SimRacingController.Bridge.Tests` — xUnit unit and UDP loopback integration suite.
 - `protocol/` — Wire specs: [control-v1.md](protocol/control-v1.md), [fh6-data-out-v1.md](protocol/fh6-data-out-v1.md), and [map-capture-v1.md](protocol/map-capture-v1.md).

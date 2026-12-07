@@ -139,7 +139,11 @@ class _PairingPageState extends State<PairingPage>
   Future<void> _scanQr() async {
     if (_busy) return;
     final raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const QrScannerPage()),
+      buildFluidPageRoute<String>(
+        context,
+        expandFrom: const Alignment(0, 0.25),
+        builder: (_) => const QrScannerPage(),
+      ),
     );
     if (raw == null || !mounted) return;
     final parsed = parseApexLinkPairingPayload(raw);
@@ -192,14 +196,21 @@ class _PairingPageState extends State<PairingPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: DrivePalette.surface,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final landscapeShort = constraints.maxHeight < 500;
-            final gap = landscapeShort ? 8.0 : 16.0;
-            return SingleChildScrollView(
-              padding: EdgeInsets.all(landscapeShort ? 8 : 16),
-              child: Center(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final landscapeShort = constraints.maxHeight < 500;
+          final gap = landscapeShort ? 8.0 : 16.0;
+          final topInset = !landscapeShort && MediaQuery.viewPaddingOf(context).top > 0
+              ? 18.0
+              : (landscapeShort ? 8.0 : 16.0);
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              landscapeShort ? 12 : 16,
+              topInset,
+              landscapeShort ? 12 : 16,
+              landscapeShort ? 8 : 16,
+            ),
+            child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: Form(
@@ -214,11 +225,19 @@ class _PairingPageState extends State<PairingPage>
                         SizedBox(height: gap),
                         _tabs(),
                         SizedBox(height: gap),
-                        switch (_tab) {
-                          1 => _lanPanel(),
-                          2 => _manualPanel(),
-                          _ => _qrPanel(landscapeShort),
-                        },
+                        AnimatedSize(
+                          duration: DriveMotion.duration(context, 240),
+                          curve: DriveMotion.springOut,
+                          alignment: Alignment.topCenter,
+                          child: SlidingFadeSwitcher(
+                            switchKey: _tab,
+                            child: switch (_tab) {
+                              1 => _lanPanel(),
+                              2 => _manualPanel(),
+                              _ => _qrPanel(landscapeShort),
+                            },
+                          ),
+                        ),
                         SizedBox(height: gap),
                         _footer(landscapeShort),
                         if (widget.allowSkip && widget.onSkip != null)
@@ -234,8 +253,7 @@ class _PairingPageState extends State<PairingPage>
             );
           },
         ),
-      ),
-    );
+      );
   }
 
   Widget _header() {
@@ -285,27 +303,10 @@ class _PairingPageState extends State<PairingPage>
           ),
         ),
         if (widget.onOpenSettings != null)
-          Semantics(
-            button: true,
-            label: 'App settings',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpenSettings,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: DrivePalette.pitElevated,
-                  border: Border.all(color: DrivePalette.gunmetal),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.settings_outlined,
-                  color: DrivePalette.pitWhite,
-                  size: 19,
-                ),
-              ),
-            ),
+          SpinningSettingsButton(
+            onPressed: widget.onOpenSettings!,
+            tooltip: 'App settings',
+            size: const Size(40, 40),
           ),
       ],
     );
@@ -346,12 +347,10 @@ class _PairingPageState extends State<PairingPage>
         : _busy
         ? 'Talking to the bridge on your LAN…'
         : _error ?? 'Scan the Windows QR or pick a LAN host.';
-    return Container(
-      padding: EdgeInsets.all(landscapeShort ? 12 : 16),
-      decoration: BoxDecoration(
-        color: DrivePalette.pitSlate,
-        border: Border.all(color: DrivePalette.gunmetal),
-        borderRadius: BorderRadius.circular(16),
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 4,
+        vertical: landscapeShort ? 2 : 6,
       ),
       child: Row(
         children: <Widget>[
@@ -387,8 +386,9 @@ class _PairingPageState extends State<PairingPage>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: DrivePalette.pitWhite,
-                    fontSize: landscapeShort ? 17 : 20,
+                    fontSize: landscapeShort ? 18 : 22,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -406,22 +406,33 @@ class _PairingPageState extends State<PairingPage>
             ),
           ),
           const SizedBox(width: 12),
-          Container(
+          AnimatedContainer(
+            duration: DriveMotion.duration(context, 220),
+            curve: DriveMotion.springOut,
             width: 48,
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: connected
                   ? DrivePalette.throttleContainer
-                  : DrivePalette.trackWell,
+                  : DrivePalette.pitSlate,
               border: Border.all(
                 color: connected
                     ? DrivePalette.throttleGreen
                     : DrivePalette.gunmetal,
               ),
+              boxShadow: connected
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: DrivePalette.throttleGreen.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                      ),
+                    ]
+                  : null,
             ),
-            child: Icon(
-              connected ? Icons.check_circle : Icons.qr_code_scanner,
+            child: ElasticMorphIcon(
+              icon: connected ? Icons.check_circle : Icons.qr_code_scanner,
+              morphKey: connected,
               color: connected
                   ? DrivePalette.onThrottleContainer
                   : DrivePalette.slateMuted,
@@ -435,53 +446,14 @@ class _PairingPageState extends State<PairingPage>
 
   Widget _tabs() {
     const labels = <String>['Scan QR', 'LAN Scan', 'Manual IP'];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: DrivePalette.pitSlate,
-        border: Border.all(color: DrivePalette.gunmetal),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: i == _tab,
-                label: labels[i],
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _selectTab(i),
-                  child: AnimatedContainer(
-                    duration: DriveMotion.duration(context, 120),
-                    curve: DriveMotion.easeOut,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == _tab
-                          ? DrivePalette.pitWhite
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      labels[i].toUpperCase(),
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: i == _tab
-                            ? DrivePalette.carbon
-                            : DrivePalette.slateMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return SlidingPillRail(
+      height: 42,
+      selectedIndex: _tab,
+      labels: <String>[for (final label in labels) label.toUpperCase()],
+      semanticLabels: labels,
+      fontSize: 11,
+      trackColor: DrivePalette.pitSlate,
+      onSelected: _selectTab,
     );
   }
 
@@ -529,16 +501,45 @@ class _PairingPageState extends State<PairingPage>
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
-                child: Text(
-                  _busy ? 'SCANNING…' : 'AUTO-FOCUS',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: DrivePalette.throttleBright,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'Space Mono',
-                    letterSpacing: 0.8,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    AnimatedBuilder(
+                      animation: _laser,
+                      builder: (context, _) {
+                        return Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: DrivePalette.throttleBright.withValues(
+                              alpha: 0.45 + 0.55 * _laser.value,
+                            ),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: DrivePalette.throttleBright.withValues(
+                                  alpha: 0.5 * _laser.value,
+                                ),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _busy ? 'SCANNING…' : 'LIVE CAM',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: DrivePalette.throttleBright,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'Space Mono',
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -547,6 +548,7 @@ class _PairingPageState extends State<PairingPage>
         const SizedBox(height: 12),
         Container(
           height: finderHeight,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: DrivePalette.trackWell,
             border: Border.all(color: DrivePalette.gunmetal),
@@ -554,6 +556,59 @@ class _PairingPageState extends State<PairingPage>
           ),
           child: Stack(
             children: <Widget>[
+              // Subtle simulated PC monitor QR preview matching Stitch v3
+              // camera breathing effect without blocking target instructions.
+              AnimatedBuilder(
+                animation: _laser,
+                builder: (context, child) {
+                  final scale = 1.0 + 0.018 * _laser.value;
+                  final dx = -2.0 + 4.0 * _laser.value;
+                  final dy = -1.5 + 3.0 * _laser.value;
+                  return Transform.translate(
+                    offset: Offset(dx, dy),
+                    child: Transform.scale(scale: scale, child: child),
+                  );
+                },
+                child: Center(
+                  child: Opacity(
+                    opacity: 0.28,
+                    child: Container(
+                      width: landscapeShort ? 148 : 196,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: DrivePalette.pitSlate,
+                        border: Border.all(color: DrivePalette.gunmetal),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: const <Widget>[
+                              Text(
+                                'APEXLINK PC',
+                                style: TextStyle(
+                                  color: DrivePalette.pitWhite,
+                                  fontSize: 7,
+                                  fontFamily: 'Space Mono',
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Icon(
+                                Icons.laptop_windows,
+                                size: 9,
+                                color: DrivePalette.slateMuted,
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: landscapeShort ? 58 : 88),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               _corner(top: 12, left: 12, vertical: true, horizontal: true),
               _corner(top: 12, right: 12, vertical: true, horizontal: false),
               _corner(bottom: 12, left: 12, vertical: false, horizontal: true),
@@ -573,26 +628,37 @@ class _PairingPageState extends State<PairingPage>
                     top: laserTop,
                     child: Container(
                       height: 2,
-                      color: DrivePalette.brakeRedBright,
+                      decoration: BoxDecoration(
+                        color: DrivePalette.brakeRedBright,
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: DrivePalette.brakeRedBright.withValues(
+                              alpha: 0.75,
+                            ),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
               ),
-              Center(
+              const Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Icon(
                       Icons.qr_code_2,
-                      size: 34,
-                      color: DrivePalette.slateMuted,
+                      size: 30,
+                      color: DrivePalette.pitWhite,
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
+                    SizedBox(height: 6),
+                    Text(
                       'Align Windows QR code',
                       style: TextStyle(
-                        color: DrivePalette.slateMuted,
+                        color: DrivePalette.pitWhite,
                         fontSize: 11,
+                        fontWeight: FontWeight.w700,
                         fontFamily: 'Space Mono',
                       ),
                     ),

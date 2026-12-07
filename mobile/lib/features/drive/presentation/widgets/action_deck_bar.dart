@@ -3,6 +3,23 @@ import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
+IconData? deckActionIcon(DeckSlot slot) {
+  final upper = slot.label.toUpperCase();
+  return switch (slot.button) {
+    XboxButton.x when upper.contains('SHIFT') => Icons.keyboard_arrow_down,
+    XboxButton.b when upper.contains('SHIFT') => Icons.keyboard_arrow_up,
+    XboxButton.y when upper.contains('REWIND') => Icons.fast_rewind,
+    XboxButton.rightShoulder when upper.contains('CAM') =>
+      Icons.videocam_outlined,
+    XboxButton.back when upper.contains('MAP') => Icons.map_outlined,
+    XboxButton.start when upper.contains('MENU') || upper.contains('PAUSE') =>
+      Icons.menu,
+    XboxButton.leftThumb when upper.contains('LIGHT') =>
+      Icons.light_mode_outlined,
+    _ => null,
+  };
+}
+
 /// Icon for a utility-well deck slot, by button (shared with the HUD
 /// canvas footer blocks).
 IconData? deckUtilityIcon(DeckSlot slot) {
@@ -24,6 +41,8 @@ final class ActionDeckBar extends StatefulWidget {
     required this.slots,
     required this.onButtonsChanged,
     required this.onOpenDeck,
+    this.beamMode,
+    this.onLightsTapped,
     this.enabled = true,
     this.locked = false,
     this.resetGeneration = 0,
@@ -34,6 +53,8 @@ final class ActionDeckBar extends StatefulWidget {
   final List<DeckSlot> slots;
   final ValueChanged<int> onButtonsChanged;
   final VoidCallback onOpenDeck;
+  final BeamLightMode? beamMode;
+  final VoidCallback? onLightsTapped;
   final bool enabled;
   final bool locked;
   final int resetGeneration;
@@ -76,6 +97,9 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
   IconData? _utilityIcon(DeckSlot slot) => deckUtilityIcon(slot);
 
   Widget _slot(DeckSlot slot, {required bool utility}) {
+    final isLights =
+        slot.button == XboxButton.leftThumb &&
+        slot.label.toUpperCase().contains('LIGHT');
     return DeckActionButton(
       key: ValueKey<String>('deck-slot-${slot.id}'),
       slot: slot,
@@ -85,7 +109,13 @@ class _ActionDeckBarState extends State<ActionDeckBar> {
       compact: widget.compact,
       utility: utility,
       icon: utility ? _utilityIcon(slot) : null,
-      onChanged: (pressed) => _setSlotPressed(slot, pressed),
+      beamMode: isLights ? widget.beamMode : null,
+      onChanged: (pressed) {
+        _setSlotPressed(slot, pressed);
+        if (isLights && pressed) {
+          widget.onLightsTapped?.call();
+        }
+      },
     );
   }
 
@@ -221,6 +251,7 @@ final class DeckActionButton extends StatefulWidget {
     required this.onChanged,
     this.utility = false,
     this.icon,
+    this.beamMode,
     super.key,
   });
 
@@ -231,6 +262,7 @@ final class DeckActionButton extends StatefulWidget {
   final bool compact;
   final bool utility;
   final IconData? icon;
+  final BeamLightMode? beamMode;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -277,13 +309,36 @@ class DeckActionButtonState extends State<DeckActionButton> {
   @override
   Widget build(BuildContext context) {
     final isRewind = !widget.utility && widget.slot.button == XboxButton.y;
+    final beam = widget.beamMode;
+    final (beamBg, beamBorder, beamFg, beamIcon) = switch (beam) {
+      BeamLightMode.high => (
+        DrivePalette.throttleContainer,
+        DrivePalette.throttleGreen,
+        DrivePalette.onThrottleContainer,
+        Icons.light_mode,
+      ),
+      BeamLightMode.low => (
+        DrivePalette.amberContainer,
+        DrivePalette.accentAmber,
+        DrivePalette.onAmberContainer,
+        Icons.wb_twilight,
+      ),
+      BeamLightMode.off => (
+        DrivePalette.pitElevated,
+        DrivePalette.gunmetal,
+        DrivePalette.slateMuted,
+        Icons.flashlight_off,
+      ),
+      null => (null, null, null, null),
+    };
     final foreground = widget.pressed
         ? isRewind
               ? DrivePalette.carbon
               : DrivePalette.onThrottleContainer
-        : isRewind
-        ? DrivePalette.onAmberContainer
-        : DrivePalette.pitWhite;
+        : beamFg ??
+              (isRewind
+                  ? DrivePalette.onAmberContainer
+                  : DrivePalette.pitWhite);
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -300,8 +355,8 @@ class DeckActionButtonState extends State<DeckActionButton> {
           duration: DriveMotion.duration(context, 70),
           curve: DriveMotion.easeOut,
           child: AnimatedContainer(
-            duration: DriveMotion.duration(context, 95),
-            curve: DriveMotion.easeOut,
+            duration: DriveMotion.duration(context, 160),
+            curve: DriveMotion.springOut,
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
@@ -309,81 +364,97 @@ class DeckActionButtonState extends State<DeckActionButton> {
                   ? isRewind
                         ? DrivePalette.accentAmber
                         : DrivePalette.throttleContainer
-                  : isRewind
-                  ? DrivePalette.amberContainer
-                  : DrivePalette.pitElevated,
+                  : beamBg ??
+                        (isRewind
+                            ? DrivePalette.amberContainer
+                            : DrivePalette.pitElevated),
               border: Border.all(
                 color: widget.pressed
                     ? isRewind
                           ? DrivePalette.accentAmber
                           : DrivePalette.throttleGreen
-                    : isRewind
-                    ? DrivePalette.accentAmber
-                    : DrivePalette.gunmetal,
-                width: widget.pressed || isRewind ? 1.5 : 1,
+                    : beamBorder ??
+                          (isRewind
+                              ? DrivePalette.accentAmber
+                              : DrivePalette.gunmetal),
+                width: widget.pressed || isRewind || beam == BeamLightMode.high
+                    ? 1.5
+                    : 1,
               ),
-              borderRadius: BorderRadius.circular(widget.utility ? 8 : 12),
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: widget.pressed
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color:
+                            (isRewind
+                                    ? DrivePalette.accentAmber
+                                    : DrivePalette.throttleGreen)
+                                .withValues(alpha: 0.42),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
             ),
             child: widget.utility
-                ? FittedBox(
+                ? Center(
+                    child: beamIcon != null
+                        ? ElasticMorphIcon(
+                            icon: beamIcon,
+                            morphKey: beam ?? beamIcon,
+                            size: widget.compact ? 17 : 19,
+                            color: foreground,
+                          )
+                        : Icon(
+                            widget.icon ??
+                                deckActionIcon(widget.slot) ??
+                                Icons.circle_outlined,
+                            size: widget.compact ? 17 : 19,
+                            color: foreground,
+                          ),
+                  )
+                : FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        if (widget.icon != null) ...<Widget>[
-                          Icon(widget.icon, size: 15, color: foreground),
+                        if (widget.slot.button == XboxButton.a &&
+                            widget.slot.label.toUpperCase().contains('BRAKE')) ...<Widget>[
+                          _HandbrakeGlyph(
+                            color: foreground,
+                            size: widget.compact ? 16 : 18,
+                          ),
+                          const SizedBox(width: 5),
+                        ] else if ((widget.icon ?? deckActionIcon(widget.slot)) != null) ...<Widget>[
+                          Icon(
+                            widget.icon ?? deckActionIcon(widget.slot),
+                            size: widget.compact ? 16 : 18,
+                            color: foreground,
+                          ),
+                          const SizedBox(width: 4),
+                        ] else ...<Widget>[
+                          Text(
+                            widget.slot.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: foreground,
+                              fontSize: widget.compact ? 10 : 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Text(
-                          widget.slot.label,
+                          widget.slot.button.shortCode,
                           maxLines: 1,
                           style: TextStyle(
-                            color: foreground,
-                            fontSize: widget.compact ? 10 : 11,
+                            color: isRewind && !widget.pressed
+                                ? DrivePalette.accentAmber
+                                : foreground.withValues(alpha: 0.78),
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                : Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.compact ? 5 : 8,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              widget.slot.label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: foreground,
-                                fontSize: widget.compact ? 10 : 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (!widget.compact) ...<Widget>[
-                          const SizedBox(width: 4),
-                          Text(
-                            widget.slot.button.shortCode,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: isRewind && !widget.pressed
-                                  ? DrivePalette.accentAmber
-                                  : foreground.withValues(alpha: 0.72),
-                              fontSize: 8,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -392,4 +463,57 @@ class DeckActionButtonState extends State<DeckActionButton> {
       ),
     );
   }
+}
+
+final class _HandbrakeGlyph extends StatelessWidget {
+  const _HandbrakeGlyph({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _HandbrakePainter(color),
+    );
+  }
+}
+
+final class _HandbrakePainter extends CustomPainter {
+  const _HandbrakePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 * s
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawCircle(Offset(12 * s, 12 * s), 6 * s, stroke);
+    final leftArc = Rect.fromCircle(center: Offset(12 * s, 12 * s), radius: 9.2 * s);
+    canvas.drawArc(leftArc, 2.35, 1.58, false, stroke);
+    canvas.drawArc(leftArc, -0.79, 1.58, false, stroke);
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'P',
+        style: TextStyle(
+          color: color,
+          fontSize: 7.5 * s,
+          fontWeight: FontWeight.w900,
+          height: 1.0,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(12 * s - tp.width / 2, 12 * s - tp.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(_HandbrakePainter oldDelegate) => oldDelegate.color != color;
 }

@@ -19,6 +19,16 @@ public static class DriveSessionRunner
     public const int PhoneMapCapturePort = 20130;
 
     private static int _testPatternRequested;
+    private static int _paused;
+
+    public static bool IsPaused => Volatile.Read(ref _paused) == 1;
+
+    /// <summary>
+    /// Temporarily pauses virtual controller forwarding and neutralizes outputs
+    /// while keeping the LAN listener and Forza telemetry active.
+    /// </summary>
+    public static void SetPaused(bool paused) =>
+        Interlocked.Exchange(ref _paused, paused ? 1 : 0);
 
     /// <summary>
     /// Queues a 600ms steering sweep on the virtual gamepad so the
@@ -154,6 +164,7 @@ public static class DriveSessionRunner
         double lastThrottle = 0;
         double lastBrake = 0;
         uint lastButtons = 0;
+        SetPaused(false);
 
         Report("Virtual Xbox 360 controller ready.");
         Report($"Control input: UDP {GetPort(controlSocket, ControlListenPort)}, session {sessionId}.");
@@ -174,6 +185,8 @@ public static class DriveSessionRunner
         // that, only that source is accepted for this session.
         IPAddress? pairedPhoneAddress = null;
 
+        try
+        {
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -201,37 +214,28 @@ public static class DriveSessionRunner
                         Report($"Paired phone {sourceAddress} (telemetry will be sent here).");
                     }
 
-                    if (Interlocked.Exchange(ref _testPatternRequested, 0) == 1)
+                    if (!IsPaused)
                     {
-                        testPatternEnd =
-                            Stopwatch.GetElapsedTime(startTimestamp) +
-                            TimeSpan.FromMilliseconds(600);
-                    }
+                        var submitNow = Stopwatch.GetElapsedTime(startTimestamp);
+                        var submitFrame = ApplyTestPatternIfActive(frame!, submitNow, ref testPatternEnd);
 
-                    var submitNow = Stopwatch.GetElapsedTime(startTimestamp);
-                    var submitFrame = frame!;
-                    if (submitNow < testPatternEnd)
+                        gamepad.Submit(submitFrame);
+                        acceptedPackets++;
+                        lastSteering = submitFrame.Steering;
+                        lastThrottle = submitFrame.Throttle;
+                        lastBrake = submitFrame.Brake;
+                        lastButtons = submitFrame.Buttons;
+                        controlsNeutral = IsNeutral(submitFrame);
+                    }
+                    else if (!controlsNeutral)
                     {
-                        var phase = (int)(submitNow.TotalMilliseconds / 150) % 2 == 0
-                            ? 0.6
-                            : -0.6;
-                        submitFrame = new ControlFrame(
-                            frame!.Sequence,
-                            frame.SessionId,
-                            frame.TimestampMs,
-                            steering: phase,
-                            throttle: frame.Throttle,
-                            brake: frame.Brake,
-                            buttons: frame.Buttons);
+                        gamepad.Neutralize();
+                        controlsNeutral = true;
+                        lastSteering = 0;
+                        lastThrottle = 0;
+                        lastBrake = 0;
+                        lastButtons = 0;
                     }
-
-                    gamepad.Submit(submitFrame);
-                    acceptedPackets++;
-                    lastSteering = frame!.Steering;
-                    lastThrottle = frame.Throttle;
-                    lastBrake = frame.Brake;
-                    lastButtons = frame.Buttons;
-                    controlsNeutral = IsNeutral(frame);
                     lastControlTimestamp = Stopwatch.GetTimestamp();
                 }
                 else
@@ -260,17 +264,51 @@ public static class DriveSessionRunner
                 tickElapsed = true;
             }
 
-            var controlAge = lastControlTimestamp == 0
-                ? TimeSpan.Zero
-                : Stopwatch.GetElapsedTime(lastControlTimestamp);
-            if (IsNeutral(input.Evaluate(controlAge)) && !controlsNeutral)
+            var tickNow = Stopwatch.GetElapsedTime(startTimestamp);
+            if (Interlocked.Exchange(ref _testPatternRequested, 0) == 1)
             {
-                gamepad.Neutralize();
-                controlsNeutral = true;
-                lastSteering = 0;
-                lastThrottle = 0;
-                lastBrake = 0;
-                lastButtons = 0;
+                testPatternEnd = tickNow + TimeSpan.FromMilliseconds(600);
+            }
+
+            if (IsPaused)
+            {
+                if (!controlsNeutral)
+                {
+                    gamepad.Neutralize();
+                    controlsNeutral = true;
+                    lastSteering = 0;
+                    lastThrottle = 0;
+                    lastBrake = 0;
+                    lastButtons = 0;
+                }
+            }
+            else if (tickNow < testPatternEnd && lastControlTimestamp == 0)
+            {
+                var patternFrame = ApplyTestPatternIfActive(
+                    new ControlFrame(0, sessionId, 0, 0, 0, 0, 0),
+                    tickNow,
+                    ref testPatternEnd);
+                gamepad.Submit(patternFrame);
+                lastSteering = patternFrame.Steering;
+                lastThrottle = patternFrame.Throttle;
+                lastBrake = patternFrame.Brake;
+                lastButtons = patternFrame.Buttons;
+                controlsNeutral = false;
+            }
+            else
+            {
+                var controlAge = lastControlTimestamp == 0
+                    ? TimeSpan.Zero
+                    : Stopwatch.GetElapsedTime(lastControlTimestamp);
+                if (IsNeutral(input.Evaluate(controlAge)) && !controlsNeutral)
+                {
+                    gamepad.Neutralize();
+                    controlsNeutral = true;
+                    lastSteering = 0;
+                    lastThrottle = 0;
+                    lastBrake = 0;
+                    lastButtons = 0;
+                }
             }
 
             var now = Stopwatch.GetElapsedTime(startTimestamp);
@@ -366,6 +404,11 @@ public static class DriveSessionRunner
                 nextStatusPublish = now + TimeSpan.FromMilliseconds(100);
             }
         }
+        }
+        finally
+        {
+            SetPaused(false);
+        }
 
         void Report(string message) => report?.Invoke(message);
     }
@@ -375,4 +418,30 @@ public static class DriveSessionRunner
 
     private static bool IsNeutral(ControlFrame frame) =>
         frame.Steering == 0 && frame.Throttle == 0 && frame.Brake == 0 && frame.Buttons == 0;
+
+    private static ControlFrame ApplyTestPatternIfActive(
+        ControlFrame baseFrame,
+        TimeSpan now,
+        ref TimeSpan testPatternEnd)
+    {
+        if (Interlocked.Exchange(ref _testPatternRequested, 0) == 1)
+        {
+            testPatternEnd = now + TimeSpan.FromMilliseconds(600);
+        }
+
+        if (now >= testPatternEnd)
+        {
+            return baseFrame;
+        }
+
+        var phase = (int)(now.TotalMilliseconds / 150) % 2 == 0 ? 0.6 : -0.6;
+        return new ControlFrame(
+            baseFrame.Sequence,
+            baseFrame.SessionId,
+            baseFrame.TimestampMs,
+            steering: phase,
+            throttle: baseFrame.Throttle,
+            brake: baseFrame.Brake,
+            buttons: baseFrame.Buttons);
+    }
 }

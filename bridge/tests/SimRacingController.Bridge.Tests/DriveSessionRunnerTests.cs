@@ -90,6 +90,73 @@ public sealed class DriveSessionRunnerTests
     }
 
     [Fact]
+    public async Task RunCoreAsync_PauseNeutralizesAndDropsControlUntilResumed()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!,
+            (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!,
+            sessionId: 42,
+            cancellation.Token);
+
+        var activeFrame = ControlFrameV1Codec.Encode(new ControlFrame(
+            sequence: 1,
+            sessionId: 42,
+            timestampMs: 1,
+            steering: 0.6,
+            throttle: 0.8,
+            brake: 0,
+            buttons: 0));
+        await sender.SendAsync(activeFrame, new IPEndPoint(IPAddress.Loopback, controlPort));
+        await WaitUntilAsync(() => gamepad.Frames.Count == 1, TimeSpan.FromSeconds(3), "initial frame forwarded");
+
+        DriveSessionRunner.SetPaused(true);
+        await WaitUntilAsync(() => gamepad.NeutralizeCount >= 1, TimeSpan.FromSeconds(3), "paused bridge neutralized gamepad");
+
+        var ignoredWhilePaused = ControlFrameV1Codec.Encode(new ControlFrame(
+            sequence: 2,
+            sessionId: 42,
+            timestampMs: 2,
+            steering: -0.9,
+            throttle: 1.0,
+            brake: 0,
+            buttons: 0));
+        await sender.SendAsync(ignoredWhilePaused, new IPEndPoint(IPAddress.Loopback, controlPort));
+        await Task.Delay(120);
+        Assert.Single(gamepad.Frames);
+
+        DriveSessionRunner.SetPaused(false);
+        var resumedFrame = ControlFrameV1Codec.Encode(new ControlFrame(
+            sequence: 3,
+            sessionId: 42,
+            timestampMs: 3,
+            steering: -0.35,
+            throttle: 0.4,
+            brake: 0,
+            buttons: 0));
+        await sender.SendAsync(resumedFrame, new IPEndPoint(IPAddress.Loopback, controlPort));
+        await WaitUntilAsync(() => gamepad.Frames.Count == 2, TimeSpan.FromSeconds(3), "resumed frame forwarded");
+        Assert.Equal(-0.35, gamepad.Frames[1].Steering, 3);
+
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runnerTask);
+        Assert.False(DriveSessionRunner.IsPaused);
+    }
+
+    [Fact]
     public async Task RunCoreAsync_PairsFirstPhoneSourceThenIgnoresOtherSourcesAndNonLoopbackTelemetry()
     {
         var gamepad = new RecordingVirtualGamepad();

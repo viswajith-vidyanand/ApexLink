@@ -97,6 +97,59 @@ void main() {
     expect(saved.swapSides, isTrue);
   });
 
+  testWidgets('swapped wheel and buttons modes relocate pedals without overlap', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final wheelStore = MemoryDriveSettingsStore(
+      DriveSettings(swapSides: true, steeringMode: SteeringMode.wheel),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DriveScreen(
+          telemetry: DashboardTelemetry.demo(),
+          settingsStore: wheelStore,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final throttleRect = tester.getRect(
+      find.byKey(const ValueKey<String>('throttle-pedal')),
+    );
+    final brakeRect = tester.getRect(
+      find.byKey(const ValueKey<String>('brake-pedal')),
+    );
+    final wheelRect = tester.getRect(
+      find.byKey(const ValueKey<String>('steering-panel')),
+    );
+    final dashRect = tester.getRect(
+      find.byKey(const ValueKey<String>('dashboard-panel')),
+    );
+    expect(throttleRect.right, lessThan(brakeRect.left));
+    expect(brakeRect.right, lessThan(dashRect.left));
+    expect(dashRect.right, lessThan(wheelRect.left));
+    expect(throttleRect.overlaps(wheelRect), isFalse);
+    expect(brakeRect.overlaps(wheelRect), isFalse);
+
+    await tester.tap(find.text('BUTTONS'));
+    await tester.pumpAndSettle();
+    final leftBtnRect = tester.getRect(
+      find.byKey(const ValueKey<String>('left-steer-button')),
+    );
+    final rightBtnRect = tester.getRect(
+      find.byKey(const ValueKey<String>('right-steer-button')),
+    );
+    final btnBrakeRect = tester.getRect(
+      find.byKey(const ValueKey<String>('brake-pedal')),
+    );
+    expect(btnBrakeRect.right, lessThan(leftBtnRect.left));
+    expect(leftBtnRect.right, lessThan(rightBtnRect.left));
+    expect(btnBrakeRect.overlaps(leftBtnRect), isFalse);
+  });
+
   testWidgets('race lock guards mode switch while keeping pause active', (
     tester,
   ) async {

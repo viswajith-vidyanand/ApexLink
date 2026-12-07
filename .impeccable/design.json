@@ -1,73 +1,76 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T11:10:00+05:30",
-  "title": "Design System: Sim Racing Controller (Classic Motorsport Dark)",
+  "generatedAt": "2026-12-07T18:45:00+05:30",
+  "title": "Design System: ApexLink (AMOLED Motorsport)",
   "extensions": {
     "colorMeta": {
-      "carbon": {
+      "amoled-black": {
         "role": "neutral",
-        "displayName": "Motorsport Carbon",
-        "canonical": "#111318",
-        "tonalRamp": ["#06070A", "#0A0C10", "#111318", "#181B22", "#1F242E", "#2B303C", "#5E6575", "#949BA8"]
+        "displayName": "AMOLED Black",
+        "canonical": "#000000",
+        "tonalRamp": ["#000000", "#050505", "#0C0B0C", "#121011", "#1A1718", "#242022", "#2B2628", "#A89F9F"]
       },
-      "pit-slate": {
+      "surface-low": {
         "role": "neutral",
-        "displayName": "Pit Slate",
-        "canonical": "#181B22",
-        "tonalRamp": ["#0A0C10", "#111318", "#181B22", "#1F242E", "#2B303C", "#4B5263", "#7E8696", "#C2C7D1"]
+        "displayName": "Surface Low",
+        "canonical": "#0C0B0C",
+        "tonalRamp": ["#000000", "#050505", "#0C0B0C", "#121011", "#1A1718", "#242022", "#2B2628", "#F3EFEF"]
       },
-      "track-well": {
+      "surface-high": {
         "role": "neutral",
-        "displayName": "Track Well",
-        "canonical": "#0A0C10",
-        "tonalRamp": ["#040507", "#07080B", "#0A0C10", "#111318", "#181B22", "#2B303C", "#5E6575", "#949BA8"]
+        "displayName": "Surface High",
+        "canonical": "#1A1718",
+        "tonalRamp": ["#0C0B0C", "#121011", "#1A1718", "#242022", "#2B2628", "#524B4E", "#A89F9F", "#F3EFEF"]
       },
-      "gunmetal": {
+      "outline-variant": {
         "role": "neutral",
-        "displayName": "Gunmetal Hairline",
-        "canonical": "#2B303C",
-        "tonalRamp": ["#111318", "#181B22", "#1F242E", "#2B303C", "#3D4454", "#586073", "#7B8498", "#949BA8"]
+        "displayName": "Outline Variant",
+        "canonical": "#2B2628",
+        "tonalRamp": ["#0C0B0C", "#121011", "#1A1718", "#242022", "#2B2628", "#524B4E", "#A89F9F", "#F3EFEF"]
       },
-      "racing-blue": {
-        "role": "primary",
-        "displayName": "Racing Blue",
-        "canonical": "#2E7CF6",
-        "tonalRamp": ["#09152B", "#102447", "#1B3F7D", "#255DC0", "#2E7CF6", "#5898FA", "#8EBAFC", "#CCE0FE"]
+      "throttle-green": {
+        "role": "secondary",
+        "displayName": "Throttle Emerald",
+        "canonical": "#1CE88A",
+        "tonalRamp": ["#00391D", "#052E1A", "#0C5A34", "#149C5C", "#1CE88A", "#44FD9D", "#8CFEC2", "#D2FFEA"]
       },
       "pit-white": {
         "role": "neutral",
         "displayName": "Pit White",
-        "canonical": "#F5F7FA",
-        "tonalRamp": ["#2A2E37", "#484F5E", "#6B7487", "#949BA8", "#B8BEC8", "#D6DAE2", "#E8EBF0", "#F5F7FA"]
+        "canonical": "#F3EFEF",
+        "tonalRamp": ["#242022", "#2B2628", "#524B4E", "#7D7576", "#A89F9F", "#CAC3C3", "#E2DEDE", "#F3EFEF"]
       },
       "caution-amber": {
-        "role": "secondary",
+        "role": "accent",
         "displayName": "Caution Amber",
         "canonical": "#FFB800",
-        "tonalRamp": ["#4D3600", "#7A5700", "#A87900", "#D69B00", "#FFB800", "#FFC93D", "#FFDB7A", "#FFEDC2"]
+        "tonalRamp": ["#2E2000", "#5C4100", "#8A6200", "#C48D00", "#FFB800", "#FFBA20", "#FFD46B", "#FFEBC0"]
       },
-      "racing-crimson": {
-        "role": "tertiary",
-        "displayName": "FIA Racing Crimson",
-        "canonical": "#E10600",
-        "tonalRamp": ["#2E0707", "#4A1114", "#7D0A09", "#B81414", "#E10600", "#F04742", "#F78784", "#FCD0CF"]
+      "brake-red": {
+        "role": "primary",
+        "displayName": "Apex Brake Crimson",
+        "canonical": "#FF3B4E",
+        "tonalRamp": ["#2B0004", "#3D0A10", "#7D121D", "#BA0029", "#FF3B4E", "#FF525C", "#FF8E95", "#FFD2D5"]
       }
     },
     "typographyMeta": {
       "display": { "displayName": "Display Gear", "purpose": "Monumental active Gear numeral paired with live shift accent underline." },
       "headline": { "displayName": "Headline", "purpose": "Digital km/h speedometer readout on mobile and Windows desktop." },
-      "title": { "displayName": "Title", "purpose": "Pedal names, wheel steer %, and Windows SIM RACING BRIDGE title." },
-      "body": { "displayName": "Body", "purpose": "RPM values, desktop IP/Session inputs, and calibration settings." },
+      "title": { "displayName": "Title", "purpose": "Pedal names, wheel steer %, and Windows ApexLink Bridge titles." },
+      "body": { "displayName": "Body", "purpose": "RPM values, desktop IP/Session inputs, and Controller Studio settings." },
       "label": { "displayName": "Instrument Label", "purpose": "Sliding mode rail segments, indicator LED chips, and quick deck buttons." },
-      "mono": { "displayName": "Console Mono", "purpose": "Windows bridge collapsible session log." }
+      "mono": { "displayName": "Console Mono", "purpose": "Technical telemetry codes, LAN latencies, and collapsible session log." }
     },
     "shadows": [],
     "motion": [
       { "name": "pedal-fill", "value": "48-75ms ease-out", "purpose": "Dynamic analog pedal travel, illuminated level cap, and 0.985 tactile compression." },
-      { "name": "steer-sweep", "value": "65ms ease-out", "purpose": "GT wheel rotation, swept Racing Blue degree arc, and desktop steer trace." },
-      { "name": "tach-led-bar", "value": "65ms + boot sweep", "purpose": "14/12-LED sequential tachometer response plus one-shot START BRIDGE boot rev sweep." },
-      { "name": "gear-shift-pop", "value": "160-180ms cubic-out", "purpose": "Subtle 1.10 -> 1.0 impulse when active Gear numeral changes." },
-      { "name": "sliding-mode-rail", "value": "210ms cubic-out", "purpose": "Smooth AnimatedAlign thumb glide across GYRO | WHEEL | BUTTONS." },
+      { "name": "steer-sweep", "value": "65ms ease-out", "purpose": "Steering wheel rotation, gyro marker tracking, and desktop steer trace." },
+      { "name": "tach-led-bar", "value": "65ms + boot sweep", "purpose": "12-LED sequential tachometer response plus one-shot START BRIDGE boot rev sweep." },
+      { "name": "gear-shift-pop", "value": "160-240ms springOut", "purpose": "Directional upshift/downshift drum roll on mobile and 1.14 -> 1.0 scale pop on Windows." },
+      { "name": "icon-morph-spin", "value": "240ms elasticOut", "purpose": "Counter-rotated elastic icon morphs on 3-state Beam/Lights, Lock, Pause, and spinning Settings button." },
+      { "name": "hud-spring-glide", "value": "240-340ms springOut", "purpose": "Zero-lag touch drag with spring-out pedal release, wheel settle, and smooth HUD customizer layout transitions." },
+      { "name": "desktop-hero-motion", "value": "240ms stagger / 320ms shake", "purpose": "Letter-by-letter Windows device title reveal, pulsing QR/status rings, and Test Rumble shake." },
+      { "name": "sliding-mode-rail", "value": "280ms springOut", "purpose": "Smooth AnimatedAlign thumb glide across GYRO | WHEEL | BUTTONS." },
       { "name": "dialog-enter", "value": "220ms cubic-out", "purpose": "Fade + slight upward slide + 0.95 -> 1.0 scale via showMotorsportDialog." },
       { "name": "drawer-slide", "value": "220ms cubic-ease", "purpose": "Windows HUD & MINI-MAP CAPTURE slide-over drawer and backdrop opacity." }
     ],
@@ -76,7 +79,7 @@
       { "name": "compact-width", "value": "max-width: 679px" },
       { "name": "phone-landscape", "value": "844x390px" },
       { "name": "tablet-landscape", "value": "1024x768px" },
-      { "name": "desktop-bridge", "value": "820x590px (min 740x540px)" }
+      { "name": "desktop-bridge", "value": "1180x760px (min 1020x620px)" }
     ]
   },
   "components": [
@@ -84,55 +87,55 @@
       "name": "Throttle Pedal Pad",
       "kind": "button",
       "refersTo": "pedal-throttle",
-      "description": "Deep Cobalt full-column pedal flooded dynamically upward in Racing Blue with scale ticks.",
-      "html": "<div class=\"ds-pedal-throttle\"><div><div class=\"ds-pedal-title\">THROTTLE</div><div class=\"ds-pedal-sub\">SLIDE · RELEASE = 0</div></div><div class=\"ds-pedal-pct\">74%</div></div>",
-      "css": ".ds-pedal-throttle { display:flex; flex-direction:column; justify-content:space-between; width:128px; height:220px; padding:14px; background:linear-gradient(to top, #2E7CF6 74%, #102447 74%); color:#F5F7FA; border:2px solid #F5F7FA; border-radius:8px; font-family:Roboto, sans-serif; } .ds-pedal-title { font-size:18px; font-weight:900; letter-spacing:0.9px; } .ds-pedal-sub { font-size:9px; font-weight:700; opacity:0.8; } .ds-pedal-pct { align-self:flex-end; font-size:32px; font-weight:800; font-variant-numeric:tabular-nums; }"
+      "description": "Full-column pedal on AMOLED track well flooded upward in Throttle Emerald with calibrated scale ticks and lock toggle.",
+      "html": "<div class=\"ds-pedal-throttle\"><div><div class=\"ds-pedal-title\">THROTTLE</div><div class=\"ds-pedal-sub\">RT</div></div><div class=\"ds-pedal-pct\">74%</div></div>",
+      "css": ".ds-pedal-throttle { display:flex; flex-direction:column; justify-content:space-between; width:128px; height:220px; padding:14px; background:linear-gradient(to top, rgba(28,232,138,0.28) 74%, #000000 74%); color:#F3EFEF; border:2px solid #F3EFEF; border-radius:16px; font-family:'Space Grotesk', Roboto, sans-serif; }"
     },
     {
       "name": "Brake Pedal Pad",
       "kind": "button",
       "refersTo": "pedal-brake",
-      "description": "Deep Crimson full-column pedal flooded dynamically upward in FIA Racing Crimson.",
-      "html": "<div class=\"ds-pedal-brake\"><div><div class=\"ds-pedal-title\">BRAKE</div><div class=\"ds-pedal-sub\">SLIDE · RELEASE = 0</div></div><div class=\"ds-pedal-pct\">0%</div></div>",
-      "css": ".ds-pedal-brake { display:flex; flex-direction:column; justify-content:space-between; width:128px; height:220px; padding:14px; background:#4A1114; color:#F5F7FA; border:1.5px solid #E10600; border-radius:8px; font-family:Roboto, sans-serif; } .ds-pedal-title { font-size:18px; font-weight:900; letter-spacing:0.9px; } .ds-pedal-sub { font-size:9px; font-weight:700; opacity:0.8; } .ds-pedal-pct { align-self:flex-end; font-size:32px; font-weight:800; font-variant-numeric:tabular-nums; }"
+      "description": "Full-column pedal flooded upward in Apex Brake Crimson with calibrated scale ticks and lock toggle.",
+      "html": "<div class=\"ds-pedal-brake\"><div><div class=\"ds-pedal-title\">BRAKE</div><div class=\"ds-pedal-sub\">LT</div></div><div class=\"ds-pedal-pct\">0%</div></div>",
+      "css": ".ds-pedal-brake { display:flex; flex-direction:column; justify-content:space-between; width:128px; height:220px; padding:14px; background:#000000; color:#F3EFEF; border:1.5px solid #FF3B4E; border-radius:16px; font-family:'Space Grotesk', Roboto, sans-serif; }"
     },
     {
       "name": "Sliding Steering Mode Track",
       "kind": "nav",
       "refersTo": "mode-sliding-thumb",
-      "description": "Unified Track Well rail housing sliding Pit White selector across GYRO, WHEEL, and BUTTONS.",
+      "description": "AMOLED pill rail housing sliding Pit White selector across GYRO, WHEEL, and BUTTONS.",
       "html": "<div class=\"ds-mode-track\"><button class=\"ds-mode-active\">GYRO</button><button class=\"ds-mode-idle\">WHEEL</button><button class=\"ds-mode-idle\">BUTTONS</button></div>",
-      "css": ".ds-mode-track { display:inline-flex; gap:3px; padding:3px; background:#0A0C10; border:1px solid #2B303C; border-radius:8px; } .ds-mode-active { height:40px; padding:0 16px; background:#F5F7FA; color:#111318; border:none; border-radius:5px; font-size:10px; font-weight:900; } .ds-mode-idle { height:40px; padding:0 16px; background:transparent; color:#949BA8; border:none; border-radius:5px; font-size:10px; font-weight:900; }"
+      "css": ".ds-mode-track { display:inline-flex; gap:3px; padding:3px; background:#000000; border:1px solid #2B2628; border-radius:999px; } .ds-mode-active { height:40px; padding:0 16px; background:#F3EFEF; color:#000000; border:none; border-radius:999px; font-size:10px; font-weight:900; }"
     },
     {
       "name": "Windows Bridge Primary CTA",
       "kind": "button",
       "refersTo": "bridge-primary-button",
-      "description": "Tactile Racing Blue CTA button matching the mobile Classic Motorsport Dark deck.",
+      "description": "Tactile Throttle Emerald CTA button matching the ApexLink AMOLED desktop companion.",
       "html": "<button class=\"ds-bridge-start\">START BRIDGE</button>",
-      "css": ".ds-bridge-start { min-height:42px; padding:9px 20px; background:#2E7CF6; color:#F5F7FA; border:1.5px solid #F5F7FA; border-radius:6px; font-family:'Segoe UI', sans-serif; font-size:13px; font-weight:700; cursor:pointer; } .ds-bridge-start:hover { border-color:#FFB800; }"
+      "css": ".ds-bridge-start { min-height:42px; padding:9px 20px; background:#1CE88A; color:#00391D; border:1.5px solid #F3EFEF; border-radius:10px; font-family:'Space Grotesk', 'Segoe UI', sans-serif; font-size:13px; font-weight:700; cursor:pointer; }"
     }
   ],
   "narrative": {
-    "northStar": "Classic Motorsport Dark",
-    "overview": "Sim Racing Controller pairs a landscape mobile driving deck with a matching Windows WPF Xbox 360 companion bridge under deep Carbon surfaces (#111318), Pit Slate cards (#181B22), Gunmetal hairlines (#2B303C), FIA Racing Crimson braking/redline accents (#E10600), and Racing Blue throttle/telemetry (#2E7CF6).",
+    "northStar": "AMOLED Motorsport",
+    "overview": "ApexLink pairs a landscape mobile driving deck with a matching Windows WPF Xbox 360 companion bridge under pure AMOLED black grounds (#000000), Surface Low cards (#0C0B0C), Gunmetal outlines (#2B2628), Apex Crimson braking/redlines (#FF3B4E), and Throttle Emerald propulsion/live state (#1CE88A).",
     "keyCharacteristics": [
-      "Glare-free Carbon grounds with crisp FIA Racing Crimson brake and Racing Blue throttle territories.",
-      "Unified 8px instrument cards, 6px pills/inputs, and multi-segment tachometer LED arrays across mobile and Windows.",
+      "Glare-free AMOLED Black grounds with crisp Crimson brake and Emerald throttle territories.",
+      "Unified 12px/16px instrument cards, pill mode rails, and 12-segment tachometer LED bars across mobile and Windows.",
       "Choreographed physical animations (48-220ms ease-out) honoring OS Reduce Motion settings.",
-      "Strict tabular numerals and truthful em-dash (—) state rendering for unavailable/stale telemetry."
+      "Strict tabular numerals and truthful N/A / em-dash (—) state rendering for unavailable/stale telemetry."
     ],
     "rules": [
-      { "name": "The Truthful State Rule", "body": "Color never stands alone and unknown telemetry never wears an active or off state. Unknown indicators print — with a muted LED pip.", "section": "colors" },
-      { "name": "The Whole-Region Pedal Rule", "body": "Brake and throttle fill full vertical columns in Crimson and Racing Blue so peripheral vision distinguishes them immediately.", "section": "colors" }
+      { "name": "The Truthful State Rule", "body": "Color never stands alone and unknown telemetry never wears an active state. Unknown indicators print — while gear/speed display N/A.", "section": "colors" },
+      { "name": "The Whole-Region Pedal Rule", "body": "Brake and throttle fill full vertical columns in Apex Crimson and Throttle Emerald so peripheral vision distinguishes them immediately.", "section": "colors" }
     ],
     "dos": [
-      "Do preserve >= 42-48px touch heights and crisp spacing between interactive controls.",
-      "Do neutralize every steering, pedal, and button axis immediately on pause, backgrounding, disconnect, or timeout."
+      "Keep steering, pedals, and telemetry cleanly separated across 568x320 to 1180x760 viewports, even when Swap Sides mirrors the HUD.",
+      "Neutralize every steering, pedal, and button axis immediately on pause, backgrounding, disconnect, or packet timeout."
     ],
     "donts": [
-      "Don't center the steering wheel or replace full pedal columns with small circular buttons.",
-      "Don't add unbounded looping animations that drain battery or stall tests."
+      "Never overlap swapped steering controls with pedals or squash active telemetry readouts below legibility.",
+      "Never add unimplemented placeholder cards or blocking animations."
     ]
   }
 }

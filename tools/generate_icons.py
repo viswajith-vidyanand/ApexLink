@@ -5,16 +5,16 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CARBON = (0x11, 0x13, 0x18, 0xFF)
-GUNMETAL = (0x2B, 0x30, 0x3C, 0xFF)
-RACING_BLUE = (0x2E, 0x7C, 0xF6, 0xFF)
-RACING_BLUE_BAND = (0x17, 0x33, 0x62, 0xFF)
-PIT_WHITE = (0xF5, 0xF7, 0xFA, 0xFF)
-FIA_CRIMSON = (0xE1, 0x06, 0x00, 0xFF)
+AMOLED_BLACK = (0x05, 0x05, 0x05, 0xFF)
+OUTLINE_DARK = (0x2B, 0x26, 0x28, 0xFF)
+SURFACE_ELEVATED = (0x1A, 0x17, 0x18, 0xFF)
+PIT_WHITE = (0xF3, 0xEF, 0xEF, 0xFF)
+APEX_CRIMSON = (0xFF, 0x3B, 0x4E, 0xFF)
+THROTTLE_EMERALD = (0x1C, 0xE8, 0x8A, 0xFF)
 
 
 def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
-    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0) if rounded_badge else CARBON)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0) if rounded_badge else AMOLED_BLACK)
     draw = ImageDraw.Draw(canvas)
 
     pad = int(size * 0.04)
@@ -23,21 +23,33 @@ def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
         draw.rounded_rectangle(
             [pad, pad, size - pad, size - pad],
             radius=radius,
-            fill=CARBON,
-            outline=GUNMETAL,
+            fill=AMOLED_BLACK,
+            outline=OUTLINE_DARK,
             width=max(2, int(size * 0.022)),
         )
     else:
-        draw.rectangle([0, 0, size, size], fill=CARBON)
+        draw.rectangle([0, 0, size, size], fill=AMOLED_BLACK)
 
-    # Subtle motorsport cobalt telemetry stripe behind the wheel
+    # Dual telemetry bar behind wheel (emerald throttle -> crimson brake)
     band_top = int(size * 0.455)
     band_bottom = int(size * 0.545)
     inner_margin = int(size * 0.13)
+    mid_x = size // 2
+    band_r = max(4, (band_bottom - band_top) // 2)
     draw.rounded_rectangle(
         [inner_margin, band_top, size - inner_margin, band_bottom],
-        radius=max(4, (band_bottom - band_top) // 2),
-        fill=RACING_BLUE_BAND,
+        radius=band_r,
+        fill=SURFACE_ELEVATED,
+    )
+    draw.rounded_rectangle(
+        [inner_margin + int(size * 0.015), band_top + int(size * 0.015), mid_x - int(size * 0.03), band_bottom - int(size * 0.015)],
+        radius=max(3, band_r - 4),
+        fill=THROTTLE_EMERALD,
+    )
+    draw.rounded_rectangle(
+        [mid_x + int(size * 0.03), band_top + int(size * 0.015), size - inner_margin - int(size * 0.015), band_bottom - int(size * 0.015)],
+        radius=max(3, band_r - 4),
+        fill=APEX_CRIMSON,
     )
 
     cx = cy = size / 2.0
@@ -45,7 +57,7 @@ def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
     rim_thick = max(4, int(size * 0.068))
     bbox = [cx - rim_r, cy - rim_r, cx + rim_r, cy + rim_r]
 
-    # Crisp white motorsport steering wheel rim
+    # Crisp anodized platinum steering wheel rim
     draw.arc(bbox, start=0, end=360, fill=PIT_WHITE, width=rim_thick)
 
     # Three spokes (left, right, bottom)
@@ -64,7 +76,7 @@ def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
         fill=PIT_WHITE,
     )
 
-    # 12-o'clock FIA Crimson racing center marker
+    # 12-o'clock Apex Crimson center-lock stripe
     stripe_w = size * 0.030
     draw.rounded_rectangle(
         [
@@ -74,18 +86,18 @@ def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
             cy - rim_r + rim_thick * 1.02,
         ],
         radius=max(2, int(size * 0.012)),
-        fill=FIA_CRIMSON,
+        fill=APEX_CRIMSON,
     )
 
-    # Cobalt center hub
+    # Crimson center hub
     hub_halo_r = size * 0.125
     draw.ellipse(
         [cx - hub_halo_r, cy - hub_halo_r, cx + hub_halo_r, cy + hub_halo_r],
-        fill=CARBON,
+        fill=AMOLED_BLACK,
     )
     draw.ellipse(
         [cx - hub_r, cy - hub_r, cx + hub_r, cy + hub_r],
-        fill=RACING_BLUE,
+        fill=APEX_CRIMSON,
         outline=PIT_WHITE,
         width=max(2, int(size * 0.016)),
     )

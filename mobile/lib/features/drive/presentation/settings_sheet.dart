@@ -25,7 +25,9 @@ Future<DriveSettingsResult?> showDriveSettingsSheet(
   bool canEdit = true,
 }) {
   return Navigator.of(context).push<DriveSettingsResult>(
-    MaterialPageRoute<DriveSettingsResult>(
+    buildFluidPageRoute<DriveSettingsResult>(
+      context,
+      expandFrom: const Alignment(-0.55, -0.85),
       builder: (context) => _DriveSettingsPage(
         current: current,
         onPadButtonsChanged: onPadButtonsChanged,
@@ -89,6 +91,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
       };
   String? _selectedId = 'brake';
   bool _snapToGrid = true;
+  bool _draggingNode = false;
 
   @override
   void dispose() {
@@ -180,11 +183,11 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
     const utilityIds = <String>{'lights', 'map', 'cam', 'menu', 'horn'};
     final isFooter = HudCatalog.footerButtons.containsKey(id) || id == 'deck';
     final w = id == 'deck'
-        ? 6.0
+        ? 7.0
         : utilityIds.contains(id)
         ? 8.0
         : isFooter
-        ? 12.0
+        ? 11.0
         : 24.0;
     double x = 35;
     if (isFooter) {
@@ -202,7 +205,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
           x: x,
           y: isFooter ? 78 : 25,
           w: w,
-          h: isFooter ? 16 : 40,
+          h: isFooter ? 17 : 40,
         ),
       ];
       _selectedId = id;
@@ -222,28 +225,29 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: DrivePalette.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _header(),
               const SizedBox(height: 12),
               Expanded(
-                child: switch (_tab) {
-                  1 => _gyroTab(),
-                  2 => _lanTab(),
-                  _ => _layoutTab(),
-                },
+                child: SlidingFadeSwitcher(
+                  switchKey: _tab,
+                  child: switch (_tab) {
+                    1 => _gyroTab(),
+                    2 => _lanTab(),
+                    _ => _layoutTab(),
+                  },
+                ),
               ),
               const SizedBox(height: 10),
               _bottomActions(),
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _header() {
@@ -264,7 +268,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Controller Studio',
+                  'Settings',
                   style: TextStyle(
                     color: DrivePalette.ink,
                     fontSize: 16,
@@ -273,13 +277,11 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                   ),
                 ),
                 Text(
-                  'CUSTOMIZE LAYOUT & TUNING',
+                  'Customize your driving layout',
                   style: TextStyle(
                     color: DrivePalette.mutedInk,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    fontFamily: 'Space Mono',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -288,14 +290,16 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
         ),
         const Spacer(),
         _segmented(
-          labels: const <String>['Layout', 'Gyro & Pedals', 'LAN & UDP'],
+          labels: const <String>['Layout', 'Steering', 'Connection'],
           selected: _tab,
+          width: 256,
+          height: 36,
           onSelected: (i) => setState(() => _tab = i),
         ),
         const SizedBox(width: 12),
         _primaryButton(
           key: const ValueKey<String>('save-profile-button'),
-          label: 'Save Profile',
+          label: 'Save',
           onTap: () => _popResult(),
         ),
       ],
@@ -306,56 +310,19 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
     required List<String> labels,
     required int selected,
     required ValueChanged<int> onSelected,
+    double width = 224,
+    double height = 34,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: DrivePalette.trackWell,
-        border: Border.all(color: DrivePalette.gunmetal),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (var i = 0; i < labels.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: 4),
-            Semantics(
-              button: true,
-              selected: i == selected,
-              label: labels[i],
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onSelected(i),
-                child: AnimatedContainer(
-                  duration: DriveMotion.duration(context, 120),
-                  curve: DriveMotion.easeOut,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: i == selected
-                        ? DrivePalette.pitWhite
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    labels[i].toUpperCase(),
-                    style: TextStyle(
-                      color: i == selected
-                          ? DrivePalette.carbon
-                          : DrivePalette.slateMuted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+    return SlidingPillRail(
+      width: width,
+      height: height,
+      selectedIndex: selected,
+      labels: <String>[for (final label in labels) label.toUpperCase()],
+      semanticLabels: labels,
+      fontSize: 10,
+      letterSpacing: 0.6,
+      trackColor: DrivePalette.trackWell,
+      onSelected: onSelected,
     );
   }
 
@@ -406,130 +373,129 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
       children: <Widget>[
         Expanded(
           flex: 8,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: _cardDecoration(),
-            child: Column(
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    _segmented(
-                      labels: const <String>[
-                        'Wheel HUD',
-                        'Gyro HUD',
-                        'Buttons HUD',
-                      ],
-                      selected: _hudMode.index,
-                      onSelected: (i) => setState(() {
-                        _hudMode = SteeringMode.values[i];
-                        final items = _currentItems;
-                        _selectedId = items.isEmpty ? null : items.first.id;
-                      }),
-                    ),
-                    const Spacer(),
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          selected == null
-                              ? 'Selected: None'
-                              : 'Selected: ${HudCatalog.info[selected.id]?.label ?? selected.id}',
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: DrivePalette.throttleBright,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: 'Space Mono',
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, canvas) {
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: DrivePalette.surface,
-                          border: Border.all(color: DrivePalette.gunmetal),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Stack(
-                            children: <Widget>[
-                              Positioned.fill(
-                                child: CustomPaint(painter: _DotGridPainter()),
-                              ),
-                              for (final item in _currentItems)
-                                _canvasBlock(item, canvas),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+          child: Column(
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  _segmented(
+                    labels: const <String>['Wheel', 'Gyro', 'Buttons'],
+                    selected: _hudMode.index,
+                    width: 216,
+                    height: 32,
+                    onSelected: (i) => setState(() {
+                      _hudMode = SteeringMode.values[i];
+                      final items = _currentItems;
+                      _selectedId = items.isEmpty ? null : items.first.id;
+                    }),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    const Flexible(
-                      fit: FlexFit.loose,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Drag to move · Drag corner to resize',
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: DrivePalette.slateMuted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: 'Space Mono',
-                            letterSpacing: 0.8,
-                          ),
+                  const Spacer(),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        selected == null
+                            ? 'None'
+                            : HudCatalog.info[selected.id]?.label ?? selected.id,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: DrivePalette.throttleBright,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          selected == null
-                              ? 'Empty HUD'
-                              : 'X: ${selected.x.round()}% · Y: ${selected.y.round()}% · ${selected.w.round()}×${selected.h.round()}%',
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: DrivePalette.slateMuted,
-                            fontSize: 10,
-                            fontFamily: 'Space Mono',
-                            fontFeatures: <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, canvas) {
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: DrivePalette.surface,
+                        border: Border.all(
+                          color: DrivePalette.gunmetal.withValues(alpha: 0.65),
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Stack(
+                          children: <Widget>[
+                            Positioned.fill(
+                              child: CustomPaint(painter: _DotGridPainter()),
+                            ),
+                            for (final item in _currentItems)
+                              _canvasBlock(item, canvas),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  const Flexible(
+                    fit: FlexFit.loose,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Drag to move · Pull corner to resize',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: DrivePalette.slateMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        selected == null
+                            ? 'Empty'
+                            : '${selected.w.round()} × ${selected.h.round()}%',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: DrivePalette.slateMuted,
+                          fontSize: 10,
+                          fontFamily: 'Space Mono',
+                          fontFeatures: <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           flex: 4,
           child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: _cardDecoration(),
+            padding: const EdgeInsets.only(left: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: DrivePalette.gunmetal.withValues(alpha: 0.55),
+                ),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -537,7 +503,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                   children: <Widget>[
                     const Expanded(
                       child: Text(
-                        'HUD Inspector',
+                        'Adjust Control',
                         style: TextStyle(
                           color: DrivePalette.ink,
                           fontSize: 15,
@@ -597,7 +563,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                           children: <Widget>[
                             Expanded(
                               child: _inspectorSlider(
-                                label: 'Scale',
+                                label: 'Size',
                                 valueText: '${selected?.scale.round() ?? 100}%',
                                 value: (selected?.scale ?? 100).clamp(70, 140),
                                 min: 70,
@@ -633,7 +599,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                         Row(
                           children: <Widget>[
                             const Text(
-                              'ADD TO HUD',
+                              'ADD BUTTON',
                               style: TextStyle(
                                 color: DrivePalette.slateMuted,
                                 fontSize: 9,
@@ -643,7 +609,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                             ),
                             const Spacer(),
                             Text(
-                              '${available.length} available',
+                              '${available.length} ready',
                               style: const TextStyle(
                                 color: DrivePalette.slateMuted,
                                 fontSize: 10,
@@ -663,7 +629,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                         ),
                         const SizedBox(height: 12),
                         _toggleRow(
-                          label: 'Snap to Grid',
+                          label: 'Snap to grid',
                           value: _snapToGrid,
                           onChanged: (v) => setState(() => _snapToGrid = v),
                         ),
@@ -684,7 +650,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: _secondaryButton(
-                        label: 'Reset HUD',
+                        label: 'Reset',
                         onTap: _resetHud,
                       ),
                     ),
@@ -703,6 +669,23 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
       ],
     );
   }
+
+  static IconData? _canvasIcon(String id) => switch (id) {
+    'wheel-ctrl' => Icons.sports_motorsports,
+    'steer-left' => Icons.arrow_back,
+    'steer-right' => Icons.arrow_forward,
+    'ebrake' => Icons.album_outlined,
+    'shift-down' => Icons.keyboard_arrow_down,
+    'shift-up' => Icons.keyboard_arrow_up,
+    'rewind' => Icons.fast_rewind,
+    'lights' => Icons.light_mode,
+    'map' => Icons.map_outlined,
+    'cam' => Icons.videocam_outlined,
+    'menu' => Icons.menu,
+    'clutch' => Icons.donut_small_outlined,
+    'horn' => Icons.volume_up_outlined,
+    _ => null,
+  };
 
   Widget _canvasBlock(HudLayoutItem item, BoxConstraints canvas) {
     final info = HudCatalog.info[item.id];
@@ -743,7 +726,13 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
     final top = item.y / 100 * canvas.maxHeight;
     final width = item.w / 100 * canvas.maxWidth;
     final height = item.h / 100 * canvas.maxHeight;
-    return Positioned(
+    final motionDuration = _draggingNode
+        ? Duration.zero
+        : DriveMotion.duration(context, 340);
+    return AnimatedPositioned(
+      key: ValueKey<String>('editor-node-${item.id}'),
+      duration: motionDuration,
+      curve: DriveMotion.springOut,
       left: left,
       top: top,
       width: width,
@@ -751,6 +740,10 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _selectedId = item.id),
+        onPanStart: (_) => setState(() {
+          _selectedId = item.id;
+          _draggingNode = true;
+        }),
         onPanUpdate: (details) {
           _updateSelected(
             (s) => s.copyWith(
@@ -762,14 +755,28 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
             ),
           );
         },
+        onPanEnd: (_) => setState(() => _draggingNode = false),
+        onPanCancel: () => setState(() => _draggingNode = false),
         child: Stack(
           children: <Widget>[
             Positioned.fill(
-              child: Opacity(
+              child: AnimatedOpacity(
+                duration: _draggingNode
+                    ? Duration.zero
+                    : DriveMotion.duration(context, 220),
+                curve: DriveMotion.easeOut,
                 opacity: (item.opacity / 100).clamp(0.0, 1.0),
-                child: Transform.scale(
+                child: AnimatedScale(
+                  duration: _draggingNode
+                      ? Duration.zero
+                      : DriveMotion.duration(context, 260),
+                  curve: DriveMotion.springOut,
                   scale: item.scale / 100,
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: _draggingNode
+                        ? Duration.zero
+                        : DriveMotion.duration(context, 180),
+                    curve: DriveMotion.easeOut,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: bg,
@@ -783,31 +790,41 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            info?.label ?? item.id,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: fg,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
+                      child: switch (_canvasIcon(item.id)) {
+                        final icon? => Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            icon,
+                            size: item.h >= 40 ? 28 : 18,
+                            color: fg,
                           ),
-                          Text(
-                            info?.sub ?? '',
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: fg.withValues(alpha: 0.75),
-                              fontSize: 8,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: 'Space Mono',
-                              letterSpacing: 0.8,
+                        ),
+                        null => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              info?.label ?? item.id,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: fg,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                            Text(
+                              info?.sub ?? '',
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: fg.withValues(alpha: 0.75),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Space Mono',
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                      },
                     ),
                   ),
                 ),
@@ -818,6 +835,10 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
               bottom: 0,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onPanStart: (_) => setState(() {
+                  _selectedId = item.id;
+                  _draggingNode = true;
+                }),
                 onPanUpdate: (details) {
                   _updateSelected(
                     (s) => s.copyWith(
@@ -836,6 +857,8 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
                     ),
                   );
                 },
+                onPanEnd: (_) => setState(() => _draggingNode = false),
+                onPanCancel: () => setState(() => _draggingNode = false),
                 child: Container(
                   width: 16,
                   height: 16,
@@ -1266,7 +1289,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage> {
           decoration: BoxDecoration(
             color: DrivePalette.pitElevated,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             label.toUpperCase(),

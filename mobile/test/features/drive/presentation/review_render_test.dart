@@ -166,6 +166,7 @@ void main() {
         child: DriveScreen(
           telemetry: DashboardTelemetry.demo(),
           initialMode: SteeringMode.gyro,
+          batteryPercent: 84,
         ),
       );
     },
@@ -204,6 +205,7 @@ void main() {
             ),
           ),
           settingsStore: store,
+          batteryPercent: 84,
         ),
       );
     },

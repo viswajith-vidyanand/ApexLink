@@ -163,8 +163,9 @@ Every state communicates through explicit text labels, LED pips, border weight, 
 
 Zero decorative neon drop shadows, zero frosted blur clutter—visual hierarchy is built cleanly from stepped luminance wells (`#000000` sunken wells < `#050505` canvas < `#0C0B0C` instrument cards < `#1A1718` raised tiles) and `1px–2px` stroke shifts on focus or pointer hold.
 
-- **Mobile Landscape Cockpit:** Slim `42–48px` top bar (back/link, `LAN` status pill, `Settings`, `Race Lock`, `PAUSE`, centered `ApexLink · FH6` identity, pill `GYRO | WHEEL | BUTTONS` track), mode-adaptive main deck matching the Stitch grid (gyro: Brake `2` / Telemetry `8` / Throttle `2`; wheel & buttons: Steering `4` / Telemetry `4` / Brake `2` / Throttle `2`), and a `42–48px` grouped action footer (primary pair, utility well, primary pair).
-- **Windows Bridge (`820x590`, min `740x540`):** Matching wheel emblem header + `IP ... · COPY` chip + `HUD CAPTURE` toggle, compact connection strip, twin live FH6 & Xbox 360 instrument cards, `220ms` slide-over capture drawer, and collapsible `LOG ▾` drawer.
+- **Mobile Landscape Cockpit:** Slim `42–48px` top bar (back/link, `LAN` status pill, `Settings` opening **Controller Studio**, `Race Lock`, `PAUSE`, centered `ApexLink · FH6` identity, pill `GYRO | WHEEL | BUTTONS` track), mode-adaptive main canvas (`gyro`: Brake / Telemetry with Gear+Speed above Gyro Tilt HUD / Throttle; `wheel` & `buttons`: Steering / Telemetry / Brake / Throttle, mirroring cleanly when Swapped), and a `42–48px` grouped action footer with `DECK`.
+- **Connect Hub & Controller Studio:** Portrait-or-landscape launch screen with `Scan QR`, `LAN Scan` (`UDP 20131` discovery), and `Manual IP` tabs, plus a full-screen **Controller Studio** (`Layout`, `Gyro & Pedals`, `LAN & UDP`) with interactive grid snap-drag HUD editing.
+- **Windows Bridge (`1120x740`, min `980x640`):** Frameless dark `WindowChrome` header with `ApexLink` helmet badge, live pulsing status pill (`STOPPED` / `Listening` / `Paused` / `Connected`), crimson `Start Bridge` / `Stop Bridge` toggle, `Pause`/`Resume` stream control, and minimal circular window chrome; 12-column hero stage pairing a staggered letter-by-letter `DeviceNamePanel` + floating Xbox 360/Forza UDP/IP pills on the left with a `Pair Android` QR card (`pulseRing`) on the right; dual live XInput & Forza UDP `20127` instrument strip; profile selector + `Calibrate` capture drawer + `Test Rumble` (`rumbleShake`) footer; and collapsible `LOG ▾` drawer.
 
 ## Shapes & Motion
 
@@ -176,7 +177,10 @@ Zero decorative neon drop shadows, zero frosted blur clutter—visual hierarchy 
 | `pedal-fill` | `48–75ms`, `easeOutCubic` | Dynamic pedal level fill, top leading cap, and `0.985` tactile squeeze |
 | `steer-sweep` | `65ms`, `easeOutCubic` | Flat wheel rotation, gyro steering marker, and desktop steer trace |
 | `tach-led-bar` | `65ms` + boot sweep | Sequential 12-LED tachometer response and one-shot Windows `START BRIDGE` boot rev check |
-| `gear-shift-pop` | `160–180ms`, `easeOutCubic` | Crisp `1.10 -> 1.0` scale impulse on live Gear transitions |
+| `gear-shift-pop` | `160–240ms`, `springOut` | Directional drum roll on mobile (`±14px` vertical glide on upshift/downshift) and `1.14 -> 1.0` scale impulse on Windows |
+| `icon-morph` | `240ms`, `elasticOut` | Counter-rotated scale overshoot morph on synchronized `Lights` (`HIGH`/`LOW`/`OFF`), Lock, Pause, and `Settings` (`180°` gear spin) |
+| `hud-node-glide` | `280–340ms`, `springOut` | Immediate drag (`Duration.zero`), spring-glided reset/swap/slider HUD moves and `300ms` spring wheel center settle |
+| `desktop-hero` | `240ms + 18ms/char`, `forever` rings, `320ms` shake | Staggered letter-by-letter device title reveal, pulsing QR/status rings, and `Test Rumble` stage shake |
 | `sliding-mode-rail` | `210ms`, `easeOutCubic` | Smooth `AnimatedAlign` thumb glide + cross-scale mode switch (`GYRO \| WHEEL \| BUTTONS`) |
 | `button-press` | `65–120ms`, `easeOutCubic` | Tactile `0.95–0.97` scale compression on WPF buttons, steer pads, and deck slots |
 | `dialog-enter` | `220ms`, `easeOutCubic` | Combined fade, slide upward, and `0.95 -> 1.0` scale modal entrance (`showMotorsportDialog`) |
@@ -185,7 +189,7 @@ Zero decorative neon drop shadows, zero frosted blur clutter—visual hierarchy 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep steering, pedals, and telemetry clearly legible from `568x320` phones to `1024x768` tablets and `820x590` Windows desktops.
+- **Do** keep steering, pedals, and telemetry clearly legible without overlap from `568x320` compact phones to `1024x768` tablets and `1180x760` Windows desktops.
 - **Do** display muted `N/A` for unavailable gear/speed and `—` for unavailable RPM, slip, or headlights whenever telemetry is unavailable, paused, or stale.
 - **Do** neutralize every steering, pedal, and button axis immediately on pause, backgrounding, disconnect, window close, or 250 ms packet timeout.
 - **Do** collapse motion durations cleanly when `disableAnimations` is active.

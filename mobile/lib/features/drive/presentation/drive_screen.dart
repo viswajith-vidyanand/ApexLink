@@ -41,6 +41,7 @@ final class DriveScreen extends StatefulWidget {
     this.enableMapCapture = true,
     this.defaultHost = '127.0.0.1',
     this.startWithPairing = false,
+    this.batteryPercent,
     super.key,
   });
 
@@ -61,6 +62,9 @@ final class DriveScreen extends StatefulWidget {
   /// the controller after a successful connection (or an explicit
   /// offline skip when re-opened from the controller).
   final bool startWithPairing;
+
+  /// Optional test/preview override for the phone battery % gauge in the top bar.
+  final int? batteryPercent;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -116,10 +120,15 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _controlsEnabled = true;
   bool _locked = false;
   bool _connecting = false;
+  static const services.MethodChannel _deviceChannel = services.MethodChannel(
+    'com.simracing.apexlink/device',
+  );
+  int? _liveBatteryPercent;
   late bool _pairingVisible = widget.startWithPairing;
   bool _pairingCanSkip = false;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
+  BeamLightMode? _beamMode;
 
   @override
   void initState() {
@@ -127,9 +136,22 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _applyOrientation();
     _loadPersistedSettings();
+    _refreshBatteryLevel();
     _subscribeTilt();
     _subscribeTelemetry();
     _subscribeMapCapture();
+  }
+
+  Future<void> _refreshBatteryLevel() async {
+    if (widget.batteryPercent != null) return;
+    try {
+      final level = await _deviceChannel.invokeMethod<int>('getBatteryLevel');
+      if (mounted && level != null && level >= 0 && level <= 100) {
+        setState(() => _liveBatteryPercent = level);
+      }
+    } on Object {
+      // Device battery query is unsupported in desktop widget tests.
+    }
   }
 
   @override
@@ -146,7 +168,18 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applySystemUiMode() async {
+    try {
+      await services.SystemChrome.setEnabledSystemUIMode(
+        services.SystemUiMode.immersiveSticky,
+      );
+    } on Object {
+      // System UI mode control is best-effort (desktop previews, tests).
+    }
+  }
+
   Future<void> _applyOrientation() async {
+    await _applySystemUiMode();
     try {
       await services.SystemChrome.setPreferredOrientations(
         _pairingVisible
@@ -257,9 +290,27 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _cycleBeamMode() {
+    _hapticSelection();
+    setState(() {
+      final current =
+          _beamMode ??
+          (_effectiveTelemetry().lights == true
+              ? BeamLightMode.high
+              : BeamLightMode.off);
+      _beamMode = current.next();
+    });
+  }
+
   void _setDeckSlotPressed(DeckSlot slot, bool pressed) {
     if (!_controlsEnabled && pressed) return;
-    if (pressed) _hapticLight();
+    if (pressed) {
+      _hapticLight();
+      if (slot.button == XboxButton.leftThumb &&
+          slot.label.toUpperCase().contains('LIGHT')) {
+        _cycleBeamMode();
+      }
+    }
     setState(() {
       if (pressed) {
         _pressedDeckSlots[slot.id] = true;
@@ -718,10 +769,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       }
     }
     double widthFor(String id) => id == 'deck'
-        ? 6
+        ? 7
         : utilityIds.contains(id)
         ? 8
-        : 12;
+        : 11;
     return <String, List<HudLayoutItem>>{
       for (final entry in layouts.entries)
         entry.key: _augmentModeLayout(entry.value, wantedIds, widthFor),
@@ -759,7 +810,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           x: x,
           y: old?.y ?? 78,
           w: w,
-          h: old?.h ?? 16,
+          h: old?.h ?? 17,
           scale: old?.scale ?? 100,
           opacity: old?.opacity ?? 95,
         ),
@@ -880,6 +931,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _applySystemUiMode();
+      _refreshBatteryLevel();
       if (!_pauseDialogOpen && !_controlsEnabled) _resumeControls();
     } else {
       _suspendControls();
@@ -943,6 +996,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         shiftRedlineRpm: _settings.shiftRedlineRpm,
         showSteeringBar: _mode == SteeringMode.gyro,
         steeringUnavailable: _sensorError != null,
+        beamMode: _beamMode,
+        onCycleBeam: _controlsEnabled ? _cycleBeamMode : null,
         onRecenter: _sensorError == null ? _recenter : null,
         onTrimSteering: _sensorError == null && _controlsEnabled
             ? _adjustGyroTrim
@@ -1000,6 +1055,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       compact: compact,
       utility: utility,
       icon: utility ? deckUtilityIcon(slot) : null,
+      beamMode: utility && id == 'lights' ? _beamMode : null,
       onChanged: (pressed) => _setDeckSlotPressed(slot!, pressed),
     );
   }
@@ -1014,6 +1070,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             color: DrivePalette.pitSlate,
             border: Border.all(
@@ -1022,7 +1079,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                   : DrivePalette.throttleGreen,
               width: 1.5,
             ),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1031,10 +1088,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               children: <Widget>[
                 Icon(
                   _locked ? Icons.gamepad_outlined : Icons.tune,
-                  size: 16,
+                  size: 15,
                   color: DrivePalette.pitWhite,
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 const Text(
                   'DECK',
                   style: TextStyle(
@@ -1070,68 +1127,74 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
     return Scaffold(
       backgroundColor: DrivePalette.surface,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < constraints.maxHeight) {
-              return const _PortraitMessage();
-            }
-            final compactHeight = constraints.maxHeight < 340;
-            final compactWidth = constraints.maxWidth < 680;
-            final compact = compactHeight || constraints.maxWidth < 700;
-            final spacing = compact ? 6.0 : 8.0;
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < constraints.maxHeight) {
+            return const _PortraitMessage();
+          }
+          final compactHeight = constraints.maxHeight < 340;
+          final compactWidth = constraints.maxWidth < 680;
+          final compact = compactHeight || constraints.maxWidth < 700;
+          final spacing = compact ? 6.0 : 8.0;
+          final horizontalPadding = compact ? 8.0 : 12.0;
 
-            final layoutItems =
-                _settings.hudLayouts[_mode.name] ??
-                HudLayoutDefaults.forMode(_mode);
+          final layoutItems =
+              _settings.hudLayouts[_mode.name] ??
+              HudLayoutDefaults.forMode(_mode);
 
-            return Padding(
-              padding: EdgeInsets.all(spacing),
-              child: Column(
-                children: <Widget>[
-                  _TopBar(
-                    mode: _mode,
-                    onModeChanged: _setMode,
-                    onPause: _pause,
-                    connectionLabel: _connectionLabel,
-                    connected: _controlSession != null,
-                    onConnection: _showConnection,
-                    onOpenSettings: _openSettingsSheet,
-                    locked: _locked,
-                    onToggleLock: _toggleLock,
-                    compactHeight: compactHeight,
-                    compactWidth: compactWidth,
-                  ),
-                  SizedBox(height: spacing),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, canvas) {
-                        return Stack(
-                          children: <Widget>[
-                            for (final item in layoutItems)
-                              Positioned(
-                                left: item.x / 100 * canvas.maxWidth,
-                                top: item.y / 100 * canvas.maxHeight,
-                                width: item.w / 100 * canvas.maxWidth,
-                                height: item.h / 100 * canvas.maxHeight,
-                                child: Opacity(
-                                  opacity: (item.opacity / 100).clamp(0.0, 1.0),
-                                  child: Transform.scale(
-                                    scale: item.scale / 100,
-                                    child: _hudBlock(item.id, canvas),
-                                  ),
-                                ),
+          return Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: spacing,
+            ),
+            child: Column(
+              children: <Widget>[
+                _TopBar(
+                  mode: _mode,
+                  onModeChanged: _setMode,
+                  onPause: _pause,
+                  paused: _pauseDialogOpen || !_controlsEnabled,
+                  connectionLabel: _connectionLabel,
+                  connected: _controlSession != null,
+                  onConnection: _showConnection,
+                  onOpenSettings: _openSettingsSheet,
+                  locked: _locked,
+                  onToggleLock: _toggleLock,
+                  batteryPercent: widget.batteryPercent ?? _liveBatteryPercent,
+                  compactHeight: compactHeight,
+                  compactWidth: compactWidth,
+                ),
+                SizedBox(height: spacing),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, canvas) {
+                      return Stack(
+                        children: <Widget>[
+                          for (final item in layoutItems)
+                            AnimatedPositioned(
+                              key: ValueKey<String>('hud-pos-${item.id}'),
+                              duration: DriveMotion.duration(context, 280),
+                              curve: DriveMotion.springOut,
+                              left: item.x / 100 * canvas.maxWidth,
+                              top: item.y / 100 * canvas.maxHeight,
+                              width: item.w / 100 * canvas.maxWidth,
+                              height: item.h / 100 * canvas.maxHeight,
+                              child: _HudReveal(
+                                id: item.id,
+                                opacity: (item.opacity / 100).clamp(0.0, 1.0),
+                                scale: item.scale / 100,
+                                child: _hudBlock(item.id, canvas),
                               ),
-                          ],
-                        );
-                      },
-                    ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
-                ],
-              ),
-            );
-          },
-        ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1142,6 +1205,7 @@ final class _TopBar extends StatelessWidget {
     required this.mode,
     required this.onModeChanged,
     required this.onPause,
+    this.paused = false,
     required this.connectionLabel,
     required this.connected,
     required this.onConnection,
@@ -1150,17 +1214,20 @@ final class _TopBar extends StatelessWidget {
     required this.onToggleLock,
     required this.compactHeight,
     required this.compactWidth,
+    this.batteryPercent,
   });
 
   final SteeringMode mode;
   final ValueChanged<SteeringMode> onModeChanged;
   final VoidCallback onPause;
+  final bool paused;
   final String connectionLabel;
   final bool connected;
   final VoidCallback onConnection;
   final VoidCallback onOpenSettings;
   final bool locked;
   final VoidCallback onToggleLock;
+  final int? batteryPercent;
   final bool compactHeight;
   final bool compactWidth;
 
@@ -1169,11 +1236,6 @@ final class _TopBar extends StatelessWidget {
     final barHeight = compactHeight ? 42.0 : 48.0;
     final buttonMin = Size(compactHeight ? 42 : 48, barHeight);
     final trackWidth = compactWidth ? 204.0 : 246.0;
-    final thumbAlignment = switch (mode) {
-      SteeringMode.gyro => Alignment.centerLeft,
-      SteeringMode.wheel => Alignment.center,
-      SteeringMode.buttons => Alignment.centerRight,
-    };
 
     return Container(
       height: barHeight,
@@ -1185,52 +1247,17 @@ final class _TopBar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final modeTabs = Container(
+          final modeTabs = SlidingPillRail(
             width: trackWidth,
             height: barHeight - 8,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: DrivePalette.trackWell,
-              border: Border.all(
-                color: locked
-                    ? DrivePalette.gunmetal.withValues(alpha: 0.7)
-                    : DrivePalette.gunmetal,
-              ),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Stack(
-              children: <Widget>[
-                AnimatedAlign(
-                  alignment: thumbAlignment,
-                  duration: DriveMotion.duration(context, 210),
-                  curve: DriveMotion.easeOut,
-                  child: FractionallySizedBox(
-                    widthFactor: 1 / SteeringMode.values.length,
-                    heightFactor: 1,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: DrivePalette.pitWhite,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: <Widget>[
-                    for (final value in SteeringMode.values)
-                      Expanded(
-                        child: _ModeTab(
-                          mode: value,
-                          selected: value == mode,
-                          locked: locked,
-                          compact: compactWidth,
-                          onSelected: () => onModeChanged(value),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+            selectedIndex: mode.index,
+            labels: <String>[for (final m in SteeringMode.values) m.label],
+            semanticLabels: <String>[
+              for (final m in SteeringMode.values) '${m.label} steering mode',
+            ],
+            fontSize: compactWidth ? 9.5 : 10,
+            locked: locked,
+            onSelected: (index) => onModeChanged(SteeringMode.values[index]),
           );
 
           return Row(
@@ -1254,7 +1281,9 @@ final class _TopBar extends StatelessWidget {
               const SizedBox(width: 4),
               Semantics(
                 label: connected ? 'LAN connected' : 'LAN offline',
-                child: Container(
+                child: AnimatedContainer(
+                  duration: DriveMotion.duration(context, 240),
+                  curve: DriveMotion.springOut,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
@@ -1269,11 +1298,22 @@ final class _TopBar extends StatelessWidget {
                           : DrivePalette.gunmetal,
                     ),
                     borderRadius: BorderRadius.circular(999),
+                    boxShadow: connected
+                        ? <BoxShadow>[
+                            BoxShadow(
+                              color: DrivePalette.throttleGreen.withValues(
+                                alpha: 0.25,
+                              ),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Container(
+                      AnimatedContainer(
+                        duration: DriveMotion.duration(context, 220),
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
@@ -1281,13 +1321,21 @@ final class _TopBar extends StatelessWidget {
                           color: connected
                               ? DrivePalette.throttleBright
                               : DrivePalette.cautionAmber,
+                          boxShadow: connected
+                              ? <BoxShadow>[
+                                  BoxShadow(
+                                    color: DrivePalette.throttleBright
+                                        .withValues(alpha: 0.8),
+                                    blurRadius: 6,
+                                  ),
+                                ]
+                              : null,
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        connected ? 'LAN · LIVE' : 'LAN · OFFLINE',
-                        maxLines: 1,
-                        style: TextStyle(
+                      AnimatedDefaultTextStyle(
+                        duration: DriveMotion.duration(context, 200),
+                        style: DefaultTextStyle.of(context).style.copyWith(
                           color: connected
                               ? DrivePalette.onThrottleContainer
                               : DrivePalette.cautionAmber,
@@ -1295,29 +1343,22 @@ final class _TopBar extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
                         ),
+                        child: Text(
+                          connected ? 'LAN · LIVE' : 'LAN · OFFLINE',
+                          maxLines: 1,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('settings-button'),
+              SpinningSettingsButton(
+                buttonKey: const ValueKey<String>('settings-button'),
                 onPressed: onOpenSettings,
                 tooltip: 'Ergonomics and gyro calibration',
-                icon: const Icon(Icons.settings_outlined, size: 19),
-                style: IconButton.styleFrom(
-                  foregroundColor: locked
-                      ? DrivePalette.slateMuted
-                      : DrivePalette.pitWhite,
-                  backgroundColor: DrivePalette.pitElevated,
-                  side: const BorderSide(color: DrivePalette.gunmetal),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  minimumSize: buttonMin,
-                  padding: EdgeInsets.zero,
-                ),
+                muted: locked,
+                size: buttonMin,
               ),
               const SizedBox(width: 4),
               IconButton(
@@ -1328,8 +1369,12 @@ final class _TopBar extends StatelessWidget {
                   scale: locked ? 1.08 : 1.0,
                   duration: DriveMotion.duration(context, 150),
                   curve: DriveMotion.easeOut,
-                  child: Icon(
-                    locked ? Icons.lock : Icons.lock_open_outlined,
+                  child: ElasticMorphIcon(
+                    icon: locked ? Icons.lock : Icons.lock_open_outlined,
+                    morphKey: locked,
+                    color: locked
+                        ? DrivePalette.cautionAmber
+                        : DrivePalette.slateMuted,
                     size: 19,
                   ),
                 ),
@@ -1349,12 +1394,27 @@ final class _TopBar extends StatelessWidget {
               const SizedBox(width: 4),
               TextButton.icon(
                 onPressed: onPause,
-                icon: const Icon(Icons.pause, size: 16),
+                icon: ElasticMorphIcon(
+                  icon: paused ? Icons.play_arrow : Icons.pause,
+                  morphKey: paused,
+                  color: paused
+                      ? DrivePalette.throttleBright
+                      : DrivePalette.pitWhite,
+                  size: 16,
+                ),
                 label: const Text('PAUSE'),
                 style: TextButton.styleFrom(
-                  foregroundColor: DrivePalette.pitWhite,
-                  backgroundColor: DrivePalette.pitElevated,
-                  side: const BorderSide(color: DrivePalette.gunmetal),
+                  foregroundColor: paused
+                      ? DrivePalette.throttleBright
+                      : DrivePalette.pitWhite,
+                  backgroundColor: paused
+                      ? DrivePalette.throttleContainer
+                      : DrivePalette.pitElevated,
+                  side: BorderSide(
+                    color: paused
+                        ? DrivePalette.throttleGreen
+                        : DrivePalette.gunmetal,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -1400,8 +1460,18 @@ final class _TopBar extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (batteryPercent != null) ...<Widget>[
+                  _BatteryGauge(percent: batteryPercent!),
+                  const SizedBox(width: 6),
+                ],
                 modeTabs,
-              ] else
+              ] else ...<Widget>[
+                if (batteryPercent != null &&
+                    constraints.maxWidth >= 600) ...<Widget>[
+                  const SizedBox(width: 6),
+                  _BatteryGauge(percent: batteryPercent!, compact: true),
+                ],
+                const SizedBox(width: 6),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -1412,6 +1482,7 @@ final class _TopBar extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           );
         },
@@ -1420,50 +1491,120 @@ final class _TopBar extends StatelessWidget {
   }
 }
 
-final class _ModeTab extends StatelessWidget {
-  const _ModeTab({
-    required this.mode,
-    required this.selected,
-    required this.locked,
-    required this.compact,
-    required this.onSelected,
-  });
+final class _BatteryGauge extends StatelessWidget {
+  const _BatteryGauge({required this.percent, this.compact = false});
 
-  final SteeringMode mode;
-  final bool selected;
-  final bool locked;
+  final int percent;
   final bool compact;
-  final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final clamped = percent.clamp(0, 100);
+    final fillColor = clamped <= 20
+        ? DrivePalette.brakeRed
+        : clamped <= 45
+        ? DrivePalette.cautionAmber
+        : DrivePalette.throttleGreen;
     return Semantics(
-      button: true,
-      selected: selected,
-      label: '${mode.label} steering mode',
-      child: InkWell(
-        onTap: onSelected,
-        borderRadius: BorderRadius.circular(999),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: AnimatedDefaultTextStyle(
-              duration: DriveMotion.duration(context, 160),
-              style: DefaultTextStyle.of(context).style.copyWith(
-                color: selected
-                    ? DrivePalette.carbon
-                    : locked
-                    ? DrivePalette.slateMuted.withValues(alpha: 0.6)
-                    : DrivePalette.slateMuted,
-                fontSize: compact ? 9.5 : 10,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.6,
-              ),
-              child: Text(mode.label, maxLines: 1),
+      label: 'Phone battery $clamped percent',
+      child: Container(
+        height: 28,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9),
+        decoration: BoxDecoration(
+          color: DrivePalette.trackWell,
+          border: Border.all(color: DrivePalette.gunmetal),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              clamped <= 20
+                  ? Icons.battery_1_bar
+                  : clamped <= 50
+                  ? Icons.battery_4_bar
+                  : Icons.battery_full,
+              size: 14,
+              color: fillColor,
             ),
-          ),
+            if (!compact) ...<Widget>[
+              const SizedBox(width: 5),
+              Container(
+                width: 26,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: DrivePalette.surfaceHighest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                alignment: Alignment.centerLeft,
+                child: AnimatedFractionallySizedBox(
+                  duration: DriveMotion.duration(context, 320),
+                  curve: DriveMotion.springOut,
+                  widthFactor: clamped / 100,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: fillColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(width: 5),
+            Text(
+              '$clamped%',
+              style: const TextStyle(
+                color: DrivePalette.pitWhite,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+final class _HudReveal extends StatelessWidget {
+  const _HudReveal({
+    required this.id,
+    required this.opacity,
+    required this.scale,
+    required this.child,
+  });
+
+  final String id;
+  final double opacity;
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = DriveMotion.duration(context, 220);
+    if (duration == Duration.zero) {
+      return Opacity(
+        opacity: opacity,
+        child: Transform.scale(scale: scale, child: child),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>('reveal-$id'),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: duration,
+      curve: DriveMotion.springOut,
+      builder: (context, t, inner) {
+        return Opacity(
+          opacity: (opacity * (0.80 + 0.20 * t)).clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: scale * (0.93 + 0.07 * t),
+            child: inner,
+          ),
+        );
+      },
+      child: child,
     );
   }
 }

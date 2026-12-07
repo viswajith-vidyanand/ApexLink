@@ -80,9 +80,50 @@ void main() {
     expect(values.last, closeTo(0.5, 0.03));
     expect(find.text('50%'), findsOneWidget);
 
-    // Unlocking releases the pedal to zero.
+    // Unlocking releases the pedal to zero with smooth spring-back duration.
     await tester.tap(lock);
     await tester.pump();
     expect(values.last, 0.0);
+    final fillBox = tester.widget<AnimatedFractionallySizedBox>(
+      find.byType(AnimatedFractionallySizedBox),
+    );
+    expect(fillBox.duration, const Duration(milliseconds: 240));
+  });
+
+  testWidgets('pedal fill tracks finger with zero lag and springs back', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 120,
+            height: 240,
+            child: PedalPad(
+              label: 'THROTTLE',
+              color: DrivePalette.route,
+              foreground: DrivePalette.ink,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PedalPad)),
+    );
+    await tester.pump();
+    final draggingFill = tester.widget<AnimatedFractionallySizedBox>(
+      find.byType(AnimatedFractionallySizedBox),
+    );
+    expect(draggingFill.duration, Duration.zero);
+
+    await gesture.up();
+    await tester.pump();
+    final releasedFill = tester.widget<AnimatedFractionallySizedBox>(
+      find.byType(AnimatedFractionallySizedBox),
+    );
+    expect(releasedFill.duration, const Duration(milliseconds: 240));
   });
 }

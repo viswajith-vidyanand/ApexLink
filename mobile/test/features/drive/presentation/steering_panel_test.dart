@@ -70,20 +70,20 @@ Future<void> _pump(
   await tester.pump();
 }
 
-int _displayedPercent(WidgetTester tester) {
+int _displayedDegrees(WidgetTester tester) {
   final texts = tester
       .widgetList<Text>(
         find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
               widget.data != null &&
-              RegExp(r'^-?\d+%$').hasMatch(widget.data!),
+              RegExp(r'^-?\d+°$').hasMatch(widget.data!),
         ),
       )
       .map((text) => text.data!)
       .toList();
   expect(texts, hasLength(1));
-  return int.parse(texts.single.replaceAll('%', ''));
+  return int.parse(texts.single.replaceAll('°', ''));
 }
 
 void main() {
@@ -98,7 +98,7 @@ void main() {
     await tester.pump();
 
     expect(values.last, closeTo(0.5, 0.001));
-    expect(_displayedPercent(tester), 50);
+    expect(_displayedDegrees(tester), 45);
 
     await gesture.up();
     await tester.pumpAndSettle();
@@ -115,16 +115,16 @@ void main() {
       final gesture = await tester.startGesture(tester.getCenter(wheel));
       await gesture.moveBy(Offset(size.width * 0.25, 0));
       await tester.pump();
-      expect(_displayedPercent(tester), 50);
+      expect(_displayedDegrees(tester), 45);
 
       await gesture.up();
       await tester.pump();
-      expect(_displayedPercent(tester), 50);
+      expect(_displayedDegrees(tester), 45);
 
       await tester.pump(const Duration(milliseconds: 90));
-      final midway = _displayedPercent(tester);
+      final midway = _displayedDegrees(tester);
       expect(midway, greaterThan(0));
-      expect(midway, lessThan(50));
+      expect(midway, lessThan(45));
 
       // A new drag interrupts (retargets) the settle animation and maps 1:1.
       final retarget = await tester.startGesture(
@@ -132,11 +132,11 @@ void main() {
       );
       await tester.pump();
       expect(values.last, closeTo(0.8, 0.001));
-      expect(_displayedPercent(tester), 80);
+      expect(_displayedDegrees(tester), 72);
       await retarget.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 220));
-      expect(_displayedPercent(tester), 0);
+      expect(_displayedDegrees(tester), 0);
     },
   );
 
@@ -156,11 +156,11 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(wheel));
     await gesture.moveBy(Offset(size.width * 0.25, 0));
     await tester.pump();
-    expect(_displayedPercent(tester), 50);
+    expect(_displayedDegrees(tester), 45);
 
     await gesture.up();
     await tester.pump();
-    expect(_displayedPercent(tester), 0);
+    expect(_displayedDegrees(tester), 0);
   });
 
   testWidgets(
@@ -224,28 +224,23 @@ void main() {
     },
   );
 
-  testWidgets('center STEER label sits on a legible pill inside the hub', (
-    tester,
-  ) async {
-    final values = <double>[];
-    await _pump(tester, mode: SteeringMode.wheel, values: values);
+  testWidgets(
+    'touch wheel center has no % overlay and fills generous wheel diameter',
+    (tester) async {
+      final values = <double>[];
+      await _pump(tester, mode: SteeringMode.wheel, values: values);
 
-    final pill = find.byKey(const ValueKey<String>('steer-label-pill'));
-    expect(pill, findsOneWidget);
-    expect(
-      find.descendant(of: pill, matching: find.text('STEER')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: pill, matching: find.text('0%')),
-      findsOneWidget,
-    );
+      expect(find.byKey(const ValueKey<String>('steer-label-pill')), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.text('STEER'), findsNothing);
+      expect(find.text('0°'), findsOneWidget);
 
-    final pillRect = tester.getRect(pill);
-    final steerRect = tester.getRect(find.text('STEER'));
-    expect(pillRect.contains(steerRect.topLeft), isTrue);
-    expect(pillRect.contains(steerRect.bottomRight), isTrue);
-  });
+      final graphic = find.byKey(const ValueKey<String>('wheel-graphic'));
+      final size = tester.getSize(graphic);
+      expect(size.width, greaterThanOrEqualTo(180));
+      expect(size.height, greaterThanOrEqualTo(180));
+    },
+  );
 
   testWidgets(
     'button steering pads fill the panel with large arrows and low labels',

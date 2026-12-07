@@ -132,8 +132,10 @@ class _SteeringPanelState extends State<SteeringPanel>
       builder: (context, animatedSteering, _) {
         return Container(
           decoration: BoxDecoration(
-            color: DrivePalette.pitSlate,
-            border: Border.all(color: DrivePalette.gunmetal),
+            color: DrivePalette.pitSlate.withValues(alpha: 0.55),
+            border: Border.all(
+              color: DrivePalette.gunmetal.withValues(alpha: 0.55),
+            ),
             borderRadius: BorderRadius.circular(16),
           ),
           child: ClipRRect(
@@ -141,51 +143,9 @@ class _SteeringPanelState extends State<SteeringPanel>
             child: Stack(
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
                   child: Column(
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  switch (widget.mode) {
-                                    SteeringMode.gyro => 'GYRO STEERING',
-                                    SteeringMode.wheel => 'TOUCH STEERING',
-                                    SteeringMode.buttons => 'BUTTON STEERING',
-                                  },
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                    color: DrivePalette.slateMuted,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            widget.sensorError != null
-                                ? '—'
-                                : '${(animatedSteering * 90).round()}°',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              color: DrivePalette.pitWhite,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
                       Expanded(
                         child: FadeTransition(
                           opacity: Tween<double>(
@@ -277,6 +237,26 @@ class _SteeringPanelState extends State<SteeringPanel>
                           ),
                         ),
                     ],
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 8,
+                  child: IgnorePointer(
+                    child: Text(
+                      widget.sensorError != null
+                          ? '—'
+                          : '${(animatedSteering * 90).round()}°',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: DrivePalette.slateMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -557,13 +537,14 @@ class _TouchWheelState extends State<_TouchWheel> {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Row(
             children: <Widget>[
-              Expanded(
+              SizedBox(
+                width: 38,
                 child: _WheelStepButton(
                   key: const ValueKey<String>('steer-left-step'),
-                  label: '-15°',
+                  icon: Icons.chevron_left,
                   semanticLabel: 'Steer left 15 degrees',
                   enabled: widget.enabled,
                   onTap: () => widget.onChanged(
@@ -571,9 +552,8 @@ class _TouchWheelState extends State<_TouchWheel> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Expanded(
-                flex: 2,
                 child: _WheelStepButton(
                   key: const ValueKey<String>('steer-recenter'),
                   label: 'Recenter',
@@ -582,11 +562,12 @@ class _TouchWheelState extends State<_TouchWheel> {
                   onTap: () => widget.onChanged(0),
                 ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
+              const SizedBox(width: 4),
+              SizedBox(
+                width: 38,
                 child: _WheelStepButton(
                   key: const ValueKey<String>('steer-right-step'),
-                  label: '+15°',
+                  icon: Icons.chevron_right,
                   semanticLabel: 'Steer right 15 degrees',
                   enabled: widget.enabled,
                   onTap: () => widget.onChanged(
@@ -604,20 +585,23 @@ class _TouchWheelState extends State<_TouchWheel> {
 
 final class _WheelStepButton extends StatelessWidget {
   const _WheelStepButton({
-    required this.label,
     required this.semanticLabel,
     required this.enabled,
     required this.onTap,
+    this.label,
+    this.icon,
     super.key,
   });
 
-  final String label;
+  final String? label;
+  final IconData? icon;
   final String semanticLabel;
   final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final fg = enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -628,23 +612,28 @@ final class _WheelStepButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: DriveMotion.duration(context, 80),
           curve: DriveMotion.easeOut,
-          height: 34,
+          height: 28,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: DrivePalette.pitElevated,
             border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(999),
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
-          ),
+          child: icon != null
+              ? Icon(icon, size: 18, color: fg)
+              : Text(
+                  label ?? '',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
         ),
       ),
     );
@@ -662,12 +651,12 @@ final class _WheelGraphic extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final diameter = math.min(
-          224.0,
-          math.min(constraints.maxWidth * 0.85, constraints.maxHeight * 0.80),
+          320.0,
+          math.min(constraints.maxWidth * 0.96, constraints.maxHeight * 0.96),
         );
-        return Align(
-          alignment: Alignment.bottomCenter,
+        return Center(
           child: SizedBox(
+            key: const ValueKey<String>('wheel-graphic'),
             width: diameter,
             height: diameter,
             child: Stack(
@@ -677,56 +666,30 @@ final class _WheelGraphic extends StatelessWidget {
                   size: Size(diameter, diameter),
                   painter: _WheelPainter(steering),
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Container(
+                if (sensorUnavailable)
+                  Container(
                     key: const ValueKey<String>('steer-label-pill'),
-                    width: diameter * 0.44,
-                    height: diameter * 0.44,
-                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: DrivePalette.surfaceContainer.withValues(
                         alpha: 0.96,
                       ),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: DrivePalette.gunmetal),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: DrivePalette.cautionAmber),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            sensorUnavailable
-                                ? '—'
-                                : '${(steering * 100).round()}%',
-                            style: const TextStyle(
-                              color: DrivePalette.pitWhite,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            sensorUnavailable ? 'USE WHEEL' : 'STEER',
-                            style: TextStyle(
-                              color: sensorUnavailable
-                                  ? DrivePalette.cautionAmber
-                                  : DrivePalette.pitWhite,
-                              fontSize: 8,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
+                    child: const Text(
+                      'USE WHEEL',
+                      style: TextStyle(
+                        color: DrivePalette.cautionAmber,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -744,13 +707,13 @@ final class _WheelPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 18;
+    final radius = size.shortestSide / 2 - 11;
     if (radius <= 0) return;
 
     final sweepAngle = steering.clamp(-1.0, 1.0) * math.pi / 2;
 
     // Static dashed outer ring from the Stitch wheel treatment.
-    final dashRadius = radius + 10;
+    final dashRadius = radius + 6;
     final dashPaint = Paint()
       ..color = DrivePalette.outlineVariant
       ..style = PaintingStyle.stroke
@@ -768,9 +731,9 @@ final class _WheelPainter extends CustomPainter {
       );
     }
 
-    final ringWidth = math.max(6.0, radius * 0.10);
-    final innerRadius = radius - ringWidth * 0.55;
-    final hubRadius = radius * 0.34;
+    final ringWidth = math.max(9.0, radius * 0.13);
+    final innerRadius = radius - ringWidth * 0.52;
+    final hubRadius = radius * 0.24;
 
     // Rotating flat ring, spokes, and top-dead-center marker.
     canvas.save();
@@ -794,7 +757,7 @@ final class _WheelPainter extends CustomPainter {
     final spokePaint = Paint()
       ..color = DrivePalette.onSurface
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(3.0, radius * 0.055)
+      ..strokeWidth = math.max(4.5, radius * 0.08)
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
       Offset(-innerRadius, 0),
@@ -808,17 +771,17 @@ final class _WheelPainter extends CustomPainter {
     );
 
     canvas.drawLine(
-      Offset(0, -radius - ringWidth * 0.65),
-      Offset(0, -radius + ringWidth * 0.85),
+      Offset(0, -radius - ringWidth * 0.60),
+      Offset(0, -radius + ringWidth * 0.78),
       Paint()
         ..color = DrivePalette.brakeRedBright
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(5.0, radius * 0.10)
+        ..strokeWidth = math.max(6.0, radius * 0.12)
         ..strokeCap = StrokeCap.round,
     );
     canvas.restore();
 
-    // Fixed center hub behind the live steering readout.
+    // Clean center hub cap (no % overlay obstructing the wheel center).
     canvas.drawCircle(
       center,
       hubRadius,
@@ -830,7 +793,12 @@ final class _WheelPainter extends CustomPainter {
       Paint()
         ..color = DrivePalette.gunmetal
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+        ..strokeWidth = 2.0,
+    );
+    canvas.drawCircle(
+      center,
+      math.max(3.0, hubRadius * 0.22),
+      Paint()..color = DrivePalette.brakeRedBright,
     );
   }
 

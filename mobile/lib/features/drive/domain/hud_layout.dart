@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 
@@ -149,67 +151,87 @@ abstract final class HudLayoutDefaults {
   static List<HudLayoutItem> forMode(SteeringMode mode) =>
       copy()[mode.name] ?? const <HudLayoutItem>[];
 
-  /// Mirrors brake/gas positions for the legacy Swap Sides preference.
+  /// Mirrors main-zone controls horizontally when swapping pedals & steering.
+  ///
+  /// Brake, gas, wheel, telemetry, and any custom upper blocks flip across the
+  /// horizontal center (`100 - x - w`), while `steer-left` and `steer-right`
+  /// relocate as a cohesive pair so left always remains left of right.
   static Map<String, List<HudLayoutItem>> mirrored(
     Map<String, List<HudLayoutItem>> layouts,
   ) {
     return <String, List<HudLayoutItem>>{
       for (final entry in layouts.entries)
-        entry.key: <HudLayoutItem>[
-          for (final item in entry.value)
-            (item.id == 'brake' || item.id == 'gas')
-                ? item.copyWith(x: 100 - item.x - item.w)
-                : item,
-        ],
+        entry.key: _mirrorModeLayout(entry.value),
     };
   }
+
+  static List<HudLayoutItem> _mirrorModeLayout(List<HudLayoutItem> items) {
+    HudLayoutItem? steerLeft;
+    HudLayoutItem? steerRight;
+    for (final item in items) {
+      if (item.id == 'steer-left') steerLeft = item;
+      if (item.id == 'steer-right') steerRight = item;
+    }
+
+    double? mirroredLeftX;
+    double? mirroredRightX;
+    if (steerLeft != null && steerRight != null) {
+      final pairEnd = math.max(
+        steerLeft.x + steerLeft.w,
+        steerRight.x + steerRight.w,
+      );
+      final gap = (steerRight.x - (steerLeft.x + steerLeft.w)).clamp(0.0, 20.0);
+      mirroredLeftX = 100 - pairEnd;
+      mirroredRightX = mirroredLeftX + steerLeft.w + gap;
+    }
+
+    return <HudLayoutItem>[
+      for (final item in items)
+        if (item.id == 'steer-left' && mirroredLeftX != null)
+          item.copyWith(x: mirroredLeftX)
+        else if (item.id == 'steer-right' && mirroredRightX != null)
+          item.copyWith(x: mirroredRightX)
+        else if (item.y < 70)
+          item.copyWith(x: 100 - item.x - item.w)
+        else
+          item,
+    ];
+  }
+
+  static const List<HudLayoutItem> _defaultFooter = <HudLayoutItem>[
+    HudLayoutItem(id: 'ebrake', x: 3, y: 78, w: 12, h: 17),
+    HudLayoutItem(id: 'shift-down', x: 16.5, y: 78, w: 11.5, h: 17),
+    HudLayoutItem(id: 'lights', x: 29.5, y: 78, w: 8, h: 17, opacity: 90),
+    HudLayoutItem(id: 'map', x: 38.5, y: 78, w: 8, h: 17, opacity: 90),
+    HudLayoutItem(id: 'cam', x: 47.5, y: 78, w: 8, h: 17, opacity: 90),
+    HudLayoutItem(id: 'menu', x: 56.5, y: 78, w: 8, h: 17, opacity: 90),
+    HudLayoutItem(id: 'shift-up', x: 66, y: 78, w: 10.5, h: 17),
+    HudLayoutItem(id: 'rewind', x: 78, y: 78, w: 10.5, h: 17),
+    HudLayoutItem(id: 'deck', x: 90, y: 78, w: 7, h: 17),
+  ];
 
   static const Map<String, List<HudLayoutItem>> _defaults =
       <String, List<HudLayoutItem>>{
         'wheel': <HudLayoutItem>[
-          HudLayoutItem(id: 'wheel-ctrl', x: 3, y: 6, w: 28, h: 66),
-          HudLayoutItem(id: 'telemetry', x: 34, y: 6, w: 32, h: 66),
-          HudLayoutItem(id: 'brake', x: 69, y: 6, w: 13, h: 66),
-          HudLayoutItem(id: 'gas', x: 84, y: 6, w: 13, h: 66),
-          HudLayoutItem(id: 'ebrake', x: 3, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'shift-down', x: 17, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'lights', x: 32, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'map', x: 41, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'cam', x: 50, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'menu', x: 59, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'shift-up', x: 68, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'rewind', x: 80, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'deck', x: 92, y: 78, w: 6, h: 16),
+          HudLayoutItem(id: 'wheel-ctrl', x: 1, y: 1, w: 37, h: 75),
+          HudLayoutItem(id: 'telemetry', x: 39.5, y: 1, w: 30, h: 75),
+          HudLayoutItem(id: 'brake', x: 71, y: 1, w: 13.5, h: 75),
+          HudLayoutItem(id: 'gas', x: 85.5, y: 1, w: 13.5, h: 75),
+          ..._defaultFooter,
         ],
         'gyro': <HudLayoutItem>[
-          HudLayoutItem(id: 'brake', x: 3, y: 6, w: 12, h: 66),
-          HudLayoutItem(id: 'telemetry', x: 18, y: 6, w: 64, h: 66),
-          HudLayoutItem(id: 'gas', x: 85, y: 6, w: 12, h: 66),
-          HudLayoutItem(id: 'ebrake', x: 3, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'shift-down', x: 17, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'lights', x: 32, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'map', x: 41, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'cam', x: 50, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'menu', x: 59, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'shift-up', x: 68, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'rewind', x: 80, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'deck', x: 92, y: 78, w: 6, h: 16),
+          HudLayoutItem(id: 'brake', x: 3, y: 3, w: 12, h: 72),
+          HudLayoutItem(id: 'telemetry', x: 18, y: 3, w: 64, h: 72),
+          HudLayoutItem(id: 'gas', x: 85, y: 3, w: 12, h: 72),
+          ..._defaultFooter,
         ],
         'buttons': <HudLayoutItem>[
-          HudLayoutItem(id: 'steer-left', x: 3, y: 6, w: 14, h: 66),
-          HudLayoutItem(id: 'steer-right', x: 19, y: 6, w: 14, h: 66),
-          HudLayoutItem(id: 'telemetry', x: 35, y: 6, w: 30, h: 66),
-          HudLayoutItem(id: 'brake', x: 67, y: 6, w: 14, h: 66),
-          HudLayoutItem(id: 'gas', x: 83, y: 6, w: 14, h: 66),
-          HudLayoutItem(id: 'ebrake', x: 3, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'shift-down', x: 17, y: 78, w: 12, h: 16),
-          HudLayoutItem(id: 'lights', x: 32, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'map', x: 41, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'cam', x: 50, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'menu', x: 59, y: 78, w: 8, h: 16, opacity: 90),
-          HudLayoutItem(id: 'shift-up', x: 68, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'rewind', x: 80, y: 78, w: 11, h: 16),
-          HudLayoutItem(id: 'deck', x: 92, y: 78, w: 6, h: 16),
+          HudLayoutItem(id: 'steer-left', x: 3, y: 3, w: 14, h: 72),
+          HudLayoutItem(id: 'steer-right', x: 19, y: 3, w: 14, h: 72),
+          HudLayoutItem(id: 'telemetry', x: 35, y: 3, w: 30, h: 72),
+          HudLayoutItem(id: 'brake', x: 67, y: 3, w: 14, h: 72),
+          HudLayoutItem(id: 'gas', x: 83, y: 3, w: 14, h: 72),
+          ..._defaultFooter,
         ],
       };
 }
