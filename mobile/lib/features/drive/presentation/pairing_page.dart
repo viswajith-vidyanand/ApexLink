@@ -295,7 +295,7 @@ class _PairingPageState extends State<PairingPage>
           child: const Icon(
             Icons.sports_motorsports,
             color: Color(0xFF2B0004),
-            size: 20,
+            size: 18,
           ),
         ),
         const SizedBox(width: 10),

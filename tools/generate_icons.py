@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 
 # Stitch v3 AMOLED Motorsport Brand Tokens (`windows_companion_receiver_amoled` & `android_connect_hub`)
+# Mock lockup: flat crimson tile (bg-dark-primary #FF525C, rounded-md) with the
+# sports_motorsports helmet in on-primary (#2B0004) at ~50% of the tile
+# (18px glyph in the 36px connect-hub tile, 18px in the 40px Windows tile).
 BRAND_CRIMSON = (0xFF, 0x52, 0x5C, 0xFF)
-BRAND_CRIMSON_EDGE = (0xE0, 0x3D, 0x48, 0xFF)
 ON_PRIMARY = (0x2B, 0x00, 0x04, 0xFF)
 
 
@@ -141,19 +145,16 @@ def render_icon(size: int = 1024, rounded_badge: bool = True) -> Image.Image:
     draw = ImageDraw.Draw(canvas)
 
     if rounded_badge:
-        pad = int(work * 0.04)
         radius = int(work * 0.22)
         draw.rounded_rectangle(
-            [pad, pad, work - pad, work - pad],
+            [0, 0, work, work],
             radius=radius,
             fill=BRAND_CRIMSON,
-            outline=BRAND_CRIMSON_EDGE,
-            width=max(2, int(work * 0.014)),
         )
     else:
         draw.rectangle([0, 0, work, work], fill=BRAND_CRIMSON)
 
-    icon_scale = (work * 0.60) / 24.0
+    icon_scale = (work * 0.50) / 24.0
     offset_x = (work - 24.0 * icon_scale) / 2.0
     offset_y = (work - 24.0 * icon_scale) / 2.0
 
@@ -194,7 +195,24 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         master.resize((px, px), Image.Resampling.LANCZOS).save(target, format="PNG")
 
-    print(f"Generated {ico_path}, previews, and {len(android_sizes)} Android mipmap icons.")
+    # iOS app icons from the opaque master (iOS applies its own corner mask).
+    ios_dir = ROOT / "mobile" / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
+    contents = json.loads((ios_dir / "Contents.json").read_text(encoding="utf-8"))
+    opaque_master = render_icon(1024, rounded_badge=False).convert("RGB")
+    ios_count = 0
+    for entry in contents.get("images", []):
+        filename = entry.get("filename")
+        if not filename:
+            continue
+        points = float(entry.get("size", "20x20").split("x")[0])
+        scale = float(entry.get("scale", "1x").rstrip("x"))
+        px = int(round(points * scale))
+        opaque_master.resize((px, px), Image.Resampling.LANCZOS).save(
+            ios_dir / filename, format="PNG"
+        )
+        ios_count += 1
+
+    print(f"Generated {ico_path}, previews, {len(android_sizes)} Android mipmap icons, and {ios_count} iOS icons.")
 
 
 if __name__ == "__main__":
