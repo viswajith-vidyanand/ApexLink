@@ -261,6 +261,8 @@ class _PairingPageState extends State<PairingPage>
             children: <Widget>[
               Text(
                 'ApexLink',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: DrivePalette.pitWhite,
                   fontSize: 17,
@@ -269,6 +271,8 @@ class _PairingPageState extends State<PairingPage>
               ),
               Text(
                 'VIRTUAL WHEEL · V1.0',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: DrivePalette.slateMuted,
                   fontSize: 9,
@@ -502,24 +506,40 @@ class _PairingPageState extends State<PairingPage>
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Text(
-              'CAMERA VIEWFINDER',
-              style: TextStyle(
-                color: DrivePalette.slateMuted,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+            const Flexible(
+              fit: FlexFit.loose,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'CAMERA VIEWFINDER',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              _busy ? 'SCANNING…' : 'AUTO-FOCUS',
-              style: const TextStyle(
-                color: DrivePalette.throttleBright,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Space Mono',
-                letterSpacing: 0.8,
+            const SizedBox(width: 12),
+            Flexible(
+              fit: FlexFit.loose,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _busy ? 'SCANNING…' : 'AUTO-FOCUS',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: DrivePalette.throttleBright,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'Space Mono',
+                    letterSpacing: 0.8,
+                  ),
+                ),
               ),
             ),
           ],
@@ -867,22 +887,38 @@ class _PairingPageState extends State<PairingPage>
         const SizedBox(height: 10),
         Row(
           children: <Widget>[
-            const Text(
-              'Profile: Forza Horizon 6',
-              style: TextStyle(
-                color: DrivePalette.slateMuted,
-                fontSize: 11,
-                fontFamily: 'Space Mono',
+            const Flexible(
+              fit: FlexFit.loose,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Profile: Forza Horizon 6',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 11,
+                    fontFamily: 'Space Mono',
+                  ),
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              widget.profileHint,
-              style: const TextStyle(
-                color: DrivePalette.slateMuted,
-                fontSize: 11,
-                fontFamily: 'Space Mono',
-                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+            const SizedBox(width: 12),
+            Flexible(
+              fit: FlexFit.loose,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  widget.profileHint,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: DrivePalette.slateMuted,
+                    fontSize: 11,
+                    fontFamily: 'Space Mono',
+                    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
             ),
           ],
