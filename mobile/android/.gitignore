@@ -12,3 +12,8 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# Exception: this is a PRIVATE repo using one dedicated ApexLink release
+# key so CI builds stay consistently signed (updates install cleanly).
+# Rotate this keystore + passwords before ever making the repo public.
+!key.properties
+!app/apexlink-release.keystore

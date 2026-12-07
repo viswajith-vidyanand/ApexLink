@@ -261,13 +261,13 @@
                                 Background="{StaticResource Raised}"
                                 BorderBrush="{StaticResource Hairline}"
                                 BorderThickness="1"
-                                CornerRadius="999"
+                                CornerRadius="14"
                                 Padding="12,6"
                                 VerticalAlignment="Center"
                                 Margin="0,0,12,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Amber}" Margin="0,0,7,0"/>
-                                <TextBlock x:Name="StatusText" Text="STOPPED" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Amber}"/>
+                                <TextBlock x:Name="StatusText" Text="STOPPED" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Amber}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                             </StackPanel>
                         </Border>
                         <Button x:Name="StartStopButton"

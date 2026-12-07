@@ -114,9 +114,10 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
         press_button(start)
         status = window.child_window(auto_id="StatusText")
         wait_until(
-            lambda: status.window_text() == "RUNNING",
+            lambda: status.window_text() in ("RUNNING", "Listening")
+            or status.window_text().startswith("Connected"),
             timeout=15,
-            error_message="Bridge did not enter RUNNING state.",
+            error_message="Bridge did not enter its running/listening state.",
         )
         wait_until(
             lambda: "Virtual Xbox 360 controller ready." in log_box.window_text(),

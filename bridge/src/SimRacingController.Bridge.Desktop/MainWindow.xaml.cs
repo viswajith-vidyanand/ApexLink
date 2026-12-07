@@ -556,8 +556,10 @@ public partial class MainWindow : Window
             ? $"Session {SessionBox.Text.Trim()} · last packet {FormatAge(snapshot.ControlAgeSeconds)} · {snapshot.ControlPacketsAccepted:N0} packets"
             : "Scan the pairing QR code with ApexLink on your phone.";
         StatusText.Text = paired
-            ? $"CONNECTED · {FormatAge(snapshot.ControlAgeSeconds).ToUpperInvariant()}"
-            : "RUNNING";
+            ? $"Connected · {FormatAge(snapshot.ControlAgeSeconds)}"
+            : "Listening";
+        StatusText.Foreground = (Brush)FindResource("Route");
+        StatusDot.Fill = (Brush)FindResource("Route");
 
         GameNameText.Text = snapshot.TelemetryState switch
         {
@@ -790,11 +792,11 @@ public partial class MainWindow : Window
             new ColorAnimation(targetBg, FastEaseDuration));
 
         StartStopButton.Foreground = (Brush)FindResource(running ? "OnPrimary" : "OnRoute");
-        StatusText.Text = running ? "RUNNING" : "STOPPED";
-        StatusText.Foreground = (Brush)FindResource(running ? "OnRoute" : "Amber");
-        StatusDot.Fill = (Brush)FindResource(running ? "OnRoute" : "Amber");
-        AnimateBrushColor(StatusBadge, running ? "Route" : "Raised");
-        StatusBadge.BorderBrush = (Brush)FindResource(running ? "Ink" : "Hairline");
+        StatusText.Text = running ? "Listening" : "STOPPED";
+        StatusText.Foreground = (Brush)FindResource(running ? "Route" : "Amber");
+        StatusDot.Fill = (Brush)FindResource(running ? "Route" : "Amber");
+        AnimateBrushColor(StatusBadge, running ? "RouteDeep" : "Raised");
+        StatusBadge.BorderBrush = (Brush)FindResource(running ? "Route" : "Hairline");
 
         DriverStateBadge.Text = running ? "READY" : "OFFLINE";
         DriverStateBadge.Foreground = (Brush)FindResource(running ? "Route" : "Muted");

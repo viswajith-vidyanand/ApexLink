@@ -4,14 +4,30 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
+}
+
 val releaseKeystorePath =
-    providers.gradleProperty("androidKeystorePath").orNull ?: System.getenv("ANDROID_KEYSTORE_PATH")
+    providers.gradleProperty("androidKeystorePath").orNull
+        ?: System.getenv("ANDROID_KEYSTORE_PATH")
+        ?: keystoreProperties.getProperty("storeFile")?.let { file(it).absolutePath }
 val releaseKeyAlias =
-    providers.gradleProperty("androidKeyAlias").orNull ?: System.getenv("ANDROID_KEY_ALIAS")
+    providers.gradleProperty("androidKeyAlias").orNull
+        ?: System.getenv("ANDROID_KEY_ALIAS")
+        ?: keystoreProperties.getProperty("keyAlias")
 val releaseStorePassword =
-    providers.gradleProperty("androidStorePassword").orNull ?: System.getenv("ANDROID_STORE_PASSWORD")
+    providers.gradleProperty("androidStorePassword").orNull
+        ?: System.getenv("ANDROID_STORE_PASSWORD")
+        ?: keystoreProperties.getProperty("storePassword")
 val releaseKeyPassword =
-    providers.gradleProperty("androidKeyPassword").orNull ?: System.getenv("ANDROID_KEY_PASSWORD")
+    providers.gradleProperty("androidKeyPassword").orNull
+        ?: System.getenv("ANDROID_KEY_PASSWORD")
+        ?: keystoreProperties.getProperty("keyPassword")
 val hasReleaseSigning = listOf(
     releaseKeystorePath,
     releaseKeyAlias,

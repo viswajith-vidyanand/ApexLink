@@ -20,7 +20,7 @@
 ## 60-Second Setup
 
 1. **Install:** Download the **Windows Setup** file above on your PC and the **Android APK** on your phone (iPhone: build from source — see [Download & Install](#download--install)). Put both devices on the same private Wi-Fi.
-2. **Start the bridge:** Open **ApexLink Bridge** on Windows, enter your phone's Wi-Fi IPv4, keep the generated **Session ID**, and click **START BRIDGE** (badge turns green `RUNNING`).
+2. **Start the bridge:** Open **ApexLink Bridge** on Windows, enter your phone's Wi-Fi IPv4, keep the generated **Session ID**, and click **START BRIDGE** (badge shows `Listening`, then `Connected · …` once the phone pairs).
 3. **Enable telemetry:** In Forza Horizon 6, go to **Settings → HUD and Gameplay → Data Out** and set **On**, IP `127.0.0.1`, port `20127`.
 4. **Connect & drive:** Open **ApexLink** on your phone — it opens on the **scan-to-pair** screen. Tap **`SCAN QR CODE`** and point the camera at the bridge's code (or type the PC IPv4 + Session ID manually) and tap **CONNECT**. Pairing hands off to the controller; pick **GYRO / WHEEL / BUTTONS** and drive. (The top-bar back arrow disconnects and returns to the pair screen.)
 
@@ -84,7 +84,7 @@ Most phone-as-wheel apps look cluttered or force tiny buttons onto your screen. 
 | **Windows 10/11 (x64) Portable** | **[ApexLink-Bridge-win-x64.exe](../../releases/latest/download/ApexLink-Bridge-win-x64.exe)** | Standalone single-file Windows `.exe` with zero installation — if ViGEmBus is missing on launch, click the built-in **`GET VIGEMBUS`** button in the app. |
 | **Android Phone / Tablet** | **[ApexLink-android.apk](../../releases/latest/download/ApexLink-android.apk)** | Download directly on your Android device, tap to open, and allow **Install unknown apps** when prompted. |
 
-> *Notes: Release workflow `.apk` files use your configured Android release keystore when the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, and `ANDROID_KEY_PASSWORD` secrets are present; otherwise they fall back to debug signing for local/sideload test builds and must not be published to Google Play. For **iOS**, build `mobile/` on macOS with Xcode.*
+> *Notes: Release workflow `.apk` files are signed with the repo's dedicated ApexLink release key (or the `ANDROID_KEYSTORE_BASE64` secrets when configured). If Android refuses an update over an older install ("App not installed" / signature mismatch from earlier per-build debug signatures), uninstall the old ApexLink **once**, then install fresh — future updates use a stable key and install over normally. Enable **Install via unknown apps** for your browser/file manager if prompted. For **iOS**, build `mobile/` on macOS with Xcode.*
 >
 > **All builds & past versions:** Browse **[Releases](../../releases)** or **[Actions → Release Builds](../../actions/workflows/release.yml)**.
 
@@ -124,7 +124,7 @@ Both devices must be on the **same private, trusted Wi-Fi LAN**.
 1. Open **ApexLink Bridge** from the Start Menu / Desktop (or double-click portable **`ApexLink-Bridge-win-x64.exe`**).
 2. Click the **`IP ... · COPY`** chip in the top-right to copy your PC's LAN IPv4 (use `↻` if your laptop has multiple network adapters).
 3. Enter your phone's Wi-Fi IPv4 into **PHONE IPv4** and use the numeric **SESSION ID** shown by the bridge (generated on first run and remembered locally; `1–4294967295`).
-4. Click **`START BRIDGE`**. Confirm the badge turns green (`RUNNING`) and the collapsible log reports `Virtual Xbox 360 controller ready.`
+4. Click **`START BRIDGE`**. Confirm the badge shows `Listening` (then `Connected · …` after pairing) and the collapsible log reports `Virtual Xbox 360 controller ready.`
 5. Click **`PAIR BY QR`** to show a pairing code containing this PC's address and Session ID.
 
 > **Windows Firewall:** **`ApexLink-Setup-win-x64.exe`** opens Private Wi-Fi **UDP `20127`** (FH6 Data Out) and **UDP `20128`** (phone control) automatically. If using the portable `.exe`, allow those ports on Private networks when prompted.
