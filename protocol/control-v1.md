@@ -1,4 +1,4 @@
-# Sim Racing Controller control protocol (SRC1 v1)
+# ApexLink control protocol (SRC1 v1)
 
 ## Binary contract
 
@@ -112,19 +112,19 @@ Start the combined controller and dashboard bridge on the private laptop network
 dotnet run --project 'bridge\src\SimRacingController.Bridge.Cli\SimRacingController.Bridge.Cli.csproj' -- drive <phoneIp> <sessionId>
 ```
 
-`sessionId` must be a nonzero unsigned 32-bit integer and must match the phone session. Ports are:
+`sessionId` must be a nonzero unsigned 32-bit integer and must match the phone session. When the desktop companion has no saved settings, it generates a random six-digit default session (`100000`-`999999`) once per process; match the phone session to the value shown by the bridge. Ports are:
 
-- UDP `20128`: phone SRC1 control frames to the laptop.
-- UDP `20127`: FH6 Data Out to the laptop. Configure **Settings > HUD and Gameplay > Data Out** with IP `127.0.0.1` and port `20127`; avoid ports `5200-5300`.
+- UDP `20128`: phone SRC1 control frames to the laptop. The v1 bridge still binds this socket on all interfaces and relies on the configured-phone source-IP filter below; binding it to the selected laptop LAN IP is future hardening work.
+- UDP `20127`: FH6 Data Out to the laptop. The bridge binds this socket to `127.0.0.1` only. Configure **Settings > HUD and Gameplay > Data Out** with IP `127.0.0.1` and port `20127`; avoid ports `5200-5300`.
 - UDP `20129`: laptop dashboard JSON to the phone, throttled to at most 20 messages per second.
 - UDP `20130`: optional cropped mini-map & calibrated HUD indicator stream (`SRM1 v1`, 4 Hz, documented in [map-capture-v1.md](map-capture-v1.md)).
 
 The dashboard message has `type: "telemetry"`, `status` of `live`, `paused`, `stale`, or `unavailable`, and `timestampMs`. Live messages include numeric `rpm`, `maxRpm`, `speedKph`, `positionX`, `positionZ`, optional `fuel`, boolean `handbrake`, derived boolean `slip` (true when any finite tire slip ratio magnitude exceeds `1.0`), and formatted `gear`. Every value except `type`, `status`, and `timestampMs` is `null` when status is not live, so stale telemetry cannot masquerade as a current zero reading.
 
-Wrong-session and older/duplicate control packets are ignored. Controls neutralize after 250 ms without a newer valid frame and again on Ctrl+C/disposal. FH6 and GUI behavior still require physical verification.
+Wrong-session and older/duplicate control packets are ignored. Control packets are also ignored unless their source IP address equals the configured phone endpoint IP address, and FH6 telemetry packets are accepted only from loopback source addresses. Controls neutralize after 250 ms without a newer valid frame and again when the session ends (Ctrl+C in the CLI, Stop in the desktop companion, or disposal); in the desktop companion, stop the bridge to end the session and the controls will be neutralized. FH6 and GUI behavior still require physical verification.
 
 ## Security limitation
 
-`sessionId` is only a correlation/routing value. It is **not authentication**, and SRC1 v1 provides no encryption, message authentication, integrity protection, or replay protection. Sequence filtering rejects stale numeric sequences but does not establish who sent a packet.
+`sessionId` is only a correlation/routing value. It is **not authentication**, and SRC1 v1 provides no encryption, message authentication (no HMAC), integrity protection, or replay protection. Sequence filtering rejects stale numeric sequences but does not establish who sent a packet. The bridge additionally filters control packets to the configured phone source IP and FH6 telemetry to loopback sources, but source-IP filtering is not authentication either: a source address on a LAN can be spoofed, and the control socket remains bound on all interfaces in this version (see above) pending future work to bind it to the selected laptop LAN IP.
 
-Complete trusted pairing and authentication before exposing this control path to an untrusted LAN. Until then, restrict it to localhost or a separately secured, trusted network path; do not treat possession of a `sessionId` as proof that a sender is authorized.
+Complete trusted pairing and authentication before exposing this control path to an untrusted LAN. Until then, restrict it to localhost or a separately secured, trusted network path; do not treat possession of a `sessionId`, a random default session value, or a matching source IP as proof that a sender is authorized.

@@ -1,0 +1,55 @@
+name: Desktop Smoke (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install UI automation dependencies
+        shell: pwsh
+        run: python -m pip install pywinauto pillow
+
+      - name: Build desktop bridge (Release)
+        shell: pwsh
+        run: dotnet build bridge/src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj -c Release
+
+      - name: Install verified ViGEmBus driver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+          $target = Join-Path $env:TEMP 'ViGEmBus_1.22.0_x64_x86_arm64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $target
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $target).Hash.ToUpperInvariant()
+          $expected = '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A'
+          if ($actual -ne $expected) { throw "ViGEmBus SHA256 mismatch: $actual" }
+          $proc = Start-Process -FilePath $target -ArgumentList '/qn', '/norestart' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "ViGEmBus installer exited with $($proc.ExitCode)" }
+
+      - name: Run desktop UI smoke test
+        shell: pwsh
+        run: python tools/desktop_smoke.py
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-smoke-screenshots
+          path: .impeccable/review/desktop-bridge-*.png
+          if-no-files-found: ignore

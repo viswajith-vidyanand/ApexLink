@@ -52,8 +52,7 @@ final class DriveScreen extends StatefulWidget {
   State<DriveScreen> createState() => _DriveScreenState();
 }
 
-class _DriveScreenState extends State<DriveScreen>
-    with WidgetsBindingObserver {
+class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   late SteeringMode _mode = widget.initialMode ?? SteeringMode.gyro;
   bool _modeTouchedByUser = false;
   late DriveSettings _settings = DriveSettings(
@@ -82,6 +81,7 @@ class _DriveScreenState extends State<DriveScreen>
   int _nextSequence = 0;
   bool _controlsEnabled = true;
   bool _locked = false;
+  bool _connecting = false;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
 
@@ -98,8 +98,12 @@ class _DriveScreenState extends State<DriveScreen>
   @override
   void didUpdateWidget(DriveScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tiltSamples != widget.tiltSamples) _subscribeTilt();
-    if (oldWidget.telemetryStream != widget.telemetryStream) _subscribeTelemetry();
+    if (oldWidget.tiltSamples != widget.tiltSamples) {
+      _subscribeTilt();
+    }
+    if (oldWidget.telemetryStream != widget.telemetryStream) {
+      _subscribeTelemetry();
+    }
     if (oldWidget.mapCaptureStream != widget.mapCaptureStream) {
       _subscribeMapCapture();
     }
@@ -167,21 +171,27 @@ class _DriveScreenState extends State<DriveScreen>
   }
 
   Future<void> _showConnection() async {
+    if (_connecting) return;
     if (_locked) {
       _showLockedHint();
       return;
     }
-    if (_controlSession != null) {
-      await _disconnect();
-      return;
+    _connecting = true;
+    try {
+      if (_controlSession != null) {
+        await _disconnect();
+        return;
+      }
+      final connection = await showConnectionDialog(
+        context,
+        initialHost: _settings.host,
+        initialSessionId: _settings.sessionId,
+      );
+      if (connection == null || !mounted) return;
+      await _connect(connection);
+    } finally {
+      _connecting = false;
     }
-    final connection = await showConnectionDialog(
-      context,
-      initialHost: _settings.host,
-      initialSessionId: _settings.sessionId,
-    );
-    if (connection == null || !mounted) return;
-    await _connect(connection);
   }
 
   Future<void> _connect(ConnectionSettings settings) async {
@@ -198,7 +208,9 @@ class _DriveScreenState extends State<DriveScreen>
       client = await Fh6TelemetryClient.bind();
       if (widget.enableMapCapture) {
         try {
-          mapClient = await MapCaptureClient.bind(sessionId: settings.sessionId);
+          mapClient = await MapCaptureClient.bind(
+            sessionId: settings.sessionId,
+          );
         } on Object {
           // Optional mini-map capture port failure never blocks controls/telemetry.
         }
@@ -284,6 +296,9 @@ class _DriveScreenState extends State<DriveScreen>
       (sample) {
         if (!mounted) return;
         _lastTiltSample = sample;
+        if (sample.isFinite && _sensorError != null) {
+          setState(() => _sensorError = null);
+        }
         if (_tiltCalculator == null) {
           _rebuildTiltCalculator(sample);
         }
@@ -344,10 +359,9 @@ class _DriveScreenState extends State<DriveScreen>
   }
 
   void _syncButtons() {
-    final combined =
-        _controlsEnabled
-            ? ((_deckButtonMask | _sheetButtonMask) & XboxButton.supportedMask)
-            : 0;
+    final combined = _controlsEnabled
+        ? ((_deckButtonMask | _sheetButtonMask) & XboxButton.supportedMask)
+        : 0;
     if (_lastSentButtons == combined) return;
     _lastSentButtons = combined;
     widget.onButtonsChanged?.call(combined);
@@ -472,7 +486,11 @@ class _DriveScreenState extends State<DriveScreen>
         ),
         title: const Row(
           children: <Widget>[
-            Icon(Icons.pause_circle_outline, color: DrivePalette.cautionAmber, size: 22),
+            Icon(
+              Icons.pause_circle_outline,
+              color: DrivePalette.cautionAmber,
+              size: 22,
+            ),
             SizedBox(width: 8),
             Text('DRIVE PAUSED'),
           ],

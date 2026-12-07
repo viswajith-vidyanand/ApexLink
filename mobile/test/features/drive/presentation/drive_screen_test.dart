@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
+import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
 Future<void> pumpDriveScreen(
   WidgetTester tester, {
@@ -25,15 +26,17 @@ Future<void> pumpDriveScreen(
 }
 
 void main() {
-  testWidgets('driving regions place steering opposite the pedals', (tester) async {
+  testWidgets('driving regions place steering opposite the pedals', (
+    tester,
+  ) async {
     await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
 
-    final steeringX = tester.getTopLeft(
-      find.byKey(const ValueKey<String>('steering-panel')),
-    ).dx;
-    final pedalsX = tester.getTopLeft(
-      find.byKey(const ValueKey<String>('pedals-panel')),
-    ).dx;
+    final steeringX = tester
+        .getTopLeft(find.byKey(const ValueKey<String>('steering-panel')))
+        .dx;
+    final pedalsX = tester
+        .getTopLeft(find.byKey(const ValueKey<String>('pedals-panel')))
+        .dx;
 
     expect(steeringX, lessThan(pedalsX));
     expect(find.text('BRAKE'), findsOneWidget);
@@ -75,16 +78,86 @@ void main() {
 
     await tester.tap(find.text('BUTTONS'));
     await tester.pump();
-    expect(find.byKey(const ValueKey<String>('left-steer-button')), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('right-steer-button')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('left-steer-button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('right-steer-button')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('unavailable telemetry is unknown rather than zero or demo', (tester) async {
-    await pumpDriveScreen(tester, telemetry: DashboardTelemetry.unavailable());
+  testWidgets(
+    'unavailable telemetry renders muted N/A numerals instead of giant em dashes',
+    (tester) async {
+      await pumpDriveScreen(
+        tester,
+        telemetry: DashboardTelemetry.unavailable(),
+      );
 
-    expect(find.text('WAITING FOR DRIVE'), findsOneWidget);
-    expect(find.text('DEMO DATA'), findsNothing);
-    expect(find.text('—'), findsWidgets);
-    expect(find.textContaining('0 RPM'), findsNothing);
+      expect(find.text('WAITING FOR DRIVE'), findsOneWidget);
+      expect(find.text('DEMO DATA'), findsNothing);
+      expect(find.textContaining('0 RPM'), findsNothing);
+
+      // Labels stay intact while unknown gear/speed use smaller muted N/A.
+      expect(find.text('GEAR'), findsOneWidget);
+      expect(find.text('km/h'), findsOneWidget);
+      expect(find.text('N/A'), findsNWidgets(2));
+      final naStyles = tester
+          .widgetList<Text>(find.text('N/A'))
+          .map((text) => text.style)
+          .toList();
+      expect(
+        naStyles.map((style) => style?.fontSize),
+        containsAll(<double?>[28, 20]),
+      );
+      expect(
+        naStyles.every((style) => style?.color == DrivePalette.slateMuted),
+        isTrue,
+      );
+
+      // The only bare em dash left is the small RPM line.
+      expect(find.text('—'), findsOneWidget);
+    },
+  );
+
+  testWidgets('rapid connection taps cannot open overlapping sessions', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1024, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DriveScreen(telemetry: DashboardTelemetry.unavailable()),
+      ),
+    );
+    await tester.pump();
+    final connectButton = find.byKey(
+      const ValueKey<String>('connection-button'),
+    );
+
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text('CONNECT TO LAPTOP'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'CONNECT'));
+    await tester.pumpAndSettle();
+    expect(find.text('CONNECT TO LAPTOP'), findsNothing);
+    expect(find.text('CONNECTING…'), findsOneWidget);
+
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text('CONNECT TO LAPTOP'), findsNothing);
+    expect(find.text('CONNECTING…'), findsOneWidget);
+
+    // Let the real socket connect settle, then dispose the screen so the
+    // session and its periodic timer are torn down.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }

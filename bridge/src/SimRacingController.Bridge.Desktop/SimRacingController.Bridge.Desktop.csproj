@@ -14,8 +14,8 @@
     <UseWPF>true</UseWPF>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <AssemblyTitle>Sim Racing Bridge</AssemblyTitle>
-    <Product>Sim Racing Controller</Product>
+    <AssemblyTitle>ApexLink Bridge</AssemblyTitle>
+    <Product>ApexLink</Product>
   </PropertyGroup>
 
   <ItemGroup>

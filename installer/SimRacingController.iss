@@ -1,8 +1,8 @@
-; Inno Setup script for Sim Racing Bridge (Windows x64)
+; Inno Setup script for ApexLink Bridge (Windows x64)
 ; Compiled automatically in GitHub Actions (.github/workflows/release.yml)
 
-#define AppName "Sim Racing Bridge"
-#define AppPublisher "Sim Racing Controller"
+#define AppName "ApexLink Bridge"
+#define AppPublisher "ApexLink"
 #define AppExeName "SimRacingController.Bridge.Desktop.exe"
 #ifndef AppVersion
   #define AppVersion "0.1.0"
@@ -19,14 +19,14 @@ AppId={{7E8A4D2F-59C2-4D5A-9A7B-1F6D3456C101}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={autopf}\Sim Racing Bridge
+DefaultDirName={autopf}\ApexLink Bridge
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 OutputDir={#OutputDir}
-OutputBaseFilename=SimRacingController-Setup-win-x64
+OutputBaseFilename=ApexLink-Setup-win-x64
 SetupIconFile=..\bridge\src\SimRacingController.Bridge.Desktop\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2
@@ -53,15 +53,15 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{tmp}\ViGEmBus_1.22.0_x64_x86_arm64.exe"; Parameters: "/qn /norestart"; StatusMsg: "Installing ViGEmBus virtual Xbox 360 driver..."; Flags: waituntilterminated runhidden; Tasks: vigembus; Check: NeedsViGEmBusInstall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Sim Racing Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; Tasks: firewall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Sim Racing Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; Tasks: firewall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Sim Racing Bridge - FH6 Data Out (UDP 20127)"" dir=in action=allow protocol=UDP localport=20127 profile=private"; StatusMsg: "Allowing Forza Horizon 6 telemetry port (UDP 20127)..."; Flags: runhidden; Tasks: firewall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Sim Racing Bridge - Phone Control (UDP 20128)"" dir=in action=allow protocol=UDP localport=20128 profile=private"; StatusMsg: "Allowing phone controller port (UDP 20128)..."; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"" dir=in action=allow protocol=UDP localport=20127 profile=private"; StatusMsg: "Allowing Forza Horizon 6 telemetry port (UDP 20127)..."; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ApexLink Bridge - Phone Control (UDP 20128)"" dir=in action=allow protocol=UDP localport=20128 profile=private"; StatusMsg: "Allowing phone controller port (UDP 20128)..."; Flags: runhidden; Tasks: firewall
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Sim Racing Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; RunOnceId: "DelFw20127"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Sim Racing Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; RunOnceId: "DelFw20128"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - FH6 Data Out (UDP 20127)"""; Flags: runhidden; RunOnceId: "DelFw20127"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ApexLink Bridge - Phone Control (UDP 20128)"""; Flags: runhidden; RunOnceId: "DelFw20128"
 
 [Code]
 function NeedsViGEmBusInstall(): Boolean;

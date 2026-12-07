@@ -273,8 +273,8 @@ public partial class MainWindow : Window
         if (sessionTask is { IsCompleted: false })
         {
             StopBootSweep();
-            sessionCancellation?.Cancel();
             StartStopButton.IsEnabled = false;
+            sessionCancellation?.Cancel();
             StatusText.Text = "STOPPING";
             Log("Stopping; neutralizing controller input.");
             return;
@@ -416,7 +416,7 @@ public partial class MainWindow : Window
         AnimateWidth(ThrottleFill, ThrottleTrack.ActualWidth * Math.Clamp(snapshot.Throttle, 0, 1));
         AnimateWidth(BrakeFill, BrakeTrack.ActualWidth * Math.Clamp(snapshot.Brake, 0, 1));
 
-        PacketStatsText.Text = $"{snapshot.ControlPacketsAccepted} IN · {snapshot.MapFramesSent} MAP";
+        PacketStatsText.Text = $"{snapshot.ControlPacketsAccepted} packets in · {snapshot.MapFramesSent} map frames";
 
         var live = snapshot.TelemetryState == Fh6TelemetryFreshness.Live;
         TelemetryStateText.Text = snapshot.TelemetryState switch
@@ -444,11 +444,14 @@ public partial class MainWindow : Window
                 AnimateGearPop();
             }
             GearText.Text = gear ?? "—";
+            GearText.FontSize = gear is null ? 26 : 64;
+            GearText.LineHeight = gear is null ? 26 : 64;
             GearText.FontWeight = gear is null ? FontWeights.SemiBold : FontWeights.ExtraBold;
             GearText.Foreground = (Brush)FindResource(gear is null ? "Muted" : ratio >= 0.85 ? "Critical" : "Ink");
             GearUnderline.Background = (Brush)FindResource(gear is null ? "Hairline" : ratio >= 0.8 ? "Critical" : "Route");
 
             SpeedText.Text = snapshot.SpeedKph is { } kph ? $"{kph:0}" : "—";
+            SpeedText.FontSize = snapshot.SpeedKph is null ? 20 : 34;
             SpeedText.FontWeight = snapshot.SpeedKph is null ? FontWeights.SemiBold : FontWeights.Bold;
             SpeedText.Foreground = (Brush)FindResource(snapshot.SpeedKph is null ? "Muted" : "Ink");
         }
@@ -459,10 +462,13 @@ public partial class MainWindow : Window
             RpmText.Foreground = (Brush)FindResource("Muted");
             lastGear = null;
             GearText.Text = "—";
+            GearText.FontSize = 26;
+            GearText.LineHeight = 26;
             GearText.FontWeight = FontWeights.SemiBold;
             GearText.Foreground = (Brush)FindResource("Muted");
             GearUnderline.Background = (Brush)FindResource("Hairline");
             SpeedText.Text = "—";
+            SpeedText.FontSize = 20;
             SpeedText.FontWeight = FontWeights.SemiBold;
             SpeedText.Foreground = (Brush)FindResource("Muted");
         }
@@ -565,12 +571,18 @@ public partial class MainWindow : Window
         }
         finally
         {
-            cancellation.Dispose();
             await Dispatcher.InvokeAsync(() =>
             {
                 SetRunning(false);
                 if (closingAfterStop) Close();
             });
+
+            if (ReferenceEquals(sessionCancellation, cancellation))
+            {
+                sessionCancellation = null;
+            }
+
+            cancellation.Dispose();
         }
     }
 
@@ -623,10 +635,13 @@ public partial class MainWindow : Window
             RpmText.Text = "— RPM";
             RpmText.Foreground = (Brush)FindResource("Muted");
             GearText.Text = "—";
+            GearText.FontSize = 26;
+            GearText.LineHeight = 26;
             GearText.FontWeight = FontWeights.SemiBold;
             GearText.Foreground = (Brush)FindResource("Muted");
             GearUnderline.Background = (Brush)FindResource("Hairline");
             SpeedText.Text = "—";
+            SpeedText.FontSize = 20;
             SpeedText.FontWeight = FontWeights.SemiBold;
             SpeedText.Foreground = (Brush)FindResource("Muted");
         }
@@ -664,7 +679,7 @@ public partial class MainWindow : Window
         if (LogBox.Text.Length > 0) LogBox.AppendText(Environment.NewLine);
         LogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}");
         LogBox.ScrollToEnd();
-        if (message.Contains("Press Ctrl+C or Stop to end", StringComparison.Ordinal))
+        if (message.Contains("Ctrl+C or Stop ends the session", StringComparison.Ordinal))
         {
             ScheduleSnapshot("desktop-bridge-running.png", 420);
         }

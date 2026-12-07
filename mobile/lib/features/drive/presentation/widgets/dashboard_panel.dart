@@ -13,7 +13,8 @@ final class DashboardPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final rpm = telemetry.rpm;
     final maxRpm = telemetry.maxRpm;
-    final hasRpm = rpm != null &&
+    final hasRpm =
+        rpm != null &&
         rpm.isFinite &&
         rpm >= 0 &&
         maxRpm != null &&
@@ -27,10 +28,12 @@ final class DashboardPanel extends StatelessWidget {
         telemetry.isLive && !telemetry.isDemo && rpmRatio != null
         ? rpmRatio >= 0.8
         : null;
-    final bool? slipState =
-        telemetry.isLive && !telemetry.isDemo ? telemetry.slip : null;
-    final bool? lightsState =
-        telemetry.isLive && !telemetry.isDemo ? telemetry.lights : null;
+    final bool? slipState = telemetry.isLive && !telemetry.isDemo
+        ? telemetry.slip
+        : null;
+    final bool? lightsState = telemetry.isLive && !telemetry.isDemo
+        ? telemetry.lights
+        : null;
     final miniMap = telemetry.miniMap;
     final mapLabel = !miniMap.visible
         ? null
@@ -179,12 +182,16 @@ final class DashboardPanel extends StatelessWidget {
                                       );
                                     },
                                     child: Text(
-                                      telemetry.gear ?? '—',
+                                      telemetry.gear ?? 'N/A',
                                       style: TextStyle(
-                                        color: shiftState == true
+                                        color: telemetry.gear == null
+                                            ? DrivePalette.slateMuted
+                                            : shiftState == true
                                             ? DrivePalette.racingCrimson
                                             : DrivePalette.pitWhite,
-                                        fontSize: 64,
+                                        fontSize: telemetry.gear == null
+                                            ? 28
+                                            : 64,
                                         height: 0.9,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -225,12 +232,14 @@ final class DashboardPanel extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: <Widget>[
                                   Text(
-                                    hasSpeed ? speed.round().toString() : '—',
-                                    style: const TextStyle(
-                                      color: DrivePalette.pitWhite,
-                                      fontSize: 30,
+                                    hasSpeed ? speed.round().toString() : 'N/A',
+                                    style: TextStyle(
+                                      color: hasSpeed
+                                          ? DrivePalette.pitWhite
+                                          : DrivePalette.slateMuted,
+                                      fontSize: hasSpeed ? 30 : 20,
                                       fontWeight: FontWeight.w800,
-                                      fontFeatures: <FontFeature>[
+                                      fontFeatures: const <FontFeature>[
                                         FontFeature.tabularFigures(),
                                       ],
                                     ),
@@ -376,8 +385,9 @@ final class _Indicator extends StatelessWidget {
     final known = state != null;
     final active = state == true;
     final text = known ? name : '$name —';
-    final semantic =
-        known ? '$name ${active ? 'on' : 'off'}' : '$name unavailable';
+    final semantic = known
+        ? '$name ${active ? 'on' : 'off'}'
+        : '$name unavailable';
 
     return Semantics(
       label: semantic,

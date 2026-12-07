@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,45 +19,124 @@ final class _RecordingSink implements ControlFrameSink {
 }
 
 void main() {
-  test('DriveSettings persists and recovers cleanly from corrupt files', () async {
-    final tempDir = await Directory.systemTemp.createTemp('src-mobile-settings-');
+  test(
+    'DriveSettings persists and recovers cleanly from corrupt files',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'src-mobile-settings-',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+      final file = File('${tempDir.path}/settings.json');
+      final store = FileDriveSettingsStore(file: file);
+
+      final initial = await store.load();
+      expect(initial.host, '127.0.0.1');
+      expect(initial.sessionId, 42);
+
+      final custom = DriveSettings(
+        host: '192.168.1.55',
+        sessionId: 1337,
+        steeringMode: SteeringMode.wheel,
+        swapSides: true,
+        tiltAxis: TiltAxis.wheelXY,
+        invertSteering: true,
+        fullLockDegrees: 60,
+        deadZoneDegrees: 1.5,
+        nextSequence: 900,
+        deckSlots: DeckPreset.driftManual.slots,
+      );
+      await store.save(custom);
+
+      final loaded = await store.load();
+      expect(loaded.host, '192.168.1.55');
+      expect(loaded.sessionId, 1337);
+      expect(loaded.steeringMode, SteeringMode.wheel);
+      expect(loaded.swapSides, isTrue);
+      expect(loaded.tiltAxis, TiltAxis.wheelXY);
+      expect(loaded.invertSteering, isTrue);
+      expect(loaded.fullLockDegrees, 60);
+      expect(loaded.deadZoneDegrees, 1.5);
+      expect(loaded.nextSequence, 900);
+      expect(
+        loaded.deckSlots.map((s) => s.label),
+        DeckPreset.driftManual.slots.map((s) => s.label),
+      );
+
+      await file.writeAsString('{broken json');
+      final recovered = await store.load();
+      expect(recovered.host, '127.0.0.1');
+    },
+  );
+
+  test(
+    'DriveSettings.fromJson is type-safe for tiltAxis and deck slot fields',
+    () {
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{'tiltAxis': 123}).tiltAxis,
+        TiltAxis.rollXZ,
+      );
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{'tiltAxis': true}).tiltAxis,
+        TiltAxis.rollXZ,
+      );
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{'tiltAxis': 'wheelXY'})
+            .tiltAxis,
+        TiltAxis.wheelXY,
+      );
+      expect(
+        DriveSettings.fromJson(<String, dynamic>{
+          'deckSlots': <Object?>[
+            <String, dynamic>{'id': 's1', 'label': 'A', 'button': 42},
+          ],
+        }).deckSlots,
+        DeckPreset.horizonRace.slots,
+      );
+    },
+  );
+
+  test('DriveSettings.fromJson bounds parsed deckSlots to at most six', () {
+    final loaded = DriveSettings.fromJson(<String, dynamic>{
+      'deckSlots': <Object?>[
+        for (var i = 1; i <= 8; i++)
+          <String, dynamic>{'id': 's$i', 'label': 'SLOT $i', 'button': 'a'},
+      ],
+    });
+    expect(loaded.deckSlots, hasLength(6));
+    expect(loaded.deckSlots.map((slot) => slot.label), <String>[
+      'SLOT 1',
+      'SLOT 2',
+      'SLOT 3',
+      'SLOT 4',
+      'SLOT 5',
+      'SLOT 6',
+    ]);
+  });
+
+  test('FileDriveSettingsStore serializes concurrent saves and leaves no temp file', () async {
+    final tempDir = await Directory.systemTemp.createTemp('src-mobile-atomic-');
     addTearDown(() => tempDir.delete(recursive: true));
     final file = File('${tempDir.path}/settings.json');
     final store = FileDriveSettingsStore(file: file);
 
-    final initial = await store.load();
-    expect(initial.host, '127.0.0.1');
-    expect(initial.sessionId, 42);
-
-    final custom = DriveSettings(
-      host: '192.168.1.55',
-      sessionId: 1337,
-      steeringMode: SteeringMode.wheel,
-      swapSides: true,
-      tiltAxis: TiltAxis.wheelXY,
-      invertSteering: true,
-      fullLockDegrees: 60,
-      deadZoneDegrees: 1.5,
-      nextSequence: 900,
-      deckSlots: DeckPreset.driftManual.slots,
-    );
-    await store.save(custom);
+    await store.save(DriveSettings(host: '192.168.1.10'));
+    await Future.wait(<Future<void>>[
+      store.save(DriveSettings(host: '192.168.1.11')),
+      store.save(DriveSettings(host: '192.168.1.12')),
+      store.save(DriveSettings(host: '192.168.1.13')),
+    ]);
 
     final loaded = await store.load();
-    expect(loaded.host, '192.168.1.55');
-    expect(loaded.sessionId, 1337);
-    expect(loaded.steeringMode, SteeringMode.wheel);
-    expect(loaded.swapSides, isTrue);
-    expect(loaded.tiltAxis, TiltAxis.wheelXY);
-    expect(loaded.invertSteering, isTrue);
-    expect(loaded.fullLockDegrees, 60);
-    expect(loaded.deadZoneDegrees, 1.5);
-    expect(loaded.nextSequence, 900);
-    expect(loaded.deckSlots.map((s) => s.label), DeckPreset.driftManual.slots.map((s) => s.label));
+    expect(loaded.host, '192.168.1.13');
 
-    await file.writeAsString('{broken json');
-    final recovered = await store.load();
-    expect(recovered.host, '127.0.0.1');
+    final entries = await tempDir
+        .list()
+        .map((entity) => entity.uri.pathSegments.last)
+        .toList();
+    expect(entries, <String>['settings.json']);
+    final decoded =
+        jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    expect(decoded['host'], '192.168.1.13');
   });
 
   test('ControlSession continues sequence and sends buttons immediately once started', () {

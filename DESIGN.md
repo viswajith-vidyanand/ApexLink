@@ -1,5 +1,5 @@
 ---
-name: Sim Racing Controller (Classic Motorsport Dark)
+name: ApexLink (Classic Motorsport Dark)
 description: Dark motorsport landscape mobile controller and synchronized Windows WPF bridge built around deep carbon surfaces, FIA crimson braking/redlines, racing cobalt throttle/telemetry, and crisp fluid instrumentation.
 colors:
   carbon: "#111318"
@@ -103,15 +103,15 @@ components:
     padding: "9px 20px"
 ---
 
-# Design System: Sim Racing Controller (Classic Motorsport Dark)
+# Design System: ApexLink (Classic Motorsport Dark)
 
 ## Overview
 
 **Creative North Star: "Classic Motorsport Dark"**
 
-Sim Racing Controller pairs a landscape mobile driving deck with a matching Windows WPF Xbox 360 companion bridge under a unified **Classic Motorsport Dark** telemetry language. Instead of decorative neons or unstyled desktop forms, both apps share deep Carbon (`#111318`) grounds, Pit Slate (`#181B22`) instrument cards, `1px` Gunmetal (`#2B303C`) borders, FIA Crimson (`#E10600`) braking & redlines, Racing Blue (`#2E7CF6`) throttle & active telemetry, and multi-segment tachometer LED bars.
+ApexLink pairs a landscape mobile driving deck with a matching Windows WPF Xbox 360 companion bridge under a unified **Classic Motorsport Dark** telemetry language. Instead of decorative neons or unstyled desktop forms, both apps share deep Carbon (`#111318`) grounds, Pit Slate (`#181B22`) instrument cards, `1px` Gunmetal (`#2B303C`) borders, FIA Crimson (`#E10600`) braking & redlines, Racing Blue (`#2E7CF6`) throttle & active telemetry, and multi-segment tachometer LED bars.
 
-Every state communicates through explicit text labels, LED pips, border weight, and surface fill together—never color alone—and unknown or stale telemetry always renders as an em dash (`—`) rather than a fabricated zero or inactive state.
+Every state communicates through explicit text labels, LED pips, border weight, and surface fill together—never color alone—and unknown or stale telemetry renders as muted `N/A` (gear/speed) or an em dash (`—`, RPM/indicators) rather than a fabricated zero or inactive state.
 
 **Key Characteristics:**
 - Dark carbon surfaces tailored for glare-free driving beside a PC monitor or TV.
@@ -137,7 +137,7 @@ Every state communicates through explicit text labels, LED pips, border weight, 
 - **Stop Crimson (`#B81414`)**: Active `STOP BRIDGE` CTA when the virtual Xbox 360 driver is running.
 
 ### Named Rules
-**The Truthful State Rule.** Color never stands alone and unknown telemetry never wears an active or off state. Unknown indicators print `—` with a muted LED pip; live inactive indicators brighten their outline; active warnings fill unambiguously with Crimson, Amber, or Blue.
+**The Truthful State Rule.** Color never stands alone and unknown telemetry never wears an active or off state. Unknown indicators print `—` with a muted LED pip (unknown gear/speed print smaller muted `N/A`); live inactive indicators brighten their outline; active warnings fill unambiguously with Crimson, Amber, or Blue.
 
 **The Whole-Region Pedal Rule.** Brake and throttle own full vertical columns in deep Crimson and Cobalt resting bases flooded dynamically upward to `#E10600` and `#2E7CF6` so peripheral vision distinguishes them instantaneously.
 
@@ -149,7 +149,7 @@ Every state communicates through explicit text labels, LED pips, border weight, 
 ### Hierarchy
 - **Display** (`900` weight, `64px`, `0.9` line-height): Active Gear numeral inside mobile `DashboardPanel` and Windows `FORZA HORIZON 6 · DATA OUT` card, paired with a slim `28px` Racing Blue / Crimson underline.
 - **Headline** (`800` weight, `30–34px`): Digital speedometer (`km/h`) in both mobile and desktop readouts.
-- **Title** (`800–900` weight, `15–22px`): Pedal headings (`BRAKE`, `THROTTLE`), wheel steer percentage (`22px`), and Windows `SIM RACING BRIDGE` header (`15px`).
+- **Title** (`800–900` weight, `15–22px`): Pedal headings (`BRAKE`, `THROTTLE`), wheel steer percentage (`22px`), and Windows `APEXLINK BRIDGE` header (`15px`).
 - **Body** (`600–700` weight, `12–14px`): Desktop inputs (`14px`), RPM telemetry counter (`12px` tabular), and settings controls.
 - **Label** (`800–900` weight, `8–10px`, `0.06–0.12em` letter-spacing, uppercase): Sliding mode tabs, indicator LED chips, and deck button captions.
 
@@ -180,7 +180,7 @@ Zero decorative neon drop shadows, zero frosted blur clutter—visual hierarchy 
 
 ### Do:
 - **Do** keep steering, pedals, and telemetry clearly legible from `568x320` phones to `1024x768` tablets and `820x590` Windows desktops.
-- **Do** display `—` whenever telemetry, RPM, gear, speed, slip, or headlights are unavailable, paused, or stale.
+- **Do** display muted `N/A` for unavailable gear/speed and `—` for unavailable RPM, slip, or headlights whenever telemetry is unavailable, paused, or stale.
 - **Do** neutralize every steering, pedal, and button axis immediately on pause, backgrounding, disconnect, window close, or 250 ms packet timeout.
 - **Do** collapse motion durations cleanly when `disableAnimations` is active.
 
