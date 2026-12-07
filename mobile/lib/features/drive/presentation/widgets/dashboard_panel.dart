@@ -190,7 +190,8 @@ final class DashboardPanel extends StatelessWidget {
                                   mainAxisSize: MainAxisSize.min,
                                   children: <Widget>[
                                     if (mapLabel != null &&
-                                        constraints.maxWidth >= 280) ...<Widget>[
+                                        constraints.maxWidth >=
+                                            280) ...<Widget>[
                                       Text(
                                         mapLabel,
                                         maxLines: 1,
@@ -204,7 +205,9 @@ final class DashboardPanel extends StatelessWidget {
                                       const SizedBox(width: 8),
                                     ],
                                     Text(
-                                      hasRpm ? '${_formatNumber(rpm)} RPM' : '—',
+                                      hasRpm
+                                          ? '${_formatNumber(rpm)} RPM'
+                                          : '—',
                                       maxLines: 1,
                                       style: const TextStyle(
                                         color: DrivePalette.pitWhite,
@@ -215,8 +218,7 @@ final class DashboardPanel extends StatelessWidget {
                                         ],
                                       ),
                                     ),
-                                    if (zoneTag != null &&
-                                        constraints.maxWidth >= 280) ...<Widget>[
+                                    if (zoneTag != null) ...<Widget>[
                                       const SizedBox(width: 6),
                                       Text(
                                         zoneTag,
@@ -245,7 +247,8 @@ final class DashboardPanel extends StatelessWidget {
                         value: rpmRatio,
                         compact: shortDash,
                       ),
-                      if (mapLabel != null && constraints.maxWidth < 280) ...<Widget>[
+                      if (mapLabel != null &&
+                          constraints.maxWidth < 280) ...<Widget>[
                         SizedBox(height: shortDash ? 3 : 5),
                         Align(
                           alignment: Alignment.centerRight,
@@ -265,7 +268,10 @@ final class DashboardPanel extends StatelessWidget {
                       Expanded(
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Row(
@@ -307,7 +313,9 @@ final class DashboardPanel extends StatelessWidget {
                                                                     .racingCrimson
                                                               : DrivePalette
                                                                     .racingBlue)
-                                                          .withValues(alpha: 0.45),
+                                                          .withValues(
+                                                            alpha: 0.45,
+                                                          ),
                                                   blurRadius: 8,
                                                 ),
                                               ]
@@ -386,7 +394,9 @@ final class DashboardPanel extends StatelessWidget {
                         alignment: Alignment.topCenter,
                         child: showSteeringBar
                             ? Padding(
-                                padding: EdgeInsets.only(top: shortDash ? 4 : 6),
+                                padding: EdgeInsets.only(
+                                  top: shortDash ? 4 : 6,
+                                ),
                                 child: constraints.maxHeight >= 200
                                     ? _GyroHud(
                                         steering: steering,
@@ -615,24 +625,28 @@ final class _HudButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onTap : null,
-        child: AnimatedContainer(
-          duration: DriveMotion.duration(context, 80),
-          curve: DriveMotion.easeOut,
-          height: compact ? 24 : 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: DrivePalette.pitElevated,
-            border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        child: PressScale(
+          child: AnimatedContainer(
+            duration: DriveMotion.duration(context, 80),
+            curve: DriveMotion.easeOut,
+            height: compact ? 24 : 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: DrivePalette.pitElevated,
+              border: Border.all(color: DrivePalette.gunmetal),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: enabled
+                    ? DrivePalette.pitWhite
+                    : DrivePalette.slateMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),
@@ -838,7 +852,13 @@ final class _RevSegment extends StatelessWidget {
     final color = lit
         ? Color.lerp(DrivePalette.surfaceHighest, baseColor, coverage)!
         : DrivePalette.surfaceHighest;
-    final height = baseHeight * (index >= 16 ? 1.0 : index >= 10 ? 0.84 : 0.70);
+    final height =
+        baseHeight *
+        (index >= 16
+            ? 1.0
+            : index >= 10
+            ? 0.84
+            : 0.70);
     return Container(
       height: height,
       decoration: BoxDecoration(
@@ -921,9 +941,7 @@ final class _Indicator extends StatelessWidget {
       known = state != null;
       active = state == true;
       text = known ? name : '$name —';
-      semantic = known
-          ? '$name ${active ? 'on' : 'off'}'
-          : '$name unavailable';
+      semantic = known ? '$name ${active ? 'on' : 'off'}' : '$name unavailable';
       pillGlow = activeBorderColor ?? activeInk;
       pillBg = active ? activeColor : DrivePalette.surfaceHigh;
       pillBorder = active
@@ -958,10 +976,7 @@ final class _Indicator extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
               decoration: BoxDecoration(
                 color: pillBg,
-                border: Border.all(
-                  color: pillBorder,
-                  width: active ? 1.5 : 1,
-                ),
+                border: Border.all(color: pillBorder, width: active ? 1.5 : 1),
                 borderRadius: BorderRadius.circular(999),
                 boxShadow: active && pillGlow != null
                     ? <BoxShadow>[
@@ -1061,8 +1076,22 @@ final class _AnimatedGearReadout extends StatefulWidget {
   State<_AnimatedGearReadout> createState() => _AnimatedGearReadoutState();
 }
 
-class _AnimatedGearReadoutState extends State<_AnimatedGearReadout> {
+class _AnimatedGearReadoutState extends State<_AnimatedGearReadout>
+    with SingleTickerProviderStateMixin {
+  // Mock drum-roll: outgoing gear rolls out over 110ms ease-in, then the
+  // incoming gear settles in over 240ms springOut (opacity 200ms).
+  static const int _outMs = 110;
+  static const int _inMs = 240;
+  static const int _totalMs = _outMs + _inMs;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _totalMs),
+    value: 1,
+  );
   int _direction = 1;
+  String? _outgoingGear;
+  String? _incomingGear;
 
   static int _gearRank(String? gear) {
     if (gear == null || gear.isEmpty) return 0;
@@ -1073,74 +1102,90 @@ class _AnimatedGearReadoutState extends State<_AnimatedGearReadout> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _outgoingGear = widget.gear;
+    _incomingGear = widget.gear;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(_AnimatedGearReadout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.gear != widget.gear) {
       final oldRank = _gearRank(oldWidget.gear);
       final newRank = _gearRank(widget.gear);
       _direction = newRank >= oldRank ? 1 : -1;
+      _outgoingGear = _incomingGear;
+      _incomingGear = widget.gear;
+      final duration = DriveMotion.duration(context, _totalMs);
+      _controller.duration = duration;
+      if (duration == Duration.zero) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = widget.gear ?? 'N/A';
-    final known = widget.gear != null;
-    final duration = DriveMotion.duration(context, 240);
-    final childKey = ValueKey<String>('gear-${widget.gear ?? 'none'}');
-
     return ClipRect(
-      child: AnimatedSwitcher(
-        duration: duration,
-        reverseDuration: duration,
-        switchInCurve: DriveMotion.springOut,
-        switchOutCurve: DriveMotion.easeIn,
-        layoutBuilder: (currentChild, previousChildren) {
-          return Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              for (final previous in previousChildren)
-                ExcludeSemantics(child: previous),
-              ?currentChild,
-            ],
-          );
-        },
-        transitionBuilder: (child, animation) {
-          if (duration == Duration.zero) return child;
-          final isIncoming = child.key == childKey;
-          final beginOffset = Offset(
-            0,
-            isIncoming ? (_direction >= 0 ? 0.65 : -0.65) : (_direction >= 0 ? -0.65 : 0.65),
-          );
-          final slideTween = Tween<Offset>(
-            begin: beginOffset,
-            end: Offset.zero,
-          );
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: animation.drive(slideTween),
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.78, end: 1.0).animate(animation),
-                child: child,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final elapsed = _controller.value * _totalMs;
+          final outgoing = elapsed < _outMs;
+          final shown = outgoing ? _outgoingGear : _incomingGear;
+          final known = shown != null;
+          var dy = 0.0;
+          var scale = 1.0;
+          var opacity = 1.0;
+          if (_controller.value < 1) {
+            if (outgoing) {
+              final p = Curves.easeInCubic.transform(elapsed / _outMs);
+              dy = _direction >= 0 ? -22 * p : 22 * p;
+              scale = 1 - 0.15 * p;
+              opacity = 1 - p;
+            } else {
+              final inElapsed = elapsed - _outMs;
+              final p = DriveMotion.springOut.transform(inElapsed / _inMs);
+              dy = _direction >= 0 ? 22 * (1 - p) : -22 * (1 - p);
+              scale = 0.85 + 0.15 * p;
+              opacity = Curves.easeOutCubic.transform(
+                (inElapsed / 200).clamp(0.0, 1.0),
+              );
+            }
+          }
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(
+              scale: scale,
+              child: Opacity(
+                opacity: opacity.clamp(0.0, 1.0),
+                child: Text(
+                  shown ?? 'N/A',
+                  key: ValueKey<String>('gear-${shown ?? 'none'}'),
+                  style: TextStyle(
+                    color: !known
+                        ? DrivePalette.slateMuted
+                        : widget.shiftActive
+                        ? DrivePalette.onBrakeContainer
+                        : DrivePalette.brakeRedBright,
+                    fontSize: known ? 64 : 28,
+                    height: 0.9,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
             ),
           );
         },
-        child: Text(
-          text,
-          key: childKey,
-          style: TextStyle(
-            color: !known
-                ? DrivePalette.slateMuted
-                : widget.shiftActive
-                ? DrivePalette.onBrakeContainer
-                : DrivePalette.brakeRedBright,
-            fontSize: known ? 64 : 28,
-            height: 0.9,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
       ),
     );
   }

@@ -136,7 +136,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10"
+                                CornerRadius="12"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -152,16 +152,32 @@
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.06"/>
-                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.06"/>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.12">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.12">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
-                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="RectScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -182,7 +198,7 @@
             <Setter Property="BorderBrush" Value="#992B2628"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Height" Value="38"/>
+            <Setter Property="Height" Value="40"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -193,7 +209,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="19"
+                                CornerRadius="20"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -203,22 +219,38 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="{StaticResource Highest}"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.92"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.06"/>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.06"/>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -239,7 +271,7 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="20,0"/>
-            <Setter Property="Height" Value="38"/>
+            <Setter Property="Height" Value="40"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -266,16 +298,32 @@
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.065"/>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.065"/>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.16">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.16">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13"/>
-                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13"/>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="CtaScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -305,7 +353,11 @@
                                 Width="{TemplateBinding Width}"
                                 Height="{TemplateBinding Height}"
                                 CornerRadius="16"
-                                Background="{TemplateBinding Background}">
+                                Background="{TemplateBinding Background}"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="ChromeScale" ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -314,7 +366,38 @@
                                 <Setter Property="Foreground" Value="{StaticResource Ink}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ChromeDot" Property="Opacity" Value="0.75"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ChromeScale" Storyboard.TargetProperty="ScaleX" To="0.9" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="ChromeScale" Storyboard.TargetProperty="ScaleY" To="0.9" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ChromeScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="ChromeScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -326,14 +409,11 @@
     <Border Background="{StaticResource Asphalt}" BorderBrush="#552B2628" BorderThickness="1">
         <Grid x:Name="RootGrid" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform>
-                <TransformGroup>
-                    <TranslateTransform x:Name="RumbleTranslate" X="0" Y="0"/>
-                    <RotateTransform x:Name="RumbleRotate" Angle="0"/>
-                </TransformGroup>
+                <ScaleTransform x:Name="ShellScale" ScaleX="1" ScaleY="1"/>
             </Grid.RenderTransform>
 
             <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="28,24">
-                <Grid MaxWidth="980">
+                <Grid x:Name="ContentGrid" MaxWidth="980" HorizontalAlignment="Center">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -343,7 +423,7 @@
                     <!-- 1. Floating Top Header (matches code.html lines 206-264) -->
                     <DockPanel Grid.Row="0" LastChildFill="False">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border x:Name="HelmetEmblem" Background="{StaticResource CriticalBright}" CornerRadius="10" Width="40" Height="40" VerticalAlignment="Center">
+                            <Border x:Name="HelmetEmblem" Background="{StaticResource CriticalBright}" CornerRadius="12" Width="40" Height="40" VerticalAlignment="Center">
                                 <Viewbox Width="23" Height="23" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
                                         <Path Fill="{StaticResource OnPrimary}"
@@ -364,7 +444,7 @@
                                     BorderBrush="{StaticResource Hairline}"
                                     BorderThickness="1"
                                     CornerRadius="16"
-                                    Height="32"
+                                    Height="28"
                                     Padding="14,0"
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center">
@@ -524,7 +604,7 @@
                                            FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                             </StackPanel>
 
-                            <WrapPanel x:Name="DeviceNamePanel" MinHeight="48" Margin="0,0,0,6"/>
+                            <WrapPanel x:Name="DeviceNamePanel" MinHeight="52" Margin="0,0,0,6"/>
                             <TextBlock x:Name="DeviceNameText" Text="No Device Linked" Visibility="Collapsed"/>
 
                             <TextBlock x:Name="DeviceDetailText"
@@ -625,7 +705,7 @@
                                             Width="176" Height="176"
                                             CornerRadius="12"
                                             BorderBrush="#6644FD9D"
-                                            BorderThickness="1.5"
+                                            BorderThickness="1"
                                             Opacity="0"
                                             RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
@@ -655,7 +735,7 @@
                     </Grid>
 
                     <!-- 3. Clean Footer Bar (matches code.html lines 345-373) -->
-                    <Border Grid.Row="2" BorderBrush="#4D2B2628" BorderThickness="0,1,0,0" Padding="0,20,0,0">
+                    <Border Grid.Row="2" BorderBrush="#4D2B2628" BorderThickness="0,1,0,0" Padding="0,24,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="7*"/>
@@ -668,7 +748,7 @@
 
                                 <Button x:Name="ProfileFh6Button"
                                         Style="{StaticResource PillButton}"
-                                        Height="36"
+                                        Height="40"
                                         Padding="14,0"
                                         Margin="0,0,10,0"
                                         Background="{StaticResource Elevated}"
@@ -677,14 +757,14 @@
                                         AutomationProperties.Name="Forza Horizon 6 profile">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock x:Name="ProfileFh6Mark" Text="✓" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CriticalBright}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Forza Horizon 6" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Forza Horizon 6" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"/>
                                         <TextBlock Text="UDP" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
                                 </Button>
 
                                 <Button x:Name="ProfileUniversalButton"
                                         Style="{StaticResource PillButton}"
-                                        Height="36"
+                                        Height="40"
                                         Padding="14,0"
                                         Background="{StaticResource Raised}"
                                         BorderBrush="#802B2628"
@@ -693,7 +773,7 @@
                                         AutomationProperties.Name="Universal Xbox 360 profile for PC and browser games">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock x:Name="ProfileUniversalMark" Text="○" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="PC &amp; Browser" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                                        <TextBlock Text="PC &amp; Browser" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"/>
                                         <TextBlock Text="XInput" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                     </StackPanel>
                                 </Button>
@@ -720,7 +800,14 @@
                                         BorderThickness="0"
                                         Padding="18,0"
                                         Click="TestRumble_Click"
-                                        AutomationProperties.Name="Test virtual gamepad rumble and sweep">
+                                        AutomationProperties.Name="Test virtual gamepad rumble and sweep"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Button.RenderTransform>
+                                        <TransformGroup>
+                                            <TranslateTransform x:Name="RumbleButtonTranslate" X="0" Y="0"/>
+                                            <RotateTransform x:Name="RumbleButtonRotate" Angle="0"/>
+                                        </TransformGroup>
+                                    </Button.RenderTransform>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="M 1,3 L 1,9 M 4,1 L 4,11 M 7,1 L 7,11 M 10,3 L 10,9"
                                               Width="12" Height="12"

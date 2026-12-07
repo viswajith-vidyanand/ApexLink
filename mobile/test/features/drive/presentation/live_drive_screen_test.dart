@@ -33,6 +33,8 @@ void main() {
       ),
     );
     await tester.pump();
+    // The gear readout drum-rolls to the new gear; settle it first.
+    await tester.pumpAndSettle();
 
     expect(find.text('TELEMETRY LIVE'), findsOneWidget);
     expect(find.text('DEMO DATA'), findsNothing);

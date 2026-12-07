@@ -126,6 +126,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   int? _liveBatteryPercent;
   late bool _pairingVisible = widget.startWithPairing;
   bool _pairingCanSkip = false;
+  bool _shellExiting = false;
+  bool _openingSettings = false;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
   BeamLightMode? _beamMode;
@@ -825,31 +827,48 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _showLockedHint();
       return;
     }
-    final result = await showDriveSettingsSheet(
-      context,
-      current: _settings,
-      onPadButtonsChanged: _setSheetButtons,
-      canEdit: !_locked,
-    );
-    if (result == null || !mounted) return;
-    setState(() {
-      _saveSettings(result.settings);
-      _rebuildTiltCalculator();
-    });
+    if (_openingSettings) return;
+    _openingSettings = true;
     try {
-      if (result.settings.keepScreenAwake) {
-        await WakelockPlus.enable();
-      } else {
-        await WakelockPlus.disable();
+      // Mock shell-exit: current shell fades/scales to 0.97 over 240ms
+      // before the Studio route takes over.
+      final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+      if (!reduced) {
+        setState(() => _shellExiting = true);
+        await Future<void>.delayed(const Duration(milliseconds: 240));
+        if (!mounted) return;
       }
-    } on Object {
-      // Wakelock is best-effort on unsupported platforms.
-    }
-    if (result.recenterNow) {
-      _recenter();
-    }
-    if (result.openConnection) {
-      await _showConnection();
+      final result = await showDriveSettingsSheet(
+        context,
+        current: _settings,
+        onPadButtonsChanged: _setSheetButtons,
+        canEdit: !_locked,
+      );
+      if (mounted) {
+        setState(() => _shellExiting = false);
+      }
+      if (result == null || !mounted) return;
+      setState(() {
+        _saveSettings(result.settings);
+        _rebuildTiltCalculator();
+      });
+      try {
+        if (result.settings.keepScreenAwake) {
+          await WakelockPlus.enable();
+        } else {
+          await WakelockPlus.disable();
+        }
+      } on Object {
+        // Wakelock is best-effort on unsupported platforms.
+      }
+      if (result.recenterNow) {
+        _recenter();
+      }
+      if (result.openConnection) {
+        await _showConnection();
+      }
+    } finally {
+      _openingSettings = false;
     }
   }
 
@@ -1111,8 +1130,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final Widget currentPage;
     if (_pairingVisible) {
-      return PairingPage(
+      currentPage = PairingPage(
+        key: const ValueKey<String>('pairing-page'),
         initialHost: _settings.host,
         initialSessionId: _settings.sessionId,
         allowSkip: _pairingCanSkip,
@@ -1124,77 +1145,111 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             ? 'Gyro ${_settings.fullLockDegrees.round()}°'
             : '${_mode.label} HUD',
       );
+    } else {
+      currentPage = KeyedSubtree(
+        key: const ValueKey<String>('controller-page'),
+        child: Scaffold(
+          backgroundColor: DrivePalette.surface,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < constraints.maxHeight) {
+                return const _PortraitMessage();
+              }
+              final compactHeight = constraints.maxHeight < 340;
+              final compactWidth = constraints.maxWidth < 680;
+              final compact = compactHeight || constraints.maxWidth < 700;
+              final spacing = compact ? 6.0 : 8.0;
+              final horizontalPadding = compact ? 8.0 : 12.0;
+
+              final layoutItems =
+                  _settings.hudLayouts[_mode.name] ??
+                  HudLayoutDefaults.forMode(_mode);
+
+              return Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizontalPadding,
+                  vertical: spacing,
+                ),
+                child: Column(
+                  children: <Widget>[
+                    _TopBar(
+                      mode: _mode,
+                      onModeChanged: _setMode,
+                      onPause: _pause,
+                      paused: _pauseDialogOpen || !_controlsEnabled,
+                      connectionLabel: _connectionLabel,
+                      connected: _controlSession != null,
+                      onConnection: _showConnection,
+                      onOpenSettings: _openSettingsSheet,
+                      locked: _locked,
+                      onToggleLock: _toggleLock,
+                      batteryPercent:
+                          widget.batteryPercent ?? _liveBatteryPercent,
+                      compactHeight: compactHeight,
+                      compactWidth: compactWidth,
+                    ),
+                    SizedBox(height: spacing),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, canvas) {
+                          return Stack(
+                            children: <Widget>[
+                              for (final item in layoutItems)
+                                AnimatedPositioned(
+                                  key: ValueKey<String>('hud-pos-${item.id}'),
+                                  duration: DriveMotion.duration(context, 340),
+                                  curve: DriveMotion.springOut,
+                                  left: item.x / 100 * canvas.maxWidth,
+                                  top: item.y / 100 * canvas.maxHeight,
+                                  width: item.w / 100 * canvas.maxWidth,
+                                  height: item.h / 100 * canvas.maxHeight,
+                                  child: _HudReveal(
+                                    id: item.id,
+                                    opacity: (item.opacity / 100).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                    scale: item.scale / 100,
+                                    child: _hudBlock(item.id, canvas),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
     }
-    return Scaffold(
-      backgroundColor: DrivePalette.surface,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < constraints.maxHeight) {
-            return const _PortraitMessage();
-          }
-          final compactHeight = constraints.maxHeight < 340;
-          final compactWidth = constraints.maxWidth < 680;
-          final compact = compactHeight || constraints.maxWidth < 700;
-          final spacing = compact ? 6.0 : 8.0;
-          final horizontalPadding = compact ? 8.0 : 12.0;
-
-          final layoutItems =
-              _settings.hudLayouts[_mode.name] ??
-              HudLayoutDefaults.forMode(_mode);
-
-          return Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: spacing,
-            ),
-            child: Column(
-              children: <Widget>[
-                _TopBar(
-                  mode: _mode,
-                  onModeChanged: _setMode,
-                  onPause: _pause,
-                  paused: _pauseDialogOpen || !_controlsEnabled,
-                  connectionLabel: _connectionLabel,
-                  connected: _controlSession != null,
-                  onConnection: _showConnection,
-                  onOpenSettings: _openSettingsSheet,
-                  locked: _locked,
-                  onToggleLock: _toggleLock,
-                  batteryPercent: widget.batteryPercent ?? _liveBatteryPercent,
-                  compactHeight: compactHeight,
-                  compactWidth: compactWidth,
-                ),
-                SizedBox(height: spacing),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, canvas) {
-                      return Stack(
-                        children: <Widget>[
-                          for (final item in layoutItems)
-                            AnimatedPositioned(
-                              key: ValueKey<String>('hud-pos-${item.id}'),
-                              duration: DriveMotion.duration(context, 280),
-                              curve: DriveMotion.springOut,
-                              left: item.x / 100 * canvas.maxWidth,
-                              top: item.y / 100 * canvas.maxHeight,
-                              width: item.w / 100 * canvas.maxWidth,
-                              height: item.h / 100 * canvas.maxHeight,
-                              child: _HudReveal(
-                                id: item.id,
-                                opacity: (item.opacity / 100).clamp(0.0, 1.0),
-                                scale: item.scale / 100,
-                                child: _hudBlock(item.id, canvas),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+    return AnimatedOpacity(
+      opacity: _shellExiting ? 0 : 1,
+      duration: DriveMotion.duration(context, 240),
+      curve: DriveMotion.easeOut,
+      child: AnimatedScale(
+        scale: _shellExiting ? 0.97 : 1,
+        duration: DriveMotion.duration(context, 240),
+        curve: DriveMotion.springOut,
+        child: AnimatedSwitcher(
+          duration: DriveMotion.duration(context, 280),
+          reverseDuration: DriveMotion.duration(context, 260),
+          switchInCurve: DriveMotion.springOut,
+          switchOutCurve: DriveMotion.easeOut,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 1.04, end: 1).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: currentPage,
+        ),
       ),
     );
   }
@@ -1538,8 +1593,8 @@ final class _BatteryGauge extends StatelessWidget {
                 ),
                 alignment: Alignment.centerLeft,
                 child: AnimatedFractionallySizedBox(
-                  duration: DriveMotion.duration(context, 320),
-                  curve: DriveMotion.springOut,
+                  duration: DriveMotion.duration(context, 200),
+                  curve: DriveMotion.surfaceEnter,
                   widthFactor: clamped / 100,
                   heightFactor: 1,
                   child: DecoratedBox(
@@ -1583,7 +1638,7 @@ final class _HudReveal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = DriveMotion.duration(context, 220);
+    final duration = DriveMotion.duration(context, 320);
     if (duration == Duration.zero) {
       return Opacity(
         opacity: opacity,
@@ -1597,9 +1652,9 @@ final class _HudReveal extends StatelessWidget {
       curve: DriveMotion.springOut,
       builder: (context, t, inner) {
         return Opacity(
-          opacity: (opacity * (0.80 + 0.20 * t)).clamp(0.0, 1.0),
+          opacity: (opacity * t).clamp(0.0, 1.0),
           child: Transform.scale(
-            scale: scale * (0.93 + 0.07 * t),
+            scale: scale * (0.94 + 0.06 * t),
             child: inner,
           ),
         );

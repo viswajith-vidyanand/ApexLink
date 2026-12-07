@@ -67,6 +67,12 @@ abstract final class DriveMotion {
   static const Curve springOut = Cubic(0.22, 1.0, 0.36, 1.0);
   static const Curve elasticOut = Cubic(0.34, 1.56, 0.64, 1.0);
 
+  // Design-system surface tokens: enter 200ms cubic(0.2,0,0,1), exit 140ms
+  // cubic(0.3,0,1,1); pageFadeOut 240ms cubic(0.4,0,1,1).
+  static const Curve surfaceEnter = Cubic(0.2, 0.0, 0.0, 1.0);
+  static const Curve surfaceExit = Cubic(0.3, 0.0, 1.0, 1.0);
+  static const Curve pageExit = Cubic(0.4, 0.0, 1.0, 1.0);
+
   static Duration duration(BuildContext context, int milliseconds) {
     if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
       return Duration.zero;
@@ -152,28 +158,28 @@ PageRoute<T> buildFluidPageRoute<T>(
     barrierColor: const Color(0xB8000000),
     transitionDuration: reducedMotion
         ? Duration.zero
-        : const Duration(milliseconds: 340),
+        : const Duration(milliseconds: 280),
     reverseTransitionDuration: reducedMotion
         ? Duration.zero
-        : const Duration(milliseconds: 260),
+        : const Duration(milliseconds: 240),
     pageBuilder: (routeContext, _, _) => builder(routeContext),
     transitionsBuilder: (routeContext, animation, _, child) {
       if (reducedMotion) return child;
       final curved = CurvedAnimation(
         parent: animation,
         curve: DriveMotion.springOut,
-        reverseCurve: DriveMotion.easeIn,
+        reverseCurve: DriveMotion.pageExit,
       );
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
           position: Tween<Offset>(
-            begin: const Offset(0, 0.025),
+            begin: const Offset(0, 0.02),
             end: Offset.zero,
           ).animate(curved),
           child: ScaleTransition(
             alignment: expandFrom,
-            scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
+            scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
             child: child,
           ),
         ),
@@ -278,7 +284,9 @@ final class SlidingPillRail extends StatelessWidget {
                               color: i == clampedIndex
                                   ? DrivePalette.carbon
                                   : locked
-                                  ? DrivePalette.slateMuted.withValues(alpha: 0.6)
+                                  ? DrivePalette.slateMuted.withValues(
+                                      alpha: 0.6,
+                                    )
                                   : DrivePalette.slateMuted,
                               fontSize: fontSize,
                               fontWeight: FontWeight.w900,
@@ -300,25 +308,29 @@ final class SlidingPillRail extends StatelessWidget {
   }
 }
 
-/// Reusable fade-and-glide switcher for multi-tab panels and editors.
+/// Reusable panel switcher matching the mock panel-enter: incoming panel
+/// fades/slides/scales in over 260ms (hub) or 280ms (settings) while the
+/// outgoing panel is hidden instantly.
 final class SlidingFadeSwitcher extends StatelessWidget {
   const SlidingFadeSwitcher({
     required this.switchKey,
     required this.child,
+    this.durationMs = 260,
     super.key,
   });
 
   final Object switchKey;
   final Widget child;
+  final int durationMs;
 
   @override
   Widget build(BuildContext context) {
-    final duration = DriveMotion.duration(context, 220);
+    final duration = DriveMotion.duration(context, durationMs);
     return AnimatedSwitcher(
       duration: duration,
-      reverseDuration: duration,
+      reverseDuration: DriveMotion.duration(context, 1),
       switchInCurve: DriveMotion.springOut,
-      switchOutCurve: DriveMotion.easeIn,
+      switchOutCurve: DriveMotion.easeOut,
       transitionBuilder: (tabChild, animation) {
         if (duration == Duration.zero) return tabChild;
         return FadeTransition(
@@ -328,11 +340,58 @@ final class SlidingFadeSwitcher extends StatelessWidget {
               begin: const Offset(0, 0.03),
               end: Offset.zero,
             ).animate(animation),
-            child: tabChild,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
+              child: tabChild,
+            ),
           ),
         );
       },
       child: KeyedSubtree(key: ValueKey<Object>(switchKey), child: child),
+    );
+  }
+}
+
+/// Physical press feedback: scales to 0.95 on pointer-down over 80ms
+/// (mock `active:scale-95`, state-change duration) and springs back on
+/// release. Wrap any custom-tappable button content with this.
+final class PressScale extends StatefulWidget {
+  const PressScale({
+    required this.child,
+    this.scale = 0.95,
+    this.durationMs = 80,
+    super.key,
+  });
+
+  final Widget child;
+  final double scale;
+  final int durationMs;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.deferToChild,
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? widget.scale : 1.0,
+        duration: DriveMotion.duration(context, widget.durationMs),
+        curve: DriveMotion.easeOut,
+        child: widget.child,
+      ),
     );
   }
 }
@@ -456,14 +515,14 @@ Future<T?> showMotorsportDialog<T>({
     barrierColor: const Color(0xCC000000),
     transitionDuration: reducedMotion
         ? Duration.zero
-        : const Duration(milliseconds: 220),
+        : const Duration(milliseconds: 200),
     pageBuilder: (dialogContext, _, _) => builder(dialogContext),
     transitionBuilder: (dialogContext, animation, _, child) {
       if (reducedMotion) return child;
       final curved = CurvedAnimation(
         parent: animation,
-        curve: DriveMotion.easeOut,
-        reverseCurve: DriveMotion.easeIn,
+        curve: DriveMotion.surfaceEnter,
+        reverseCurve: DriveMotion.surfaceExit,
       );
       return FadeTransition(
         opacity: curved,
@@ -473,7 +532,7 @@ Future<T?> showMotorsportDialog<T>({
             end: Offset.zero,
           ).animate(curved),
           child: ScaleTransition(
-            scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
             child: child,
           ),
         ),

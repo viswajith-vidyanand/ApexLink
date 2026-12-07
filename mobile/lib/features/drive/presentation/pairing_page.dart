@@ -41,7 +41,7 @@ final class PairingPage extends StatefulWidget {
 }
 
 class _PairingPageState extends State<PairingPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _host = TextEditingController(
     text: widget.initialHost,
@@ -49,9 +49,20 @@ class _PairingPageState extends State<PairingPage>
   late final TextEditingController _session = TextEditingController(
     text: widget.initialSessionId.toString(),
   );
+  // Mock scan-sweep: 2.4s full cycle ease-in-out (1.2s each way, reversed).
   late final AnimationController _laser = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
+    duration: const Duration(milliseconds: 1200),
+  );
+  // Mock cam-breathe: 6s full cycle ease-in-out (3s each way).
+  late final AnimationController _breathe = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3000),
+  );
+  // Mock LIVE dot pulse: 2s full cycle ease-in-out (1s each way).
+  late final AnimationController _liveDot = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
   );
   Timer? _enterTimer;
 
@@ -67,21 +78,30 @@ class _PairingPageState extends State<PairingPage>
   void initState() {
     super.initState();
     _laser.repeat(reverse: true);
+    _breathe.repeat(reverse: true);
+    _liveDot.repeat(reverse: true);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true &&
-        _laser.isAnimating) {
+    // Reduced motion removes the looping animations entirely (mock
+    // prefers-reduced-motion block) instead of freezing them mid-value.
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
       _laser.stop();
-      _laser.value = 0.5;
+      _laser.value = 0;
+      _breathe.stop();
+      _breathe.value = 0;
+      _liveDot.stop();
+      _liveDot.value = 0;
     }
   }
 
   @override
   void dispose() {
     _laser.dispose();
+    _breathe.dispose();
+    _liveDot.dispose();
     _enterTimer?.cancel();
     _host.dispose();
     _session.dispose();
@@ -90,10 +110,15 @@ class _PairingPageState extends State<PairingPage>
 
   void _syncLaser() {
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
-    if (_tab == 0 && !_busy && _connectedHost == null && !reduced) {
+    final active = _tab == 0 && !_busy && _connectedHost == null && !reduced;
+    if (active) {
       if (!_laser.isAnimating) _laser.repeat(reverse: true);
-    } else if (_laser.isAnimating) {
+      if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
+      if (!_liveDot.isAnimating) _liveDot.repeat(reverse: true);
+    } else {
       _laser.stop();
+      _breathe.stop();
+      _liveDot.stop();
     }
   }
 
@@ -200,7 +225,8 @@ class _PairingPageState extends State<PairingPage>
         builder: (context, constraints) {
           final landscapeShort = constraints.maxHeight < 500;
           final gap = landscapeShort ? 8.0 : 16.0;
-          final topInset = !landscapeShort && MediaQuery.viewPaddingOf(context).top > 0
+          final topInset =
+              !landscapeShort && MediaQuery.viewPaddingOf(context).top > 0
               ? 18.0
               : (landscapeShort ? 8.0 : 16.0);
           return SingleChildScrollView(
@@ -211,49 +237,49 @@ class _PairingPageState extends State<PairingPage>
               landscapeShort ? 8 : 16,
             ),
             child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _header(),
-                        SizedBox(height: gap),
-                        _heroBanner(landscapeShort),
-                        SizedBox(height: gap),
-                        _tabs(),
-                        SizedBox(height: gap),
-                        AnimatedSize(
-                          duration: DriveMotion.duration(context, 240),
-                          curve: DriveMotion.springOut,
-                          alignment: Alignment.topCenter,
-                          child: SlidingFadeSwitcher(
-                            switchKey: _tab,
-                            child: switch (_tab) {
-                              1 => _lanPanel(),
-                              2 => _manualPanel(),
-                              _ => _qrPanel(landscapeShort),
-                            },
-                          ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _header(),
+                      SizedBox(height: gap),
+                      _heroBanner(landscapeShort),
+                      SizedBox(height: gap),
+                      _tabs(),
+                      SizedBox(height: gap),
+                      AnimatedSize(
+                        duration: DriveMotion.duration(context, 240),
+                        curve: DriveMotion.springOut,
+                        alignment: Alignment.topCenter,
+                        child: SlidingFadeSwitcher(
+                          switchKey: _tab,
+                          child: switch (_tab) {
+                            1 => _lanPanel(),
+                            2 => _manualPanel(),
+                            _ => _qrPanel(landscapeShort),
+                          },
                         ),
-                        SizedBox(height: gap),
-                        _footer(landscapeShort),
-                        if (widget.allowSkip && widget.onSkip != null)
-                          TextButton(
-                            onPressed: _busy ? null : widget.onSkip,
-                            child: const Text('CONTINUE OFFLINE'),
-                          ),
-                      ],
-                    ),
+                      ),
+                      SizedBox(height: gap),
+                      _footer(landscapeShort),
+                      if (widget.allowSkip && widget.onSkip != null)
+                        TextButton(
+                          onPressed: _busy ? null : widget.onSkip,
+                          child: const Text('CONTINUE OFFLINE'),
+                        ),
+                    ],
                   ),
                 ),
               ),
-            );
-          },
-        ),
-      );
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget _header() {
@@ -264,7 +290,7 @@ class _PairingPageState extends State<PairingPage>
           height: 36,
           decoration: BoxDecoration(
             color: DrivePalette.brakeRedBright,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: const Icon(
             Icons.sports_motorsports,
@@ -283,8 +309,8 @@ class _PairingPageState extends State<PairingPage>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: DrivePalette.pitWhite,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
@@ -358,7 +384,9 @@ class _PairingPageState extends State<PairingPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Container(
+                AnimatedContainer(
+                  duration: DriveMotion.duration(context, 200),
+                  curve: DriveMotion.easeOut,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 3,
@@ -368,8 +396,9 @@ class _PairingPageState extends State<PairingPage>
                     border: Border.all(color: badgeBorder),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(
-                    badgeText.toUpperCase(),
+                  child: AnimatedDefaultTextStyle(
+                    duration: DriveMotion.duration(context, 200),
+                    curve: DriveMotion.easeOut,
                     style: TextStyle(
                       color: badgeInk,
                       fontSize: 9,
@@ -377,6 +406,7 @@ class _PairingPageState extends State<PairingPage>
                       fontFamily: 'Space Mono',
                       letterSpacing: 0.8,
                     ),
+                    child: Text(badgeText.toUpperCase(), maxLines: 1),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -407,8 +437,8 @@ class _PairingPageState extends State<PairingPage>
           ),
           const SizedBox(width: 12),
           AnimatedContainer(
-            duration: DriveMotion.duration(context, 220),
-            curve: DriveMotion.springOut,
+            duration: DriveMotion.duration(context, 200),
+            curve: DriveMotion.easeOut,
             width: 48,
             height: 48,
             decoration: BoxDecoration(
@@ -424,7 +454,9 @@ class _PairingPageState extends State<PairingPage>
               boxShadow: connected
                   ? <BoxShadow>[
                       BoxShadow(
-                        color: DrivePalette.throttleGreen.withValues(alpha: 0.25),
+                        color: DrivePalette.throttleGreen.withValues(
+                          alpha: 0.25,
+                        ),
                         blurRadius: 12,
                       ),
                     ]
@@ -505,20 +537,21 @@ class _PairingPageState extends State<PairingPage>
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     AnimatedBuilder(
-                      animation: _laser,
+                      animation: _liveDot,
                       builder: (context, _) {
+                        final t = Curves.easeInOut.transform(_liveDot.value);
                         return Container(
                           width: 6,
                           height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: DrivePalette.throttleBright.withValues(
-                              alpha: 0.45 + 0.55 * _laser.value,
+                              alpha: 1.0 - 0.5 * t,
                             ),
                             boxShadow: <BoxShadow>[
                               BoxShadow(
                                 color: DrivePalette.throttleBright.withValues(
-                                  alpha: 0.5 * _laser.value,
+                                  alpha: 0.5 * (1.0 - t),
                                 ),
                                 blurRadius: 6,
                               ),
@@ -559,13 +592,15 @@ class _PairingPageState extends State<PairingPage>
               // Subtle simulated PC monitor QR preview matching Stitch v3
               // camera breathing effect without blocking target instructions.
               AnimatedBuilder(
-                animation: _laser,
+                animation: _breathe,
                 builder: (context, child) {
-                  final scale = 1.0 + 0.018 * _laser.value;
-                  final dx = -2.0 + 4.0 * _laser.value;
-                  final dy = -1.5 + 3.0 * _laser.value;
+                  if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+                    return child!;
+                  }
+                  final t = Curves.easeInOut.transform(_breathe.value);
+                  final scale = 1.0 + 0.03 * t;
                   return Transform.translate(
-                    offset: Offset(dx, dy),
+                    offset: Offset(-2.0 * t, 2.0 * t),
                     child: Transform.scale(scale: scale, child: child),
                   );
                 },
@@ -621,7 +656,11 @@ class _PairingPageState extends State<PairingPage>
               AnimatedBuilder(
                 animation: _laser,
                 builder: (context, _) {
-                  final laserTop = 8 + _laser.value * (finderHeight - 20);
+                  if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+                    return const SizedBox.shrink();
+                  }
+                  final t = Curves.easeInOut.transform(_laser.value);
+                  final laserTop = 8 + t * (finderHeight - 20);
                   return Positioned(
                     left: 20,
                     right: 20,
@@ -629,7 +668,9 @@ class _PairingPageState extends State<PairingPage>
                     child: Container(
                       height: 2,
                       decoration: BoxDecoration(
-                        color: DrivePalette.brakeRedBright,
+                        color: DrivePalette.brakeRedBright.withValues(
+                          alpha: 0.75 + 0.25 * t,
+                        ),
                         boxShadow: <BoxShadow>[
                           BoxShadow(
                             color: DrivePalette.brakeRedBright.withValues(
@@ -754,17 +795,25 @@ class _PairingPageState extends State<PairingPage>
         ),
         const SizedBox(height: 12),
         if (_scanning)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: DrivePalette.throttleGreen,
-                ),
-              ),
+              child: MediaQuery.maybeDisableAnimationsOf(context) == true
+                  ? const Text(
+                      'Scanning LAN…',
+                      style: TextStyle(
+                        color: DrivePalette.slateMuted,
+                        fontSize: 12,
+                      ),
+                    )
+                  : const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: DrivePalette.throttleGreen,
+                      ),
+                    ),
             ),
           )
         else if (_hosts.isEmpty)
@@ -1048,53 +1097,60 @@ final class _PairingButton extends StatelessWidget {
         : secondary
         ? DrivePalette.pitWhite
         : DrivePalette.onThrottle;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: DriveMotion.duration(context, 90),
-          curve: DriveMotion.easeOut,
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: bg,
-            border: Border.all(
-              color: secondary ? DrivePalette.gunmetal : Colors.transparent,
+      child: PressScale(
+        durationMs: primary ? 80 : 160,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: DriveMotion.duration(context, 200),
+            curve: DriveMotion.easeOut,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: bg,
+              border: Border.all(
+                color: secondary ? DrivePalette.gunmetal : Colors.transparent,
+              ),
+              borderRadius: BorderRadius.circular(secondary ? 999 : 12),
             ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: busy
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
-                )
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (icon != null) ...<Widget>[
-                        Icon(icon, size: 20, color: fg),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(
-                        label.toUpperCase(),
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
+            child: busy && !reduced
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: fg,
+                    ),
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (icon != null) ...<Widget>[
+                          Icon(icon, size: 20, color: fg),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          label.toUpperCase(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: fg,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

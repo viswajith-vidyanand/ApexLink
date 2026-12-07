@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -27,8 +28,10 @@ public partial class MainWindow : Window
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaCaptionColor = 35;
 
-    private static readonly Duration FastEaseDuration = TimeSpan.FromMilliseconds(160);
-    private static readonly Duration DrawerDuration = TimeSpan.FromMilliseconds(220);
+    private static readonly Duration FastEaseDuration = TimeSpan.FromMilliseconds(300);
+    private static readonly Duration ProfileEaseDuration = TimeSpan.FromMilliseconds(200);
+    private static readonly Duration DrawerEnterDuration = TimeSpan.FromMilliseconds(200);
+    private static readonly Duration DrawerExitDuration = TimeSpan.FromMilliseconds(140);
 
     private CancellationTokenSource? sessionCancellation;
     private Task? sessionTask;
@@ -41,15 +44,33 @@ public partial class MainWindow : Window
     private string lastDisplayedTitle = string.Empty;
     private DispatcherTimer? copyResetTimer;
     private DispatcherTimer? qrRefreshTimer;
+    private DispatcherTimer? calibrateFlashTimer;
     private Storyboard? qrPulseStoryboard;
     private Storyboard? statusPulseStoryboard;
+    private Storyboard? statusDotPulseStoryboard;
     private Storyboard? spinnerStoryboard;
+    private bool closeFadePlayed;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
+        KeyDown += MainWindow_KeyDown;
+        calibrateFlashTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        calibrateFlashTimer.Tick += (_, _) =>
+        {
+            CalibrateButtonLabel.Text = "CALIBRATE";
+            calibrateFlashTimer.Stop();
+        };
+    }
+
+    private void MainWindow_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && captureDrawerOpen)
+        {
+            SetCaptureDrawer(false);
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -119,11 +140,36 @@ public partial class MainWindow : Window
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 
-    private void MaximizeWindow_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void MaximizeWindow_Click(object sender, RoutedEventArgs e)
+    {
+        var maximized = WindowState != WindowState.Maximized;
+        WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+        ContentGrid.MaxWidth = maximized ? double.NaN : 980;
+        ContentGrid.HorizontalAlignment = maximized ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+    }
 
-    private void CloseWindow_Click(object sender, RoutedEventArgs e) =>
-        Close();
+    private void CloseWindow_Click(object sender, RoutedEventArgs e)
+    {
+        // Mock shell close: fade + scale to 0.97, then really close. While a
+        // session is running, Close() defers through MainWindow_Closing
+        // (stop-then-close), so fade only on the plain idle path.
+        if (closeFadePlayed || sessionTask is { IsCompleted: false })
+        {
+            Close();
+            return;
+        }
+
+        closeFadePlayed = true;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(200);
+        var fade = new DoubleAnimation(1, 0, duration) { EasingFunction = ease };
+        fade.Completed += (_, _) => Close();
+        RootGrid.BeginAnimation(OpacityProperty, fade);
+        var sx = new DoubleAnimation(1, 0.97, duration) { EasingFunction = ease };
+        var sy = new DoubleAnimation(1, 0.97, duration) { EasingFunction = ease };
+        ShellScale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
+        ShellScale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+    }
 
     private void OpenSettingsPin_MouseDown(object sender, MouseButtonEventArgs e) =>
         SetCaptureDrawer(true);
@@ -146,13 +192,13 @@ public partial class MainWindow : Window
             var translate = new TranslateTransform(0, animate ? 14 : 0);
             var scale = new ScaleTransform(animate ? 0.85 : 1.0, animate ? 0.85 : 1.0);
             var group = new TransformGroup();
-            group.Children.Add(scale);
             group.Children.Add(translate);
+            group.Children.Add(scale);
 
             var letter = new TextBlock
             {
                 Text = ch == ' ' ? "\u00A0" : ch.ToString(),
-                FontSize = 30,
+                FontSize = 28,
                 FontWeight = FontWeights.Bold,
                 Foreground = ink,
                 RenderTransformOrigin = new Point(0.5, 0.5),
@@ -163,8 +209,8 @@ public partial class MainWindow : Window
 
             if (animate)
             {
-                var delay = TimeSpan.FromMilliseconds(index * 28);
-                var duration = TimeSpan.FromMilliseconds(280);
+                var delay = TimeSpan.FromMilliseconds(index * 45);
+                var duration = TimeSpan.FromMilliseconds(360);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
                 var opacityAnim = new DoubleAnimation(0, 1, duration)
@@ -177,16 +223,31 @@ public partial class MainWindow : Window
                     BeginTime = delay,
                     EasingFunction = ease,
                 };
-                var scaleAnim = new DoubleAnimation(0.85, 1.0, duration)
+                var scaleXAnim = new DoubleAnimation(0.85, 1.0, duration)
                 {
                     BeginTime = delay,
-                    EasingFunction = ease,
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                };
+                var scaleYAnim = new DoubleAnimation(0.85, 1.0, duration)
+                {
+                    BeginTime = delay,
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 };
 
                 letter.BeginAnimation(OpacityProperty, opacityAnim);
                 translate.BeginAnimation(TranslateTransform.YProperty, yAnim);
-                scale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-                scale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
+
+                var blur = new BlurEffect { Radius = 4 };
+                letter.Effect = blur;
+                var blurAnim = new DoubleAnimation(4, 0, duration)
+                {
+                    BeginTime = delay,
+                    EasingFunction = ease,
+                };
+                blurAnim.Completed += (_, _) => letter.Effect = null;
+                blur.BeginAnimation(BlurEffect.RadiusProperty, blurAnim);
             }
 
             index++;
@@ -200,12 +261,26 @@ public partial class MainWindow : Window
         QrPulseScale.ScaleX = 0.95;
         QrPulseScale.ScaleY = 0.95;
 
-        var duration = TimeSpan.FromSeconds(2.0);
+        // Mock pulseRing: expand + fade over the first 70% of 2s, then hold
+        // invisible for the remaining 30% before restarting.
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var expandEnd = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1400));
+        var cycleEnd = KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2));
 
-        var sx = new DoubleAnimation(0.95, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var sy = new DoubleAnimation(0.95, 1.12, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var op = new DoubleAnimation(0.6, 0.0, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        DoubleAnimationUsingKeyFrames Keyframed(params (double Value, KeyTime Time)[] keys)
+        {
+            var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+            foreach (var (value, time) in keys)
+            {
+                anim.KeyFrames.Add(CubicKey(value, time, ease));
+            }
+
+            return anim;
+        }
+
+        var sx = Keyframed((0.95, KeyTime.FromTimeSpan(TimeSpan.Zero)), (1.12, expandEnd), (1.12, cycleEnd));
+        var sy = Keyframed((0.95, KeyTime.FromTimeSpan(TimeSpan.Zero)), (1.12, expandEnd), (1.12, cycleEnd));
+        var op = Keyframed((0.6, KeyTime.FromTimeSpan(TimeSpan.Zero)), (0.0, expandEnd), (0.0, cycleEnd));
 
         Storyboard.SetTarget(sx, QrPulseRing);
         Storyboard.SetTargetProperty(sx, new PropertyPath("(UIElement.RenderTransform).(ScaleTransform.ScaleX)"));
@@ -225,17 +300,26 @@ public partial class MainWindow : Window
     {
         qrPulseStoryboard?.Stop(this);
         QrPulseRing.Opacity = 0;
+        QrPulseScale.ScaleX = 0.95;
+        QrPulseScale.ScaleY = 0.95;
     }
 
     private void StartStatusPulse()
     {
+        // Mock connecting state: dot "ping" — ring scales 1 -> 2 while
+        // fading out over 1s, looping.
         statusPulseStoryboard?.Stop(this);
-        var duration = TimeSpan.FromSeconds(1.8);
+        StatusPulseRing.Stroke = (Brush)FindResource("Amber");
+        StatusPulseRing.Opacity = 0.9;
+        StatusPulseScale.ScaleX = 1;
+        StatusPulseScale.ScaleY = 1;
+
+        var duration = TimeSpan.FromSeconds(1);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        var sx = new DoubleAnimation(0.8, 1.85, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var sy = new DoubleAnimation(0.8, 1.85, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
-        var op = new DoubleAnimation(0.7, 0.0, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var sx = new DoubleAnimation(1, 2, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var sy = new DoubleAnimation(1, 2, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
+        var op = new DoubleAnimation(0.9, 0.0, duration) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = ease };
 
         Storyboard.SetTarget(sx, StatusPulseRing);
         Storyboard.SetTargetProperty(sx, new PropertyPath("(UIElement.RenderTransform).(ScaleTransform.ScaleX)"));
@@ -255,12 +339,42 @@ public partial class MainWindow : Window
     {
         statusPulseStoryboard?.Stop(this);
         StatusPulseRing.Opacity = 0;
+        StatusPulseScale.ScaleX = 1;
+        StatusPulseScale.ScaleY = 1;
     }
+
+    private void StartDotPulse()
+    {
+        // Mock connected state: dot "pulse" — opacity breathes 1 <-> 0.5
+        // over 2s with an ease-in-out curve.
+        statusDotPulseStoryboard?.Stop(this);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        anim.KeyFrames.Add(CubicKey(1, KeyTime.FromTimeSpan(TimeSpan.Zero), ease));
+        anim.KeyFrames.Add(CubicKey(0.5, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1)), ease));
+        anim.KeyFrames.Add(CubicKey(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2)), ease));
+
+        Storyboard.SetTarget(anim, StatusDot);
+        Storyboard.SetTargetProperty(anim, new PropertyPath(OpacityProperty));
+
+        statusDotPulseStoryboard = new Storyboard();
+        statusDotPulseStoryboard.Children.Add(anim);
+        statusDotPulseStoryboard.Begin(this, isControllable: true);
+    }
+
+    private void StopDotPulse()
+    {
+        statusDotPulseStoryboard?.Stop(this);
+        StatusDot.Opacity = 1;
+    }
+
+    private static EasingDoubleKeyFrame CubicKey(double value, KeyTime time, IEasingFunction easing) =>
+        new(value, time) { EasingFunction = easing };
 
     private void StartSpinner()
     {
         spinnerStoryboard?.Stop(this);
-        var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(750))
+        var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(700))
         {
             RepeatBehavior = RepeatBehavior.Forever,
         };
@@ -279,33 +393,44 @@ public partial class MainWindow : Window
 
     private void PlaySuccessPop()
     {
-        var ease = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut };
-        var sx = new DoubleAnimation(0.88, 1.0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease };
-        var sy = new DoubleAnimation(0.88, 1.0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease };
-        StartStopScale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
-        StartStopScale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+        // Mock successPop: scale 0.88 -> 1.06 at 55% -> 1 over 380ms.
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        DoubleAnimationUsingKeyFrames PopKeys()
+        {
+            var anim = new DoubleAnimationUsingKeyFrames();
+            anim.KeyFrames.Add(CubicKey(0.88, KeyTime.FromTimeSpan(TimeSpan.Zero), ease));
+            anim.KeyFrames.Add(CubicKey(1.06, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(209)), ease));
+            anim.KeyFrames.Add(CubicKey(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(380)), ease));
+            return anim;
+        }
+
+        StartStopScale.BeginAnimation(ScaleTransform.ScaleXProperty, PopKeys());
+        StartStopScale.BeginAnimation(ScaleTransform.ScaleYProperty, PopKeys());
     }
 
     private void PlayRumbleShake()
     {
+        // Mock rumbleShake on the TEST RUMBLE button itself: 320ms ease-in-out,
+        // translateX 0/-4/+4/-3/+3/0 and rotate -1deg/+1deg at 20%/40% only.
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
         var shakeX = new DoubleAnimationUsingKeyFrames();
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(-4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))));
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(125))));
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(-3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(190))));
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(255))));
-        shakeX.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320))));
+        shakeX.KeyFrames.Add(CubicKey(0, KeyTime.FromTimeSpan(TimeSpan.Zero), ease));
+        shakeX.KeyFrames.Add(CubicKey(-4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(64)), ease));
+        shakeX.KeyFrames.Add(CubicKey(4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(128)), ease));
+        shakeX.KeyFrames.Add(CubicKey(-3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(192)), ease));
+        shakeX.KeyFrames.Add(CubicKey(3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(256)), ease));
+        shakeX.KeyFrames.Add(CubicKey(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), ease));
 
         var shakeDeg = new DoubleAnimationUsingKeyFrames();
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(-0.8, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))));
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(0.8, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(125))));
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(-0.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(190))));
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(255))));
-        shakeDeg.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320))));
+        shakeDeg.KeyFrames.Add(CubicKey(0, KeyTime.FromTimeSpan(TimeSpan.Zero), ease));
+        shakeDeg.KeyFrames.Add(CubicKey(-1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(64)), ease));
+        shakeDeg.KeyFrames.Add(CubicKey(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(128)), ease));
+        shakeDeg.KeyFrames.Add(CubicKey(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(192)), ease));
+        shakeDeg.KeyFrames.Add(CubicKey(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), ease));
 
-        RumbleTranslate.BeginAnimation(TranslateTransform.XProperty, shakeX);
-        RumbleRotate.BeginAnimation(RotateTransform.AngleProperty, shakeDeg);
+        RumbleButtonTranslate.BeginAnimation(TranslateTransform.XProperty, shakeX);
+        RumbleButtonRotate.BeginAnimation(RotateTransform.AngleProperty, shakeDeg);
     }
 
     private static bool IsViGEmBusInstalled()
@@ -379,10 +504,10 @@ public partial class MainWindow : Window
     }
 
     private void ClosePair_Click(object sender, RoutedEventArgs e) =>
-        PairOverlay.Visibility = Visibility.Collapsed;
+        HidePairOverlay();
 
     private void PairBackdrop_MouseDown(object sender, MouseButtonEventArgs e) =>
-        PairOverlay.Visibility = Visibility.Collapsed;
+        HidePairOverlay();
 
     private BitmapImage? BuildPairQrImage(out string host, out uint session)
     {
@@ -451,25 +576,25 @@ public partial class MainWindow : Window
 
     private void ApplyProfileSelection()
     {
-        var elevated = (Brush)FindResource("Elevated");
-        var raised = (Brush)FindResource("Raised");
-        var crimson = (Brush)FindResource("CriticalBright");
-        var route = (Brush)FindResource("Route");
-        var muted = (Brush)FindResource("Muted");
-        var ink = (Brush)FindResource("Ink");
-        var subtleBorder = new SolidColorBrush(Color.FromArgb(0x80, 0x2B, 0x26, 0x28));
+        var elevated = ((SolidColorBrush)FindResource("Elevated")).Color;
+        var raised = ((SolidColorBrush)FindResource("Raised")).Color;
+        var crimson = ((SolidColorBrush)FindResource("CriticalBright")).Color;
+        var route = ((SolidColorBrush)FindResource("Route")).Color;
+        var muted = ((SolidColorBrush)FindResource("Muted")).Color;
+        var ink = ((SolidColorBrush)FindResource("Ink")).Color;
+        var subtleBorder = Color.FromArgb(0x80, 0x2B, 0x26, 0x28);
 
-        ProfileFh6Button.Background = useUniversalProfile ? raised : elevated;
-        ProfileFh6Button.BorderBrush = useUniversalProfile ? subtleBorder : crimson;
-        ProfileFh6Button.Foreground = useUniversalProfile ? muted : ink;
+        ProfileFh6Button.Background = AnimatedSolidTo(ProfileFh6Button.Background, useUniversalProfile ? raised : elevated, ProfileEaseDuration);
+        ProfileFh6Button.BorderBrush = AnimatedSolidTo(ProfileFh6Button.BorderBrush, useUniversalProfile ? subtleBorder : crimson, ProfileEaseDuration);
+        ProfileFh6Button.Foreground = AnimatedSolidTo(ProfileFh6Button.Foreground, useUniversalProfile ? muted : ink, ProfileEaseDuration);
         ProfileFh6Mark.Text = useUniversalProfile ? "○" : "✓";
-        ProfileFh6Mark.Foreground = useUniversalProfile ? muted : crimson;
+        ProfileFh6Mark.Foreground = AnimatedSolidTo(ProfileFh6Mark.Foreground, useUniversalProfile ? muted : crimson, ProfileEaseDuration);
 
-        ProfileUniversalButton.Background = useUniversalProfile ? elevated : raised;
-        ProfileUniversalButton.BorderBrush = useUniversalProfile ? route : subtleBorder;
-        ProfileUniversalButton.Foreground = useUniversalProfile ? ink : muted;
+        ProfileUniversalButton.Background = AnimatedSolidTo(ProfileUniversalButton.Background, useUniversalProfile ? elevated : raised, ProfileEaseDuration);
+        ProfileUniversalButton.BorderBrush = AnimatedSolidTo(ProfileUniversalButton.BorderBrush, useUniversalProfile ? route : subtleBorder, ProfileEaseDuration);
+        ProfileUniversalButton.Foreground = AnimatedSolidTo(ProfileUniversalButton.Foreground, useUniversalProfile ? ink : muted, ProfileEaseDuration);
         ProfileUniversalMark.Text = useUniversalProfile ? "✓" : "○";
-        ProfileUniversalMark.Foreground = useUniversalProfile ? route : muted;
+        ProfileUniversalMark.Foreground = AnimatedSolidTo(ProfileUniversalMark.Foreground, useUniversalProfile ? route : muted, ProfileEaseDuration);
     }
 
     private void TestRumble_Click(object sender, RoutedEventArgs e)
@@ -484,8 +609,28 @@ public partial class MainWindow : Window
         RefreshPairQr();
         if (PairQrImage.Source is not null)
         {
-            PairOverlay.Visibility = Visibility.Visible;
+            ShowPairOverlay();
         }
+    }
+
+    private void ShowPairOverlay()
+    {
+        PairOverlay.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        PairOverlay.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private void HidePairOverlay()
+    {
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        fade.Completed += (_, _) => PairOverlay.Visibility = Visibility.Collapsed;
+        PairOverlay.BeginAnimation(OpacityProperty, fade);
     }
 
     private void SessionBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -500,8 +645,17 @@ public partial class MainWindow : Window
         qrRefreshTimer.Start();
     }
 
-    private void ToggleCaptureDrawer_Click(object sender, RoutedEventArgs e) =>
-        SetCaptureDrawer(!captureDrawerOpen);
+    private void ToggleCaptureDrawer_Click(object sender, RoutedEventArgs e)
+    {
+        var opening = !captureDrawerOpen;
+        SetCaptureDrawer(opening);
+        if (opening)
+        {
+            CalibrateButtonLabel.Text = "CENTERED";
+            calibrateFlashTimer?.Stop();
+            calibrateFlashTimer?.Start();
+        }
+    }
 
     private void CloseCaptureDrawer_Click(object sender, RoutedEventArgs e) =>
         SetCaptureDrawer(false);
@@ -513,14 +667,15 @@ public partial class MainWindow : Window
     {
         captureDrawerOpen = open;
         var ease = new CubicEase { EasingMode = open ? EasingMode.EaseOut : EasingMode.EaseIn };
+        var duration = open ? DrawerEnterDuration : DrawerExitDuration;
 
         if (open)
         {
             CaptureOverlay.Visibility = Visibility.Visible;
         }
 
-        var slide = new DoubleAnimation(open ? 0 : 380, DrawerDuration) { EasingFunction = ease };
-        var fade = new DoubleAnimation(open ? 1 : 0, DrawerDuration) { EasingFunction = ease };
+        var slide = new DoubleAnimation(open ? 0 : 380, duration) { EasingFunction = ease };
+        var fade = new DoubleAnimation(open ? 1 : 0, duration) { EasingFunction = ease };
         if (!open)
         {
             slide.Completed += (_, _) =>
@@ -580,34 +735,44 @@ public partial class MainWindow : Window
 
     private void UpdatePauseButtonVisual(bool paused)
     {
+        // Mock: pause button keeps its resting colours in both states; only
+        // the icon/label swap (the status pill carries the paused state).
         PauseResumeLabel.Text = paused ? "RESUME" : "PAUSE";
         PauseIconPath.Data = Geometry.Parse(paused ? "M 2,1 L 9,5 L 2,9 Z" : "M 2,1 L 2,9 M 7,1 L 7,9");
-        PauseResumeButton.Background = (Brush)FindResource(paused ? "AmberContainer" : "Elevated");
-        PauseResumeButton.BorderBrush = (Brush)FindResource(paused ? "Amber" : "Hairline");
-        PauseResumeButton.Foreground = (Brush)FindResource(paused ? "AmberSoftInk" : "Ink");
 
         if (paused)
         {
             StopStatusPulse();
+            StopDotPulse();
             StopQrPulse();
             StatusText.Text = "PAUSED";
-            StatusText.Foreground = (Brush)FindResource("AmberSoftInk");
-            StatusDot.Fill = (Brush)FindResource("Amber");
-            AnimateBrushColor(StatusBadge, "AmberContainer");
-            StatusBadge.BorderBrush = (Brush)FindResource("Amber");
+            StatusText.Foreground = AnimatedSolid(StatusText.Foreground, "AmberSoftInk", FastEaseDuration);
+            StatusDot.Fill = AnimatedSolid(StatusDot.Fill, "Amber", FastEaseDuration);
+            AnimateBrushColor(StatusBadge, "AmberContainer", "Amber");
             HeroEyebrowText.Text = "STREAM PAUSED";
             HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
             DeviceDetailText.Text = "Input forwarding is paused. Click Resume to continue driving.";
         }
         else if (sessionTask is { IsCompleted: false })
         {
-            StartStatusPulse();
-            StartQrPulse();
+            if (wasPaired)
+            {
+                StopStatusPulse();
+                StartDotPulse();
+                StartQrPulse();
+                PlaySuccessPop();
+            }
+            else
+            {
+                StopDotPulse();
+                StopQrPulse();
+                StartStatusPulse();
+            }
+
             StatusText.Text = wasPaired ? "Connected" : "Listening";
-            StatusText.Foreground = (Brush)FindResource("RouteSoftInk");
-            StatusDot.Fill = (Brush)FindResource("Route");
-            AnimateBrushColor(StatusBadge, "RouteDeep");
-            StatusBadge.BorderBrush = (Brush)FindResource("Route");
+            StatusText.Foreground = AnimatedSolid(StatusText.Foreground, "RouteSoftInk", FastEaseDuration);
+            StatusDot.Fill = AnimatedSolid(StatusDot.Fill, "Route", FastEaseDuration);
+            AnimateBrushColor(StatusBadge, "RouteDeep", "Route");
             HeroEyebrowText.Text = wasPaired ? "DEVICE LINKED" : "HANDSHAKING";
             HeroEyebrowText.Foreground = (Brush)FindResource(wasPaired ? "Route" : "Amber");
             DeviceDetailText.Text = wasPaired
@@ -759,12 +924,13 @@ public partial class MainWindow : Window
                 ConnLinkPath.Visibility = Visibility.Collapsed;
                 StartStopLabel.Text = "CONNECTED";
                 AnimateBrushColorButton(StartStopButton, "Route");
-                StartStopButton.Foreground = (Brush)FindResource("OnRoute");
+                StartStopButton.Foreground = AnimatedSolid(StartStopButton.Foreground, "OnRoute", FastEaseDuration);
                 PlaySuccessPop();
-                AnimateBrushColor(StatusBadge, "RouteDeep");
-                StatusBadge.BorderBrush = (Brush)FindResource("Route");
-                StatusDot.Fill = (Brush)FindResource("Route");
-                StatusText.Foreground = (Brush)FindResource("RouteSoftInk");
+                AnimateBrushColor(StatusBadge, "RouteDeep", "Route");
+                StatusDot.Fill = AnimatedSolid(StatusDot.Fill, "Route", FastEaseDuration);
+                StatusText.Foreground = AnimatedSolid(StatusText.Foreground, "RouteSoftInk", FastEaseDuration);
+                StopStatusPulse();
+                StartDotPulse();
                 StartQrPulse();
             }
 
@@ -778,6 +944,14 @@ public partial class MainWindow : Window
         }
         else
         {
+            if (wasPaired)
+            {
+                wasPaired = false;
+                StopDotPulse();
+                StopQrPulse();
+                StartStatusPulse();
+            }
+
             RenderDeviceTitle("Waiting for device...", animate: false);
             if (!paused)
             {
@@ -809,36 +983,39 @@ public partial class MainWindow : Window
                 ? $"{ageSeconds.Value * 1000:0} ms"
                 : $"{ageSeconds.Value:0.0} s";
 
-    private static void AnimateBrushColor(Border target, string resourceKey)
+    private SolidColorBrush AnimatedSolid(Brush? current, string resourceKey, Duration duration)
     {
-        var destination = ((SolidColorBrush)target.FindResource(resourceKey)).Color;
-        var current = target.Background is SolidColorBrush solid
-            ? solid.Color
-            : Color.FromRgb(0x0C, 0x0B, 0x0C);
-        var brush = new SolidColorBrush(current);
-        target.Background = brush;
-        brush.BeginAnimation(
-            SolidColorBrush.ColorProperty,
-            new ColorAnimation(destination, FastEaseDuration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            });
+        var destination = ((SolidColorBrush)FindResource(resourceKey)).Color;
+        return AnimatedSolidTo(current, destination, duration);
     }
 
-    private static void AnimateBrushColorButton(Button target, string resourceKey)
+    private static SolidColorBrush AnimatedSolidTo(Brush? current, Color destination, Duration duration)
     {
-        var destination = ((SolidColorBrush)target.FindResource(resourceKey)).Color;
-        var current = target.Background is SolidColorBrush solid
-            ? solid.Color
-            : Color.FromRgb(0x1A, 0x17, 0x18);
-        var brush = new SolidColorBrush(current);
-        target.Background = brush;
+        var start = current is SolidColorBrush solid ? solid.Color : destination;
+        if (start == destination && current is SolidColorBrush)
+        {
+            return (SolidColorBrush)current;
+        }
+
+        var brush = new SolidColorBrush(start);
         brush.BeginAnimation(
             SolidColorBrush.ColorProperty,
-            new ColorAnimation(destination, FastEaseDuration)
+            new ColorAnimation(destination, duration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
             });
+        return brush;
+    }
+
+    private void AnimateBrushColor(Border target, string backgroundKey, string borderKey)
+    {
+        target.Background = AnimatedSolid(target.Background, backgroundKey, FastEaseDuration);
+        target.BorderBrush = AnimatedSolid(target.BorderBrush, borderKey, FastEaseDuration);
+    }
+
+    private void AnimateBrushColorButton(Button target, string resourceKey)
+    {
+        target.Background = AnimatedSolid(target.Background, resourceKey, FastEaseDuration);
     }
 
     private async Task ObserveSessionAsync(Task task, CancellationTokenSource cancellation)
@@ -891,19 +1068,19 @@ public partial class MainWindow : Window
         if (running)
         {
             AnimateBrushColorButton(StartStopButton, "Highest");
-            StartStopButton.Foreground = (Brush)FindResource("Ink");
+            StartStopButton.Foreground = AnimatedSolid(StartStopButton.Foreground, "Ink", FastEaseDuration);
             StartStopLabel.Text = "LINKING";
             ConnGlyphPath.Visibility = Visibility.Collapsed;
             ConnLinkPath.Visibility = Visibility.Visible;
             StartSpinner();
 
             StatusText.Text = "Listening";
-            StatusText.Foreground = (Brush)FindResource("AmberSoftInk");
-            StatusDot.Fill = (Brush)FindResource("Amber");
-            AnimateBrushColor(StatusBadge, "AmberContainer");
-            StatusBadge.BorderBrush = (Brush)FindResource("Amber");
+            StatusText.Foreground = AnimatedSolid(StatusText.Foreground, "AmberSoftInk", FastEaseDuration);
+            StatusDot.Fill = AnimatedSolid(StatusDot.Fill, "Amber", FastEaseDuration);
+            AnimateBrushColor(StatusBadge, "AmberContainer", "Amber");
+            StopDotPulse();
+            StopQrPulse();
             StartStatusPulse();
-            StartQrPulse();
 
             RenderDeviceTitle("Waiting for device...", animate: false);
             HeroEyebrowText.Text = "HANDSHAKING";
@@ -915,19 +1092,19 @@ public partial class MainWindow : Window
             wasPaired = false;
             StopSpinner();
             StopStatusPulse();
+            StopDotPulse();
             StopQrPulse();
 
             AnimateBrushColorButton(StartStopButton, "CriticalBright");
-            StartStopButton.Foreground = (Brush)FindResource("OnPrimary");
+            StartStopButton.Foreground = AnimatedSolid(StartStopButton.Foreground, "OnPrimary", FastEaseDuration);
             StartStopLabel.Text = "CONNECT";
             ConnGlyphPath.Visibility = Visibility.Collapsed;
             ConnLinkPath.Visibility = Visibility.Visible;
 
             StatusText.Text = "STOPPED";
-            StatusText.Foreground = (Brush)FindResource("Muted");
-            StatusDot.Fill = (Brush)FindResource("Muted");
-            AnimateBrushColor(StatusBadge, "Elevated");
-            StatusBadge.BorderBrush = (Brush)FindResource("Hairline");
+            StatusText.Foreground = AnimatedSolid(StatusText.Foreground, "Muted", FastEaseDuration);
+            StatusDot.Fill = AnimatedSolid(StatusDot.Fill, "Muted", FastEaseDuration);
+            AnimateBrushColor(StatusBadge, "Elevated", "Hairline");
 
             RenderDeviceTitle("No Device Linked", animate: false);
             HeroEyebrowText.Text = "AWAITING PHONE";
@@ -954,6 +1131,7 @@ public partial class MainWindow : Window
         StopSpinner();
         StopQrPulse();
         StopStatusPulse();
+        StopDotPulse();
         if (TryReadCaptureSettings(forceEnabled: false, out var captureSettings, out _))
         {
             SaveCurrentSettings(captureSettings!);

@@ -39,12 +39,12 @@ class _SteeringPanelState extends State<SteeringPanel>
   late final AnimationController _modeController = AnimationController(
     vsync: this,
     value: 1,
-    duration: const Duration(milliseconds: 210),
+    duration: const Duration(milliseconds: 280),
   );
 
   late final CurvedAnimation _modeCurve = CurvedAnimation(
     parent: _modeController,
-    curve: DriveMotion.easeOut,
+    curve: DriveMotion.springOut,
   );
 
   late final AnimationController _recenterController =
@@ -61,7 +61,7 @@ class _SteeringPanelState extends State<SteeringPanel>
   void didUpdateWidget(SteeringPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mode != widget.mode) {
-      final duration = DriveMotion.duration(context, 210);
+      final duration = DriveMotion.duration(context, 280);
       _modeController.duration = duration;
       if (duration == Duration.zero) {
         _modeController.value = 1;
@@ -119,16 +119,16 @@ class _SteeringPanelState extends State<SteeringPanel>
   @override
   Widget build(BuildContext context) {
     // While the touch wheel is being dragged the display tracks the finger
-    // 1:1; releasing settles back to center over a short ease-out. Other
+    // 1:1; releasing settles back to center with a short spring. Other
     // modes keep the snappier 65ms smoothing.
     final isWheel = widget.mode == SteeringMode.wheel;
     final steerDuration = isWheel && _wheelDragging
         ? Duration.zero
-        : DriveMotion.duration(context, isWheel ? 175 : 65);
+        : DriveMotion.duration(context, isWheel ? 200 : 65);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: widget.steering),
       duration: steerDuration,
-      curve: DriveMotion.easeOut,
+      curve: isWheel ? DriveMotion.springOut : DriveMotion.easeOut,
       builder: (context, animatedSteering, _) {
         return Container(
           decoration: BoxDecoration(
@@ -149,12 +149,12 @@ class _SteeringPanelState extends State<SteeringPanel>
                       Expanded(
                         child: FadeTransition(
                           opacity: Tween<double>(
-                            begin: 0.45,
+                            begin: 0.0,
                             end: 1.0,
                           ).animate(_modeCurve),
                           child: ScaleTransition(
                             scale: Tween<double>(
-                              begin: 0.96,
+                              begin: 0.94,
                               end: 1.0,
                             ).animate(_modeCurve),
                             child: switch (widget.mode) {
@@ -609,31 +609,33 @@ final class _WheelStepButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onTap : null,
-        child: AnimatedContainer(
-          duration: DriveMotion.duration(context, 80),
-          curve: DriveMotion.easeOut,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: DrivePalette.pitElevated,
-            border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: icon != null
-              ? Icon(icon, size: 18, color: fg)
-              : Text(
-                  label ?? '',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
+        child: PressScale(
+          child: AnimatedContainer(
+            duration: DriveMotion.duration(context, 80),
+            curve: DriveMotion.easeOut,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: DrivePalette.pitElevated,
+              border: Border.all(color: DrivePalette.gunmetal),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: icon != null
+                ? Icon(icon, size: 18, color: fg)
+                : Text(
+                    label ?? '',
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

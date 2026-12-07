@@ -89,7 +89,7 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
     final controller = TextEditingController(text: existing.label);
     var selectedButton = existing.button;
 
-    final updated = await showDialog<DeckSlot>(
+    final updated = await showMotorsportDialog<DeckSlot>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setLocalState) => AlertDialog(
@@ -173,105 +173,105 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                IconButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(widget.canEdit ? _slots : null),
+                  tooltip: 'Back to controller',
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                const SizedBox(width: 4),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'HORIZON CONTROL DECK',
+                        style: TextStyle(
+                          color: DrivePalette.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      Text(
+                        'Customize the quick deck or press the full pad',
+                        style: TextStyle(
+                          color: DrivePalette.mutedInk,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.canEdit) ...<Widget>[
+                  SlidingPillRail(
+                    width: 208,
+                    height: 36,
+                    selectedIndex: _editMode ? 1 : 0,
+                    labels: const <String>['FULL PAD', 'CUSTOMIZE'],
+                    semanticLabels: const <String>[
+                      'Full pad',
+                      'Customize deck',
+                    ],
+                    fontSize: 10,
+                    onSelected: (i) {
+                      setState(() {
+                        _editMode = i == 1;
+                        if (_editMode) _heldButtons.clear();
+                      });
+                      if (i == 1) widget.onPadButtonsChanged(0);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: SlidingFadeSwitcher(
+                switchKey: _editMode,
+                child: _editMode
+                    ? _CustomizeView(
+                        slots: _slots,
+                        onApplyPreset: _applyPreset,
+                        onEditSlot: _editSlot,
+                        onRemoveSlot: _slots.length > 2
+                            ? (index) => setState(() => _slots.removeAt(index))
+                            : null,
+                        onAddSlot: _slots.length < 8 ? _addSlot : null,
+                      )
+                    : _FullPadGrid(
+                        heldButtons: _heldButtons,
+                        onButtonHeld: _setButtonHeld,
+                      ),
+              ),
+            ),
+            if (_editMode) ...<Widget>[
+              const SizedBox(height: 10),
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: <Widget>[
-                  IconButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pop(widget.canEdit ? _slots : null),
-                    tooltip: 'Back to controller',
-                    icon: const Icon(Icons.arrow_back),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('DISCARD'),
                   ),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'HORIZON CONTROL DECK',
-                          style: TextStyle(
-                            color: DrivePalette.ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        Text(
-                          'Customize the quick deck or press the full pad',
-                          style: TextStyle(
-                            color: DrivePalette.mutedInk,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(_slots),
+                    child: const Text('SAVE DECK'),
                   ),
-                  if (widget.canEdit) ...<Widget>[
-                    ChoiceChip(
-                      label: const Text('FULL PAD'),
-                      selected: !_editMode,
-                      onSelected: (_) => setState(() => _editMode = false),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('CUSTOMIZE'),
-                      selected: _editMode,
-                      onSelected: (_) {
-                        setState(() {
-                          _editMode = true;
-                          _heldButtons.clear();
-                        });
-                        widget.onPadButtonsChanged(0);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                 ],
               ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: SlidingFadeSwitcher(
-                  switchKey: _editMode,
-                  child: _editMode
-                      ? _CustomizeView(
-                          slots: _slots,
-                          onApplyPreset: _applyPreset,
-                          onEditSlot: _editSlot,
-                          onRemoveSlot: _slots.length > 2
-                              ? (index) => setState(() => _slots.removeAt(index))
-                              : null,
-                          onAddSlot: _slots.length < 8 ? _addSlot : null,
-                        )
-                      : _FullPadGrid(
-                          heldButtons: _heldButtons,
-                          onButtonHeld: _setButtonHeld,
-                        ),
-                ),
-              ),
-              if (_editMode) ...<Widget>[
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('DISCARD'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () => Navigator.of(context).pop(_slots),
-                      child: const Text('SAVE DECK'),
-                    ),
-                  ],
-                ),
-              ],
             ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
   }
 }
 

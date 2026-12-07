@@ -118,7 +118,10 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
 
   Future<void> _scanQr() async {
     final raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const QrScannerPage()),
+      buildFluidPageRoute<String>(
+        context,
+        builder: (_) => const QrScannerPage(),
+      ),
     );
     if (raw == null || !mounted) return;
     final parsed = parseApexLinkPairingPayload(raw);

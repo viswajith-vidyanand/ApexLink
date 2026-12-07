@@ -237,54 +237,55 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('settings icon spins into Settings and mode rail glides across modes', (
-    tester,
-  ) async {
-    await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
+  testWidgets(
+    'settings icon spins into Settings and mode rail glides across modes',
+    (tester) async {
+      await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
 
-    final settingsBtn = find.byKey(const ValueKey<String>('settings-button'));
-    await tester.tap(settingsBtn);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 140));
+      final settingsBtn = find.byKey(const ValueKey<String>('settings-button'));
+      await tester.tap(settingsBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
 
-    final rotateTransform = tester.widget<Transform>(
-      find.descendant(
-        of: settingsBtn,
-        matching: find.byWidgetPredicate(
-          (w) => w is Transform && w.transform.storage[1].abs() > 0.01,
-        ),
-      ),
-    );
-    expect(rotateTransform.transform.storage[1].abs(), greaterThan(0.01));
-
-    await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to controller'));
-    await tester.pumpAndSettle();
-
-    // SlidingPillRail aligns thumb smoothly from GYRO (-1) -> WHEEL (0) -> BUTTONS (+1).
-    Alignment thumbAlignment() {
-      final align = tester.widget<AnimatedAlign>(
+      final rotateTransform = tester.widget<Transform>(
         find.descendant(
-          of: find.byType(SlidingPillRail),
-          matching: find.byType(AnimatedAlign),
+          of: settingsBtn,
+          matching: find.byWidgetPredicate(
+            (w) => w is Transform && w.transform.storage[1].abs() > 0.01,
+          ),
         ),
       );
-      return align.alignment as Alignment;
-    }
+      expect(rotateTransform.transform.storage[1].abs(), greaterThan(0.01));
 
-    expect(thumbAlignment().x, closeTo(-1.0, 0.001));
-    await tester.tap(find.text('WHEEL'));
-    await tester.pump();
-    expect(thumbAlignment().x, closeTo(0.0, 0.001));
-    await tester.pump(const Duration(milliseconds: 120));
-    expect(find.byType(AnimatedPositioned), findsWidgets);
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to controller'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BUTTONS'));
-    await tester.pump();
-    expect(thumbAlignment().x, closeTo(1.0, 0.001));
-    await tester.pumpAndSettle();
-  });
+      // SlidingPillRail aligns thumb smoothly from GYRO (-1) -> WHEEL (0) -> BUTTONS (+1).
+      Alignment thumbAlignment() {
+        final align = tester.widget<AnimatedAlign>(
+          find.descendant(
+            of: find.byType(SlidingPillRail),
+            matching: find.byType(AnimatedAlign),
+          ),
+        );
+        return align.alignment as Alignment;
+      }
+
+      expect(thumbAlignment().x, closeTo(-1.0, 0.001));
+      await tester.tap(find.text('WHEEL'));
+      await tester.pump();
+      expect(thumbAlignment().x, closeTo(0.0, 0.001));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(AnimatedPositioned), findsWidgets);
+
+      await tester.tap(find.text('BUTTONS'));
+      await tester.pump();
+      expect(thumbAlignment().x, closeTo(1.0, 0.001));
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('gear shifts animate directionally on upshift and downshift', (
     tester,
@@ -316,30 +317,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
 
-    // Upshift 2 -> 3 animates with incoming SlideTransition from below (+dy).
+    // Upshift 2 -> 3 drum-rolls sequentially: the outgoing gear rolls out
+    // first (110ms), then the incoming gear settles in from below (+dy).
+    double gearDy(String gear) => tester
+        .widgetList<Transform>(
+          find.ancestor(of: find.text(gear), matching: find.byType(Transform)),
+        )
+        .map((t) => t.transform.storage[13])
+        .firstWhere((v) => v != 0, orElse: () => 0);
+
     stream.add(frame('3', speed: 112));
     await tester.pump();
+    // First tick lands on the next frame, so allow one extra pump step
+    // before the 110ms outgoing phase completes.
     await tester.pump(const Duration(milliseconds: 80));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('3'), findsOneWidget);
-    final upSlide = tester.widget<SlideTransition>(
-      find
-          .ancestor(of: find.text('3'), matching: find.byType(SlideTransition))
-          .first,
-    );
-    expect(upSlide.position.value.dy, greaterThan(0));
+    expect(gearDy('3'), greaterThan(0));
     await tester.pumpAndSettle();
 
-    // Downshift 3 -> 2 animates cleanly from above (-dy).
+    // Downshift 3 -> 2 rolls out, then settles in cleanly from above (-dy).
     stream.add(frame('2', speed: 78));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('3'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('2'), findsOneWidget);
-    final downSlide = tester.widget<SlideTransition>(
-      find
-          .ancestor(of: find.text('2'), matching: find.byType(SlideTransition))
-          .first,
-    );
-    expect(downSlide.position.value.dy, lessThan(0));
+    expect(gearDy('2'), lessThan(0));
     await tester.pumpAndSettle();
   });
 
@@ -349,7 +356,9 @@ void main() {
       await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
       expect(find.text('LIGHTS —'), findsOneWidget);
 
-      final toggle = find.byKey(const ValueKey<String>('dashboard-lights-toggle'));
+      final toggle = find.byKey(
+        const ValueKey<String>('dashboard-lights-toggle'),
+      );
       expect(toggle, findsOneWidget);
 
       // Cycle null/off -> HIGH -> LOW -> OFF -> HIGH.
