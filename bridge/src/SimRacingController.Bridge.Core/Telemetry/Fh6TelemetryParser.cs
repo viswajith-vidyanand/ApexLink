@@ -4,7 +4,15 @@ namespace SimRacingController.Bridge.Core.Telemetry;
 
 public static class Fh6TelemetryParser
 {
+    /// <summary>Canonical on-wire length including the trailing reserved byte.</summary>
     public const int PacketLength = 324;
+
+    /// <summary>
+    /// Shortest accepted frame. The documented FH4/FH5 layout ends at byte
+    /// 322 (NormalizedAIBrakeDifference); some builds omit the trailing
+    /// reserved byte, so 323-byte frames carry every field read here.
+    /// </summary>
+    public const int MinimumPacketLength = 323;
 
     public static bool TryParse(
         ReadOnlySpan<byte> packet,
@@ -13,9 +21,9 @@ public static class Fh6TelemetryParser
     {
         telemetry = null;
 
-        if (packet.Length != PacketLength)
+        if (packet.Length < MinimumPacketLength)
         {
-            error = $"FH6 telemetry packet must be exactly {PacketLength} bytes; received {packet.Length} bytes.";
+            error = $"FH6 telemetry packet must be at least {MinimumPacketLength} bytes; received {packet.Length} bytes.";
             return false;
         }
 

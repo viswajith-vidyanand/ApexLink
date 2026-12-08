@@ -40,12 +40,25 @@ public sealed class Fh6TelemetryParserTests
         Assert.Equal((sbyte)-127, telemetry.Steer);
     }
 
+    [Fact]
+    public void TryParse_ShortestPacketWithoutTrailingByte_ParsesAllFields()
+    {
+        var packet = Fh6PacketFactory.CreateValidPacket().AsSpan(0, 323).ToArray();
+
+        var succeeded = Fh6TelemetryParser.TryParse(
+            packet,
+            out var telemetry,
+            out var error);
+
+        Assert.True(succeeded, error);
+        Assert.Equal((byte)5, telemetry!.Gear);
+        Assert.Equal(42.75f, telemetry.SpeedMetersPerSecond);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    [InlineData(323)]
-    [InlineData(325)]
-    [InlineData(1024)]
+    [InlineData(322)]
     public void TryParse_WrongPacketLength_ReturnsClearFailureWithoutThrowing(int length)
     {
         var packet = new byte[length];
@@ -58,7 +71,7 @@ public sealed class Fh6TelemetryParserTests
         Assert.False(succeeded);
         Assert.Null(telemetry);
         Assert.NotNull(error);
-        Assert.Contains("324", error, StringComparison.Ordinal);
+        Assert.Contains("323", error, StringComparison.Ordinal);
         Assert.Contains(length.ToString(), error, StringComparison.Ordinal);
     }
 

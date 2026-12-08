@@ -171,6 +171,7 @@ public static class DriveSessionRunner
         var startTimestamp = Stopwatch.GetTimestamp();
         var controlsNeutral = true;
         var nextBroadcast = TimeSpan.Zero;
+        var nextParseWarning = TimeSpan.Zero;
         var nextMapBroadcast = TimeSpan.Zero;
         var nextStatusPublish = TimeSpan.Zero;
         var nextSendWarning = TimeSpan.Zero;
@@ -298,16 +299,27 @@ public static class DriveSessionRunner
             else if (completed == telemetryReceive)
             {
                 var result = await telemetryReceive.ConfigureAwait(false);
-                if (IsLocalTelemetrySource(result.RemoteEndPoint.Address, localAddresses) &&
-                    Fh6TelemetryParser.TryParse(result.Buffer, out var telemetry, out _))
+                if (IsLocalTelemetrySource(result.RemoteEndPoint.Address, localAddresses))
                 {
-                    latestTelemetry = telemetry;
-                    lastTelemetryTimestamp = Stopwatch.GetTimestamp();
-                    telemetryPacketsReceived++;
-                    if (!firstTelemetryReported)
+                    if (Fh6TelemetryParser.TryParse(result.Buffer, out var telemetry, out var parseError))
                     {
-                        firstTelemetryReported = true;
-                        Report("FH6 Data Out packets receiving — phone dashboard telemetry path is open.");
+                        latestTelemetry = telemetry;
+                        lastTelemetryTimestamp = Stopwatch.GetTimestamp();
+                        telemetryPacketsReceived++;
+                        if (!firstTelemetryReported)
+                        {
+                            firstTelemetryReported = true;
+                            Report("FH6 Data Out packets receiving — phone dashboard telemetry path is open.");
+                        }
+                    }
+                    else
+                    {
+                        var elapsedNow = Stopwatch.GetElapsedTime(startTimestamp);
+                        if (elapsedNow >= nextParseWarning)
+                        {
+                            nextParseWarning = elapsedNow + TimeSpan.FromSeconds(5);
+                            Report($"FH6 packet from {result.RemoteEndPoint} rejected: {parseError}");
+                        }
                     }
                 }
 

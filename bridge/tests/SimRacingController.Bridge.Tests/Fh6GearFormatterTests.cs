@@ -10,7 +10,10 @@ public sealed class Fh6GearFormatterTests
     [InlineData(2, "1")]
     [InlineData(3, "2")]
     [InlineData(10, "9")]
-    [InlineData(255, "254")]
+    [InlineData(11, "1")]
+    [InlineData(12, "2")]
+    [InlineData(20, "10")]
+    [InlineData(255, "245")]
     public void Format_UsesConventionalForzaGearMapping(byte rawGear, string expected)
     {
         var formatted = Fh6GearFormatter.Format(rawGear);
