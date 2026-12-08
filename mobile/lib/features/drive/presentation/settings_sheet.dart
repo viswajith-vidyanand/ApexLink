@@ -7,6 +7,7 @@ import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calcu
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/deck_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 final class DriveSettingsResult {
   const DriveSettingsResult({
@@ -411,43 +412,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     );
   }
 
-  Widget _primaryButton({
-    required String label,
-    required VoidCallback onTap,
-    Key? key,
-  }) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        key: key,
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: PressScale(
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: DrivePalette.brakeRedBright,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              label.toUpperCase(),
-              style: const TextStyle(
-                color: Color(0xFF2B0004),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ---- Layout tab -------------------------------------------------------
+// ---- Layout tab -------------------------------------------------------
 
   Widget _layoutTab() {
     final selected = _selected;
@@ -1440,7 +1405,10 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
               ),
             ),
           ),
-          Switch(key: key, value: value, onChanged: onChanged),
+          TogglePop(
+            value: value,
+            child: Switch(key: key, value: value, onChanged: onChanged),
+          ),
         ],
       ),
     );
@@ -1462,7 +1430,8 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: PressScale(
+        child: PressRipple(
+          maxRadius: 16,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -1510,7 +1479,8 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
         key: key,
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: PressScale(
+        child: PressRipple(
+          maxRadius: 18,
           child: Container(
             height: 36,
             alignment: Alignment.center,
@@ -1525,6 +1495,44 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                 color: DrivePalette.pitWhite,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _primaryButton({
+    required String label,
+    required VoidCallback onTap,
+    Key? key,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: PressRipple(
+          rippleColor: DrivePalette.brakeRedBright,
+          maxRadius: 18,
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: DrivePalette.brakeRedBright,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              label.toUpperCase(),
+              style: const TextStyle(
+                color: Color(0xFF2B0004),
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 0.8,
               ),
             ),
@@ -1549,7 +1557,8 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
         key: key,
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: PressScale(
+        child: PressRipple(
+          maxRadius: 14,
           child: Container(
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 10),

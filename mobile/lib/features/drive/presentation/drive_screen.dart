@@ -23,6 +23,7 @@ import 'package:sim_racing_controller/features/drive/presentation/drive_theme.da
 import 'package:sim_racing_controller/features/drive/presentation/settings_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/pedal_pad.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/steering_panel.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -1391,6 +1392,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         ),
       );
     }
+    // Direction-aware screen transition with wipe overlay (pairing ↔ controller)
+    final isForward = !_pairingVisible; // pairing → controller = forward
     return AnimatedOpacity(
       opacity: _shellExiting ? 0 : 1,
       duration: DriveMotion.duration(context, 240),
@@ -1399,21 +1402,13 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         scale: _shellExiting ? 0.97 : 1,
         duration: DriveMotion.duration(context, 240),
         curve: DriveMotion.springOut,
-        child: AnimatedSwitcher(
-          duration: DriveMotion.duration(context, 280),
-          reverseDuration: DriveMotion.duration(context, 260),
-          switchInCurve: DriveMotion.springOut,
-          switchOutCurve: DriveMotion.easeOut,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 1.04, end: 1).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: currentPage,
+        child: WipeTransition(
+          visible: true,
+          direction: isForward ? WipeDirection.rightToLeft : WipeDirection.leftToRight,
+          child: ScreenTransition(
+            isForward: isForward,
+            child: currentPage,
+          ),
         ),
       ),
     );
@@ -1482,7 +1477,7 @@ final class _TopBar extends StatelessWidget {
 
           return Row(
             children: <Widget>[
-              PressScale(
+              PressRipple(
                 child: IconButton(
                   key: const ValueKey<String>('connection-button'),
                   onPressed: onConnection,
@@ -1583,7 +1578,7 @@ final class _TopBar extends StatelessWidget {
                 size: buttonMin,
               ),
               const SizedBox(width: 4),
-              PressScale(
+              PressRipple(
                 child: IconButton(
                   key: const ValueKey<String>('lock-button'),
                   onPressed: onToggleLock,
@@ -1618,7 +1613,7 @@ final class _TopBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              PressScale(
+              PressRipple(
                 child: TextButton.icon(
                   onPressed: onPause,
                   icon: ElasticMorphIcon(
@@ -1668,12 +1663,10 @@ final class _TopBar extends StatelessWidget {
                           letterSpacing: 0.7,
                         ),
                       ),
-                      Text(
-                        locked
+                      AnimatedTextCrossFade(
+                        text: locked
                             ? 'RACE LOCK · MODE & LINK LOCKED'
                             : connectionLabel,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: locked
                               ? DrivePalette.cautionAmber
@@ -1684,6 +1677,8 @@ final class _TopBar extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),

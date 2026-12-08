@@ -136,6 +136,38 @@ public partial class MainWindow : Window
         ApplyProfileSelection();
         TrySaveDiagnosticSnapshot("desktop-bridge-stopped.png");
         _ = CheckForUpdatesAsync();
+
+        // Screen enter animation: fade + slide + scale + wipe (matches JS spec: 420ms enter, 440ms wipe)
+        PlayScreenEnterAnimation();
+    }
+
+    private void PlayScreenEnterAnimation()
+    {
+        var enterDuration = TimeSpan.FromMilliseconds(420);
+        var wipeDuration = TimeSpan.FromMilliseconds(440);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        // RootGrid: slide from right (28px) + scale 0.985->1 + fade 0->1
+        var slideAnim = new DoubleAnimation(28, 0, enterDuration) { EasingFunction = ease };
+        var scaleXAnim = new DoubleAnimation(0.985, 1, enterDuration) { EasingFunction = ease };
+        var scaleYAnim = new DoubleAnimation(0.985, 1, enterDuration) { EasingFunction = ease };
+        var fadeAnim = new DoubleAnimation(0, 1, enterDuration) { EasingFunction = ease };
+
+        // Wipe overlay: scaleX from right (1->0)
+        var wipeScaleAnim = new DoubleAnimation(1, 0, wipeDuration) { EasingFunction = ease };
+
+        RootGrid.BeginAnimation(UIElement.RenderTransformOriginProperty, null);
+        var translateTransform = new TranslateTransform(0, 0);
+        RootGrid.RenderTransform = translateTransform;
+        translateTransform.BeginAnimation(TranslateTransform.XProperty, slideAnim);
+        ShellScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
+        ShellScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
+        RootGrid.BeginAnimation(OpacityProperty, fadeAnim);
+
+        // Wipe animation
+        WipeOverlay.Opacity = 1;
+        WipeScale.BeginAnimation(ScaleTransform.ScaleXProperty, wipeScaleAnim);
+        WipeScale.CenterX = RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth : 0;
     }
 
     private async Task CheckForUpdatesAsync()

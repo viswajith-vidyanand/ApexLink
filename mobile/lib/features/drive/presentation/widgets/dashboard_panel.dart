@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 final class DashboardPanel extends StatelessWidget {
   const DashboardPanel({
@@ -206,11 +207,9 @@ final class DashboardPanel extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 8),
                                     ],
-                                    Text(
-                                      hasRpm
-                                          ? '${_formatNumber(rpm)} RPM'
-                                          : '—',
-                                      maxLines: 1,
+                                    AnimatedNumber(
+                                      value: hasRpm ? rpm! : 0.0,
+                                      formatter: (v) => v == 0 ? '—' : '${_formatNumber(v)} RPM',
                                       style: const TextStyle(
                                         color: DrivePalette.pitWhite,
                                         fontSize: 13,
@@ -341,40 +340,18 @@ final class DashboardPanel extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: <Widget>[
-                                    if (hasSpeed)
-                                      TweenAnimationBuilder<double>(
-                                        tween: Tween<double>(end: speed),
-                                        duration: DriveMotion.duration(
-                                          context,
-                                          110,
-                                        ),
-                                        curve: DriveMotion.easeOut,
-                                        builder: (context, animatedSpeed, _) {
-                                          return Text(
-                                            animatedSpeed.round().toString(),
-                                            style: const TextStyle(
-                                              color: DrivePalette.pitWhite,
-                                              fontSize: 30,
-                                              fontWeight: FontWeight.w800,
-                                              fontFeatures: <FontFeature>[
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                          );
-                                        },
-                                      )
-                                    else
-                                      const Text(
-                                        'N/A',
-                                        style: TextStyle(
-                                          color: DrivePalette.slateMuted,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                          fontFeatures: <FontFeature>[
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
+                                    AnimatedNumber(
+                                      value: hasSpeed ? speed! : 0.0,
+                                      formatter: (v) => v == 0 ? 'N/A' : v.round().toString(),
+                                      style: TextStyle(
+                                        color: hasSpeed ? DrivePalette.pitWhite : DrivePalette.slateMuted,
+                                        fontSize: hasSpeed ? 30 : 20,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
+                                    ),
                                     const Text(
                                       'km/h',
                                       style: TextStyle(
@@ -445,7 +422,7 @@ final class DashboardPanel extends StatelessWidget {
     );
   }
 
-  static String _formatNumber(double value) {
+  static String _formatNumber(num value) {
     return value.round().toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',

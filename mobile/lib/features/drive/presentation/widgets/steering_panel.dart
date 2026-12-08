@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 final class SteeringPanel extends StatefulWidget {
   const SteeringPanel({
@@ -386,51 +387,54 @@ class SteerPadButtonState extends State<SteerPadButton> {
       toggled: widget.pressed,
       label: widget.label,
       onTap: widget.enabled ? _toggleSemanticHold : null,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (event) => _pointerDown(event.pointer),
-        onPointerUp: (event) => _pointerUp(event.pointer),
-        onPointerCancel: (event) => _pointerUp(event.pointer),
-        child: AnimatedScale(
-          scale: widget.pressed ? 0.97 : 1.0,
-          duration: DriveMotion.duration(context, 120),
-          curve: DriveMotion.easeOut,
-          child: AnimatedContainer(
-            duration: DriveMotion.duration(context, 100),
+      child: PressRipple(
+        maxRadius: 18,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (event) => _pointerDown(event.pointer),
+          onPointerUp: (event) => _pointerUp(event.pointer),
+          onPointerCancel: (event) => _pointerUp(event.pointer),
+          child: AnimatedScale(
+            scale: widget.pressed ? 0.97 : 1.0,
+            duration: DriveMotion.duration(context, 120),
             curve: DriveMotion.easeOut,
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-            decoration: BoxDecoration(
-              color: widget.pressed
-                  ? DrivePalette.pitElevated
-                  : DrivePalette.trackWell,
-              border: Border.all(
+            child: AnimatedContainer(
+              duration: DriveMotion.duration(context, 100),
+              curve: DriveMotion.easeOut,
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+              decoration: BoxDecoration(
                 color: widget.pressed
-                    ? DrivePalette.pitWhite
-                    : DrivePalette.gunmetal,
-                width: 1.5,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: <Widget>[
-                Expanded(
-                  child: Center(
-                    child: Icon(widget.icon, color: foreground, size: 38),
-                  ),
+                    ? DrivePalette.pitElevated
+                    : DrivePalette.trackWell,
+                border: Border.all(
+                  color: widget.pressed
+                      ? DrivePalette.pitWhite
+                      : DrivePalette.gunmetal,
+                  width: 1.5,
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: <Widget>[
+                  Expanded(
+                    child: Center(
+                      child: Icon(widget.icon, color: foreground, size: 38),
                     ),
                   ),
-                ),
-              ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -585,6 +589,7 @@ class _TouchWheelState extends State<_TouchWheel> {
                   icon: Icons.chevron_left,
                   semanticLabel: 'Steer left 15 degrees',
                   enabled: widget.enabled,
+                  chevronNudgeDirection: -1,
                   onTap: () => widget.onChanged(
                     (widget.controlSteering - 15 / 90).clamp(-1.0, 1.0),
                   ),
@@ -608,6 +613,7 @@ class _TouchWheelState extends State<_TouchWheel> {
                   icon: Icons.chevron_right,
                   semanticLabel: 'Steer right 15 degrees',
                   enabled: widget.enabled,
+                  chevronNudgeDirection: 1,
                   onTap: () => widget.onChanged(
                     (widget.controlSteering + 15 / 90).clamp(-1.0, 1.0),
                   ),
@@ -621,13 +627,14 @@ class _TouchWheelState extends State<_TouchWheel> {
   }
 }
 
-final class _WheelStepButton extends StatelessWidget {
+final class _WheelStepButton extends StatefulWidget {
   const _WheelStepButton({
     required this.semanticLabel,
     required this.enabled,
     required this.onTap,
     this.label,
     this.icon,
+    this.chevronNudgeDirection,
     super.key,
   });
 
@@ -636,18 +643,34 @@ final class _WheelStepButton extends StatelessWidget {
   final String semanticLabel;
   final bool enabled;
   final VoidCallback onTap;
+  /// -1 for up/left nudge, +1 for down/right nudge, null for no nudge
+  final int? chevronNudgeDirection;
+
+  @override
+  State<_WheelStepButton> createState() => _WheelStepButtonState();
+}
+
+class _WheelStepButtonState extends State<_WheelStepButton> {
+  Object? _nudgeTrigger;
+
+  void _handleTap() {
+    if (!widget.enabled) return;
+    setState(() => _nudgeTrigger = Object());
+    widget.onTap();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final fg = enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted;
+    final fg = widget.enabled ? DrivePalette.pitWhite : DrivePalette.slateMuted;
     return Semantics(
       button: true,
-      enabled: enabled,
-      label: semanticLabel,
+      enabled: widget.enabled,
+      label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? onTap : null,
-        child: PressScale(
+        onTap: widget.enabled ? _handleTap : null,
+        child: PressRipple(
+          maxRadius: 12,
           child: AnimatedContainer(
             duration: DriveMotion.duration(context, 80),
             curve: DriveMotion.easeOut,
@@ -658,10 +681,16 @@ final class _WheelStepButton extends StatelessWidget {
               border: Border.all(color: DrivePalette.gunmetal),
               borderRadius: BorderRadius.circular(999),
             ),
-            child: icon != null
-                ? Icon(icon, size: 18, color: fg)
+            child: widget.icon != null
+                ? (widget.chevronNudgeDirection != null
+                    ? ChevronNudge(
+                        trigger: _nudgeTrigger,
+                        direction: widget.chevronNudgeDirection!,
+                        child: Icon(widget.icon, size: 18, color: fg),
+                      )
+                    : Icon(widget.icon, size: 18, color: fg))
                 : Text(
-                    label ?? '',
+                    widget.label ?? '',
                     maxLines: 1,
                     style: TextStyle(
                       color: fg,

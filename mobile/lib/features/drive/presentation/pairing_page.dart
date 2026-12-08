@@ -7,6 +7,7 @@ import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/qr_scanner_page.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 /// Launch screen shown before the controller, built 1:1 from the Stitch
 /// connect-hub design: brand header, hero status banner, and
@@ -255,42 +256,54 @@ class _PairingPageState extends State<PairingPage>
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Form(
                   key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _header(),
-                      SizedBox(height: gap),
-                      _heroBanner(landscapeShort),
-                      SizedBox(height: gap),
-                      _tabs(),
-                      SizedBox(height: gap),
-                      AnimatedSize(
-                        duration: DriveMotion.duration(context, 240),
-                        curve: DriveMotion.springOut,
-                        alignment: Alignment.topCenter,
-                        child: SlidingFadeSwitcher(
-                          switchKey: _tab,
-                          child: switch (_tab) {
-                            1 => _lanPanel(),
-                            2 => _manualPanel(),
-                            _ => _qrPanel(landscapeShort),
-                          },
+                  child: ScreenTransition(
+                    isForward: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        StaggeredEnter(index: 0, child: _header()),
+                        SizedBox(height: gap),
+                        StaggeredEnter(index: 1, child: _heroBanner(landscapeShort)),
+                        SizedBox(height: gap),
+                        StaggeredEnter(index: 2, child: _tabs()),
+                        SizedBox(height: gap),
+                        StaggeredEnter(
+                          index: 3,
+                          child: AnimatedSize(
+                            duration: DriveMotion.duration(context, 240),
+                            curve: DriveMotion.springOut,
+                            alignment: Alignment.topCenter,
+                            child: SlidingFadeSwitcher(
+                              switchKey: _tab,
+                              child: switch (_tab) {
+                                1 => _lanPanel(),
+                                2 => _manualPanel(),
+                                _ => _qrPanel(landscapeShort),
+                              },
+                            ),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: gap),
-                      _footer(landscapeShort),
-                      if (widget.onCheckUpdates != null)
-                        TextButton(
-                          onPressed: _busy ? null : widget.onCheckUpdates,
-                          child: const Text('CHECK FOR UPDATES'),
-                        ),
-                      if (widget.allowSkip && widget.onSkip != null)
-                        TextButton(
-                          onPressed: _busy ? null : widget.onSkip,
-                          child: const Text('CONTINUE OFFLINE'),
-                        ),
-                    ],
+                        SizedBox(height: gap),
+                        StaggeredEnter(index: 4, child: _footer(landscapeShort)),
+                        if (widget.onCheckUpdates != null)
+                          StaggeredEnter(
+                            index: 5,
+                            child: TextButton(
+                              onPressed: _busy ? null : widget.onCheckUpdates,
+                              child: const Text('CHECK FOR UPDATES'),
+                            ),
+                          ),
+                        if (widget.allowSkip && widget.onSkip != null)
+                          StaggeredEnter(
+                            index: 6,
+                            child: TextButton(
+                              onPressed: _busy ? null : widget.onSkip,
+                              child: const Text('CONTINUE OFFLINE'),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -495,14 +508,23 @@ class _PairingPageState extends State<PairingPage>
                     ]
                   : null,
             ),
-            child: ElasticMorphIcon(
-              icon: connected ? Icons.check_circle : Icons.qr_code_scanner,
-              morphKey: connected,
-              color: connected
-                  ? DrivePalette.onThrottleContainer
-                  : DrivePalette.slateMuted,
-              size: 22,
-            ),
+            child: connected
+                ? RpmLedSweep(
+                    children: [
+                      ElasticMorphIcon(
+                        icon: Icons.check_circle,
+                        morphKey: true,
+                        color: DrivePalette.onThrottleContainer,
+                        size: 22,
+                      ),
+                    ],
+                  )
+                : ElasticMorphIcon(
+                    icon: Icons.qr_code_scanner,
+                    morphKey: false,
+                    color: DrivePalette.slateMuted,
+                    size: 22,
+                  ),
           ),
         ],
       ),
@@ -1383,8 +1405,10 @@ final class _PairingButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
-      child: PressScale(
-        durationMs: primary ? 80 : 200,
+      child: PressRipple(
+        rippleColor: primary ? DrivePalette.brakeRedBright : null,
+        maxRadius: primary ? 20 : 16,
+        duration: Duration(milliseconds: primary ? 300 : 480),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
