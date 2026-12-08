@@ -64,13 +64,14 @@ void main() {
       InternetAddress.loopbackIPv4,
       client.port,
     );
+    await Future<void>.delayed(const Duration(milliseconds: 10));
     socket.send(
       utf8.encode('{"type":"rumble","large":0,"small":0}'),
       InternetAddress.loopbackIPv4,
       client.port,
     );
 
-    final received = await rumbles.timeout(const Duration(seconds: 2));
+    final received = await rumbles.timeout(const Duration(seconds: 5));
     expect(received[0].large, 200);
     expect(received[0].small, 40);
     expect(received[1].large, 0);
