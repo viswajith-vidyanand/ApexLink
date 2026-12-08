@@ -3,13 +3,10 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
+import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/qr_scanner_page.dart';
-
-/// Short git hash baked in by CI (`--dart-define=APP_BUILD=...`) so support
-/// can confirm exactly which build is installed from the pair screen.
-const String _buildLabel = String.fromEnvironment('APP_BUILD');
 
 /// Launch screen shown before the controller, built 1:1 from the Stitch
 /// connect-hub design: brand header, hero status banner, and
@@ -24,6 +21,7 @@ final class PairingPage extends StatefulWidget {
     this.onSkip,
     this.onEnter,
     this.onOpenSettings,
+    this.onCheckUpdates,
     this.profileHint = '',
     super.key,
   });
@@ -34,6 +32,7 @@ final class PairingPage extends StatefulWidget {
   final VoidCallback? onSkip;
   final VoidCallback? onEnter;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onCheckUpdates;
   final String profileHint;
 
   /// Attempts a connection; true keeps the banner flow moving to
@@ -281,6 +280,11 @@ class _PairingPageState extends State<PairingPage>
                       ),
                       SizedBox(height: gap),
                       _footer(landscapeShort),
+                      if (widget.onCheckUpdates != null)
+                        TextButton(
+                          onPressed: _busy ? null : widget.onCheckUpdates,
+                          child: const Text('CHECK FOR UPDATES'),
+                        ),
                       if (widget.allowSkip && widget.onSkip != null)
                         TextButton(
                           onPressed: _busy ? null : widget.onSkip,
@@ -329,9 +333,9 @@ class _PairingPageState extends State<PairingPage>
                 ),
               ),
               Text(
-                _buildLabel.isEmpty
+                appBuildLabel.isEmpty
                     ? 'VIRTUAL WHEEL · V1.0'
-                    : 'VIRTUAL WHEEL · V1.0 · $_buildLabel',
+                    : 'VIRTUAL WHEEL · V1.0 · $appBuildLabel',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1120,7 +1124,7 @@ class _SupportDialogState extends State<_SupportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final buildText = _buildLabel.isEmpty ? 'dev' : _buildLabel;
+    final buildText = appBuildLabel.isEmpty ? 'dev' : appBuildLabel;
     final sendFg = _sent ? DrivePalette.onThrottle : const Color(0xFF2B0004);
     return Material(
       type: MaterialType.transparency,

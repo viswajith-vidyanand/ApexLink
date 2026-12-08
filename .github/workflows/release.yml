@@ -59,7 +59,7 @@ jobs:
           flutter analyze
           flutter test
           for attempt in 1 2 3; do
-            flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD) && break
+            flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD) --dart-define=GITHUB_UPDATE_TOKEN=${{ secrets.UPDATE_CHECK_TOKEN }} && break
             if [ "$attempt" = "3" ]; then exit 1; fi
             echo "APK build failed (attempt $attempt); retrying in 30s..."
             sleep 30
@@ -89,12 +89,15 @@ jobs:
 
       - name: Publish self-contained Windows Bridge EXEs
         shell: pwsh
+        env:
+          UPDATE_CHECK_TOKEN: ${{ secrets.UPDATE_CHECK_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path dist/windows-bridge | Out-Null
           dotnet publish bridge/src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj `
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:AppBuild=$env:GITHUB_SHA.Substring(0,7) -p:UpdateCheckToken=$env:UPDATE_CHECK_TOKEN `
             -o dist/windows-bridge
           dotnet publish bridge/src/SimRacingController.Bridge.Cli/SimRacingController.Bridge.Cli.csproj `
             -c Release -r win-x64 --self-contained true `
@@ -190,6 +193,25 @@ jobs:
             | xargs -0 sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Generate update manifest (version.json)
+        run: |
+          VERSION=$(grep '^version:' mobile/pubspec.yaml | sed -E 's/^version: *([^+ ]+).*/\1/')
+          BUILD=$(git rev-parse --short HEAD)
+          TAG="${{ steps.meta.outputs.tag }}"
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          cat > version.json <<EOF
+          {
+            "version": "$VERSION",
+            "build": "$BUILD",
+            "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "androidApkUrl": "$BASE/ApexLink-android.apk",
+            "windowsSetupUrl": "$BASE/ApexLink-Setup-win-x64.exe",
+            "windowsPortableUrl": "$BASE/ApexLink-Bridge-win-x64.exe",
+            "releaseUrl": "https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          }
+          EOF
+          cat version.json
+
       - uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -212,3 +234,4 @@ jobs:
             artifacts/ApexLink-Bridge-win-x64/ApexLink-Bridge-win-x64.exe
             artifacts/ApexLink-android-apk/ApexLink-android.apk
             SHA256SUMS.txt
+            version.json

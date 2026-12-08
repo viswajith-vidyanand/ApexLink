@@ -1,6 +1,8 @@
 package com.simracing.sim_racing_controller
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +67,12 @@ class MainActivity : FlutterActivity() {
             } else if (call.method == "setVibrationAmplitude") {
                 val amplitude = (call.arguments as? Int) ?: 0
                 setVibrationAmplitude(amplitude.coerceIn(0, 255))
+                result.success(null)
+            } else if (call.method == "openUrl") {
+                val url = call.arguments as? String
+                if (url != null) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
                 result.success(null)
             } else {
                 result.notImplemented()

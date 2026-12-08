@@ -135,6 +135,40 @@ public partial class MainWindow : Window
 
         ApplyProfileSelection();
         TrySaveDiagnosticSnapshot("desktop-bridge-stopped.png");
+        _ = CheckForUpdatesAsync();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            await Task.Delay(3000);
+            var info = await UpdateChecker.FetchAsync(CancellationToken.None);
+            if (info is null)
+            {
+                Log("Update check: no update information available.");
+                return;
+            }
+
+            if (!UpdateManifest.IsNewer(
+                    info,
+                    UpdateChecker.CurrentBuild,
+                    UpdateChecker.CurrentVersion))
+            {
+                Log($"Update check: ApexLink is up to date (v{UpdateChecker.CurrentVersion}).");
+                return;
+            }
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                Log($"Update available: v{info.Version} (build {info.Build}).");
+                new UpdateWindow(info) { Owner = this }.ShowDialog();
+            });
+        }
+        catch (Exception ex)
+        {
+            Log($"Update check failed: {ex.Message}");
+        }
     }
 
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>

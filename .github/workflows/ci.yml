@@ -50,7 +50,7 @@ jobs:
       - name: Build Android release APK (compile check)
         run: |
           for attempt in 1 2 3; do
-            flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD) && break
+            flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD) --dart-define=GITHUB_UPDATE_TOKEN=${{ secrets.UPDATE_CHECK_TOKEN }} && break
             if [ "$attempt" = "3" ]; then exit 1; fi
             echo "APK build failed (attempt $attempt); retrying in 30s..."
             sleep 30

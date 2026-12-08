@@ -17,7 +17,15 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyTitle>ApexLink Bridge</AssemblyTitle>
     <Product>ApexLink</Product>
+    <Version>1.0.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- AppBuild (short git SHA) and UpdateCheckToken are injected by CI via
+         -p:AppBuild=... / -p:UpdateCheckToken=... at publish time. -->
+    <AssemblyMetadata Include="AppBuild" Value="$(AppBuild)" Condition="'$(AppBuild)' != ''" />
+    <AssemblyMetadata Include="UpdateCheckToken" Value="$(UpdateCheckToken)" Condition="'$(UpdateCheckToken)' != ''" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />

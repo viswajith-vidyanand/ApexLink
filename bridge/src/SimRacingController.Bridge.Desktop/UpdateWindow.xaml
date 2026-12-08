@@ -1,0 +1,64 @@
+<Window x:Class="SimRacingController.Bridge.Desktop.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ApexLink Update"
+        Width="380"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <Border Background="#0C0B0C"
+            BorderBrush="#2B2628"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="20">
+        <StackPanel>
+            <TextBlock Text="UPDATE AVAILABLE"
+                       FontSize="10"
+                       FontWeight="Bold"
+                       Foreground="#FFB800"
+                       FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+            <TextBlock x:Name="VersionText"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       Foreground="#F3EFEF"
+                       Margin="0,8,0,0"
+                       FontFamily="pack://application:,,,/Assets/Fonts/SpaceGrotesk.ttf#Space Grotesk, Segoe UI"/>
+            <TextBlock Text="A newer ApexLink build is ready. Download the update, then restart the bridge."
+                       FontSize="12"
+                       Foreground="#A89F9F"
+                       Margin="0,6,0,0"
+                       TextWrapping="Wrap"
+                       FontFamily="pack://application:,,,/Assets/Fonts/Ubuntu-Regular.ttf#Ubuntu, Segoe UI, sans-serif"/>
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,16,0,0">
+                <Button x:Name="LaterButton"
+                        Content="LATER"
+                        Click="Later_Click"
+                        Background="#1A1718"
+                        Foreground="#F3EFEF"
+                        BorderBrush="#2B2628"
+                        BorderThickness="1"
+                        Padding="16,8"
+                        Margin="0,0,8,0"
+                        Cursor="Hand"
+                        FontSize="11"
+                        FontWeight="Bold"/>
+                <Button x:Name="DownloadButton"
+                        Content="DOWNLOAD UPDATE"
+                        Click="Download_Click"
+                        Background="#FF525C"
+                        Foreground="#2B0004"
+                        BorderThickness="0"
+                        Padding="16,8"
+                        Cursor="Hand"
+                        FontSize="11"
+                        FontWeight="Bold"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

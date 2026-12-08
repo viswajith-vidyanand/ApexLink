@@ -21,6 +21,11 @@ import UIKit
           let amplitude = (call.arguments as? Int) ?? 0
           self?.setVibrationAmplitude(amplitude)
           result(nil)
+        } else if call.method == "openUrl" {
+          if let urlString = call.arguments as? String, let url = URL(string: urlString) {
+            UIApplication.shared.open(url)
+          }
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }

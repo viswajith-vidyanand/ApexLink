@@ -18,6 +18,7 @@ import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/connection_dialog.dart';
 import 'package:sim_racing_controller/features/drive/presentation/deck_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/pairing_page.dart';
+import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/settings_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
@@ -141,6 +142,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
   BeamLightMode? _beamMode;
+  bool _updateChecked = false;
 
   @override
   void initState() {
@@ -152,6 +154,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _subscribeTilt();
     _subscribeTelemetry();
     _subscribeMapCapture();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_checkForUpdates());
+    });
   }
 
   Future<void> _refreshBatteryLevel() async {
@@ -383,6 +388,54 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
     _applyRumbleAmplitude(
       rumble.large > rumble.small ? rumble.large : rumble.small,
+    );
+  }
+
+  Future<void> _checkForUpdates({bool manual = false}) async {
+    if (_updateChecked && !manual) return;
+    _updateChecked = true;
+    final info = await fetchLatestUpdate();
+    if (!mounted) return;
+    if (info == null) {
+      if (manual) {
+        _showUpdateSnack('No update information available right now.');
+      }
+      return;
+    }
+    if (!isUpdateAvailable(
+      info,
+      currentBuild: appBuildLabel,
+      currentVersion: currentAppVersion,
+    )) {
+      if (manual) {
+        _showUpdateSnack('ApexLink is up to date (v$currentAppVersion).');
+      }
+      return;
+    }
+    await showMotorsportDialog<void>(
+      context: context,
+      builder: (_) => _UpdateDialog(
+        info: info,
+        onDownload: () => _openExternalUrl(
+          info.androidApkUrl.isNotEmpty ? info.androidApkUrl : info.releaseUrl,
+        ),
+      ),
+    );
+  }
+
+  void _showUpdateSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openExternalUrl(String url) {
+    if (url.isEmpty) return;
+    unawaited(
+      _deviceChannel
+          .invokeMethod<void>('openUrl', url)
+          .catchError((Object _) {}),
     );
   }
 
@@ -1243,6 +1296,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         onConnect: _attemptConnect,
         onEnter: () => _setPairingVisible(false),
         onOpenSettings: _openSettingsSheet,
+        onCheckUpdates: () => unawaited(_checkForUpdates(manual: true)),
         profileHint: _mode == SteeringMode.gyro
             ? 'Gyro ${_settings.fullLockDegrees.round()}°'
             : '${_mode.label} HUD',
@@ -1734,6 +1788,87 @@ final class _BatteryGauge extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Update prompt card shown when the published manifest is newer than this
+/// build. Download opens the release asset in the browser for install.
+final class _UpdateDialog extends StatelessWidget {
+  const _UpdateDialog({required this.info, required this.onDownload});
+
+  final UpdateInfo info;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = info.version.isEmpty
+        ? 'A newer ApexLink build is ready'
+        : 'ApexLink v${info.version} is ready';
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: DrivePalette.pitSlate,
+          border: Border.all(color: DrivePalette.gunmetal),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const Text(
+              'UPDATE AVAILABLE',
+              style: TextStyle(
+                color: DrivePalette.accentAmber,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'Space Mono',
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                color: DrivePalette.pitWhite,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              info.build.isEmpty
+                  ? 'Download the update, then reinstall to apply it.'
+                  : 'Build ${info.build} — download the update, then reinstall to apply it.',
+              style: const TextStyle(
+                color: DrivePalette.slateMuted,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('LATER'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onDownload();
+                  },
+                  child: const Text('DOWNLOAD UPDATE'),
+                ),
+              ],
             ),
           ],
         ),
