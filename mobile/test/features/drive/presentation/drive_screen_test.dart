@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
+import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
@@ -394,12 +395,7 @@ void main() {
       );
       expect(toggle, findsOneWidget);
 
-      // Cycle null/off -> HIGH -> LOW -> OFF -> HIGH.
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(find.text('LIGHTS HIGH'), findsOneWidget);
-      expect(find.byIcon(Icons.light_mode), findsAtLeastNWidgets(2));
-
+      // Cycle null/off -> LOW -> HIGH -> OFF -> LOW (in-game order).
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.text('LIGHTS LOW'), findsOneWidget);
@@ -407,13 +403,44 @@ void main() {
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
+      expect(find.text('LIGHTS HIGH'), findsOneWidget);
+      expect(find.byIcon(Icons.light_mode), findsAtLeastNWidgets(2));
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
       expect(find.text('LIGHTS OFF'), findsOneWidget);
       expect(find.byIcon(Icons.flashlight_off), findsAtLeastNWidgets(2));
 
-      // Pressing footer lights key also advances synchronized cycle back to HIGH.
+      // Pressing footer lights key also advances synchronized cycle to LOW.
       await tester.tap(find.byIcon(Icons.flashlight_off).last);
       await tester.pumpAndSettle();
-      expect(find.text('LIGHTS HIGH'), findsOneWidget);
+      expect(find.text('LIGHTS LOW'), findsOneWidget);
     },
   );
+
+  testWidgets('dashboard beam pill pulses LS click to the game', (
+    tester,
+  ) async {
+    final buttons = <int>[];
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DriveScreen(
+          telemetry: DashboardTelemetry.demo(),
+          onButtonsChanged: buttons.add,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('dashboard-lights-toggle')),
+    );
+    await tester.pump();
+    expect(buttons, contains(XboxButton.leftThumb.bitMask));
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(buttons.last, 0);
+  });
 }

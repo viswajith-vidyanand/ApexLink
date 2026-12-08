@@ -81,6 +81,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   StreamSubscription<DashboardTelemetry>? _telemetrySubscription;
   StreamSubscription<({int large, int small})>? _rumbleSubscription;
   Timer? _rumbleWatchdog;
+  Timer? _beamPulseTimer;
   int _lastRumbleAmplitude = 0;
   StreamSubscription<MapCaptureFrame>? _mapCaptureSubscription;
   Timer? _mapCaptureExpiryTimer;
@@ -301,15 +302,36 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _cycleBeamMode() {
+  void _cycleBeamMode({bool emitToGame = true}) {
     _hapticSelection();
     setState(() {
       final current =
           _beamMode ??
           (_effectiveTelemetry().lights == true
-              ? BeamLightMode.high
+              ? BeamLightMode.low
               : BeamLightMode.off);
       _beamMode = current.next();
+    });
+    if (emitToGame) {
+      _pulseBeamButton();
+    }
+  }
+
+  int _currentDeckMask() => XboxButton.combineMasks(<XboxButton>[
+    for (final s in _settings.deckSlots)
+      if (_pressedDeckSlots.containsKey(s.id)) s.button,
+  ]);
+
+  /// Emits a short LS-click pulse so the game cycles its headlight state
+  /// when the dashboard beam pill is tapped (the footer Lights key already
+  /// holds LS while pressed, so it passes emitToGame: false).
+  void _pulseBeamButton() {
+    if (!_controlsEnabled) return;
+    _setDeckButtons(_currentDeckMask() | XboxButton.leftThumb.bitMask);
+    _beamPulseTimer?.cancel();
+    _beamPulseTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      _setDeckButtons(_currentDeckMask());
     });
   }
 
@@ -319,7 +341,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _hapticLight();
       if (slot.button == XboxButton.leftThumb &&
           slot.label.toUpperCase().contains('LIGHT')) {
-        _cycleBeamMode();
+        _cycleBeamMode(emitToGame: false);
       }
     }
     setState(() {
@@ -329,12 +351,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         _pressedDeckSlots.remove(slot.id);
       }
     });
-    _setDeckButtons(
-      XboxButton.combineMasks(<XboxButton>[
-        for (final s in _settings.deckSlots)
-          if (_pressedDeckSlots.containsKey(s.id)) s.button,
-      ]),
-    );
+    _setDeckButtons(_currentDeckMask());
   }
 
   void _saveSettings(DriveSettings updated) {
@@ -1049,6 +1066,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _rumbleWatchdog?.cancel();
     _rumbleSubscription?.cancel();
     _applyRumbleAmplitude(0);
+    _beamPulseTimer?.cancel();
     _neutralizeOutput();
     final session = _controlSession;
     if (session != null) {

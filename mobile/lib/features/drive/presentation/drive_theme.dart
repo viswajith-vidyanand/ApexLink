@@ -91,10 +91,11 @@ enum BeamLightMode {
   const BeamLightMode(this.label);
   final String label;
 
+  /// Cycle order matches the in-game headlight toggle: off -> dipped -> high.
   BeamLightMode next() => switch (this) {
-    BeamLightMode.high => BeamLightMode.low,
-    BeamLightMode.low => BeamLightMode.off,
-    BeamLightMode.off => BeamLightMode.high,
+    BeamLightMode.high => BeamLightMode.off,
+    BeamLightMode.low => BeamLightMode.high,
+    BeamLightMode.off => BeamLightMode.low,
   };
 }
 
