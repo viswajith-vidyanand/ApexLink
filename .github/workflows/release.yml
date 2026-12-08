@@ -97,7 +97,7 @@ jobs:
           dotnet publish bridge/src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj `
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:AppBuild=$env:GITHUB_SHA.Substring(0,7) -p:UpdateCheckToken=$env:UPDATE_CHECK_TOKEN `
+            -p:AppBuild=($env:GITHUB_SHA).Substring(0,7) -p:UpdateCheckToken=$env:UPDATE_CHECK_TOKEN `
             -o dist/windows-bridge
           dotnet publish bridge/src/SimRacingController.Bridge.Cli/SimRacingController.Bridge.Cli.csproj `
             -c Release -r win-x64 --self-contained true `
