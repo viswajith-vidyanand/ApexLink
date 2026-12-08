@@ -81,7 +81,7 @@ public sealed class DriveSessionRunnerTests
         Assert.True(gamepad.NeutralizeCount >= 1);
 
         Assert.Equal("live", liveDoc.RootElement.GetProperty("status").GetString());
-        Assert.Equal("4", liveDoc.RootElement.GetProperty("gear").GetString());
+        Assert.Equal("5", liveDoc.RootElement.GetProperty("gear").GetString());
         liveDoc.Dispose();
 
         Assert.True(MapCapturePacketV1.TryDecode(mapResult.Buffer, out var mapFrame, out _));

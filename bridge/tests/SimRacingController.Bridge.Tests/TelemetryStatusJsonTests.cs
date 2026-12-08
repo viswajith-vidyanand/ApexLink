@@ -20,7 +20,7 @@ public sealed class TelemetryStatusJsonTests
         Assert.Equal(123u, root.GetProperty("timestampMs").GetUInt32());
         Assert.Equal(6850, root.GetProperty("rpm").GetSingle());
         Assert.Equal(8000, root.GetProperty("maxRpm").GetSingle());
-        Assert.Equal("4", root.GetProperty("gear").GetString());
+        Assert.Equal("5", root.GetProperty("gear").GetString());
         Assert.Equal(186.2, root.GetProperty("speedKph").GetDouble(), precision: 1);
         Assert.Equal(10, root.GetProperty("positionX").GetSingle());
         Assert.Equal(20, root.GetProperty("positionZ").GetSingle());

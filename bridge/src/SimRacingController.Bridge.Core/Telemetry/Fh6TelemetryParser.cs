@@ -8,9 +8,10 @@ public static class Fh6TelemetryParser
     public const int PacketLength = 324;
 
     /// <summary>
-    /// Shortest accepted frame. The documented FH4/FH5 layout ends at byte
-    /// 322 (NormalizedAIBrakeDifference); some builds omit the trailing
-    /// reserved byte, so 323-byte frames carry every field read here.
+    /// Shortest accepted frame. FH6 sends the full 324-byte frame; the
+    /// documented FH4/FH5 layout ends at byte 322
+    /// (NormalizedAIBrakeDifference), so 323-byte frames (trailing reserved
+    /// byte omitted) also carry every field read here.
     /// </summary>
     public const int MinimumPacketLength = 323;
 
