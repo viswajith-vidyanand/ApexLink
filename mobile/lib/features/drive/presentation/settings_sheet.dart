@@ -64,6 +64,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   late bool _invertSteering = widget.current.invertSteering;
   late double _fullLockDegrees = widget.current.fullLockDegrees;
   late double _deadZoneDegrees = widget.current.deadZoneDegrees;
+  late bool _motionEnabled = widget.current.motionEnabled;
   late bool _hapticsEnabled = widget.current.hapticsEnabled;
   late bool _hapticGearShift = widget.current.hapticGearShift;
   late bool _exponentialThrottle = widget.current.exponentialThrottle;
@@ -130,6 +131,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     invertSteering: _invertSteering,
     fullLockDegrees: _fullLockDegrees,
     deadZoneDegrees: _deadZoneDegrees,
+    motionEnabled: _motionEnabled,
     hapticsEnabled: _hapticsEnabled,
     hapticGearShift: _hapticGearShift,
     exponentialThrottle: _exponentialThrottle,
@@ -1129,6 +1131,19 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                 label: 'Haptic Feedback',
                 value: _hapticsEnabled,
                 onChanged: (v) => setState(() => _hapticsEnabled = v),
+              ),
+              _switchRow(
+                key: const ValueKey<String>('motion-master-switch'),
+                label: 'UI Motion',
+                value: _motionEnabled,
+                onChanged: (v) {
+                  // Apply immediately so the change is visible without
+                  // saving; every motion widget reads this flag live.
+                  setState(() {
+                    _motionEnabled = v;
+                    DriveMotion.motionEnabled = v;
+                  });
+                },
               ),
               _switchRow(
                 label: 'Haptic Gear Shift',

@@ -228,6 +228,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (store == null) return;
     final loaded = await store.load();
     if (!mounted) return;
+    // Motion is app-owned: a saved opt-out applies globally, but an OS
+    // "remove animations" setting must never decide this for the user.
+    DriveMotion.motionEnabled = loaded.motionEnabled;
     setState(() {
       _settings = loaded;
       _nextSequence = loaded.nextSequence > 0 ? loaded.nextSequence + 60 : 0;
@@ -984,7 +987,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     try {
       // Mock shell-exit: current shell fades/scales to 0.97 over 240ms
       // before the Studio route takes over.
-      final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+      final reduced = DriveMotion.reducedMotion(context);
       if (!reduced) {
         setState(() => _shellExiting = true);
         await Future<void>.delayed(const Duration(milliseconds: 240));

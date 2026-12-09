@@ -60,7 +60,7 @@ class _WipeTransitionState extends State<WipeTransition>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -147,7 +147,7 @@ class _ScreenTransitionState extends State<ScreenTransition>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -223,7 +223,7 @@ class _StaggeredEnterState extends State<StaggeredEnter>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -285,7 +285,7 @@ class _AnimatedNumberState extends State<AnimatedNumber>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced || _previousValue == null) {
       final display = widget.formatter?.call(widget.value) ?? widget.value.toString();
       return Text(display, style: widget.style);
@@ -362,7 +362,7 @@ class _AnimatedTextCrossFadeState extends State<AnimatedTextCrossFade>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) {
       return Text(
         widget.text,
@@ -444,7 +444,7 @@ class _AnimatedIconPopState extends State<AnimatedIconPop>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) {
       return Icon(widget.icon, color: widget.color, size: widget.size);
     }
@@ -514,7 +514,7 @@ class _AnimatedValuePopState extends State<AnimatedValuePop>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -588,7 +588,7 @@ class _PressRippleState extends State<PressRipple> with TickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return Listener(
@@ -683,7 +683,7 @@ class _ChevronNudgeState extends State<ChevronNudge>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -746,7 +746,7 @@ class _TogglePopState extends State<TogglePop>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -818,7 +818,7 @@ class _RpmLedSweepState extends State<RpmLedSweep>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return Row(children: widget.children);
 
     return Row(
@@ -971,7 +971,7 @@ class _SpringSliderState extends State<SpringSlider>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     final activeColor = widget.activeColor ?? DrivePalette.throttleGreen;
     final inactiveColor = widget.inactiveColor ?? DrivePalette.gunmetal;
     final thumbColor = widget.thumbColor ?? DrivePalette.pitWhite;
@@ -989,14 +989,14 @@ class _SpringSliderState extends State<SpringSlider>
             onHorizontalDragUpdate: (d) => _onDragUpdate(d, constraints),
             onHorizontalDragEnd: _onDragEnd,
             onTapDown: (details) {
-              if (!reduced) {
-                final trackWidth = constraints.maxWidth;
-                final localPos = details.localPosition.dx;
-                final newValue = widget.min + (localPos / trackWidth) * (widget.max - widget.min);
-                setState(() => _dragValue = _snapValue(newValue.clamp(widget.min, widget.max)));
-                widget.onChanged(_dragValue);
-                if (widget.hapticsEnabled) services.HapticFeedback.selectionClick();
-              }
+              // Tapping is an input affordance, never motion: this must work
+              // even when motion is disabled.
+              final trackWidth = constraints.maxWidth;
+              final localPos = details.localPosition.dx;
+              final newValue = widget.min + (localPos / trackWidth) * (widget.max - widget.min);
+              setState(() => _dragValue = _snapValue(newValue.clamp(widget.min, widget.max)));
+              widget.onChanged(_dragValue);
+              if (widget.hapticsEnabled) services.HapticFeedback.selectionClick();
             },
             child: AnimatedBuilder(
               animation: _springController,
@@ -1130,7 +1130,7 @@ class _HudModeTransitionState extends State<HudModeTransition>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return widget.child;
 
     return AnimatedBuilder(
@@ -1223,7 +1223,7 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) {
       return Text(
         widget.gear ?? 'N/A',
@@ -1311,7 +1311,7 @@ class StaggeredEntrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     if (reduced) return Column(children: children);
 
     return Column(

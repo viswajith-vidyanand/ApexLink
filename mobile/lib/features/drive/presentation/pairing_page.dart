@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
@@ -77,6 +78,8 @@ class _PairingPageState extends State<PairingPage>
   String? _error;
   String? _connectedHost;
   List<DiscoveredHost> _hosts = const <DiscoveredHost>[];
+  bool _connectionSuccess = false;
+  bool _connectionFailure = false;
 
   @override
   void initState() {
@@ -91,7 +94,7 @@ class _PairingPageState extends State<PairingPage>
     super.didChangeDependencies();
     // Reduced motion removes the looping animations entirely (mock
     // prefers-reduced-motion block) instead of freezing them mid-value.
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+    if (DriveMotion.reducedMotion(context)) {
       _laser.stop();
       _laser.value = 0;
       _breathe.stop();
@@ -113,7 +116,7 @@ class _PairingPageState extends State<PairingPage>
   }
 
   void _syncLaser() {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     final active = _tab == 0 && !_busy && _connectedHost == null && !reduced;
     if (active) {
       if (!_laser.isAnimating) _laser.repeat(reverse: true);
@@ -131,6 +134,8 @@ class _PairingPageState extends State<PairingPage>
     setState(() {
       _busy = true;
       _error = null;
+      _connectionSuccess = false;
+      _connectionFailure = false;
     });
     _syncLaser();
     final ok = await widget.onConnect(settings);
@@ -141,6 +146,7 @@ class _PairingPageState extends State<PairingPage>
         _error =
             'Could not connect. Start ApexLink Bridge on the PC, keep both '
             'devices on the same private Wi-Fi, then try again.';
+        _connectionFailure = true;
       });
       _syncLaser();
       return;
@@ -148,9 +154,10 @@ class _PairingPageState extends State<PairingPage>
     setState(() {
       _busy = false;
       _connectedHost = settings.host;
+      _connectionSuccess = true;
     });
     _syncLaser();
-    _enterTimer = Timer(const Duration(milliseconds: 650), () {
+    _enterTimer = Timer(const Duration(milliseconds: 800), () {
       if (mounted) widget.onEnter?.call();
     });
   }
@@ -456,78 +463,162 @@ class _PairingPageState extends State<PairingPage>
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: DrivePalette.pitWhite,
-                    fontSize: landscapeShort ? 18 : 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
+                AnimatedSwitcher(
+                  duration: DriveMotion.duration(context, 300),
+                  switchInCurve: DriveMotion.springOut,
+                  switchOutCurve: DriveMotion.easeOut,
+                  transitionBuilder: (child, animation) {
+                    return ScaleTransition(
+                      scale: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    );
+                  },
+                  child: Text(
+                    title,
+                    key: ValueKey<String>(title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: DrivePalette.pitWhite,
+                      fontSize: landscapeShort ? 18 : 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  sub,
-                  maxLines: landscapeShort ? 1 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: DrivePalette.slateMuted,
-                    fontSize: 12,
-                    height: 1.35,
+                AnimatedSwitcher(
+                  duration: DriveMotion.duration(context, 250),
+                  switchInCurve: DriveMotion.easeOut,
+                  switchOutCurve: DriveMotion.easeOut,
+                  transitionBuilder: (child, animation) {
+                    return SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.1),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    );
+                  },
+                  child: Text(
+                    sub,
+                    key: ValueKey<String>(sub),
+                    maxLines: landscapeShort ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: DrivePalette.slateMuted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          AnimatedContainer(
-            duration: DriveMotion.duration(context, 200),
-            curve: DriveMotion.easeOut,
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: connected
-                  ? DrivePalette.throttleContainer
-                  : DrivePalette.pitSlate,
-              border: Border.all(
-                color: connected
-                    ? DrivePalette.throttleGreen
-                    : DrivePalette.gunmetal,
-              ),
-              boxShadow: connected
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        color: DrivePalette.throttleGreen.withValues(
-                          alpha: 0.25,
-                        ),
-                        blurRadius: 12,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: connected
-                ? RpmLedSweep(
-                    children: [
-                      ElasticMorphIcon(
-                        icon: Icons.check_circle,
-                        morphKey: true,
-                        color: DrivePalette.onThrottleContainer,
-                        size: 22,
-                      ),
-                    ],
-                  )
-                : ElasticMorphIcon(
-                    icon: Icons.qr_code_scanner,
-                    morphKey: false,
-                    color: DrivePalette.slateMuted,
-                    size: 22,
+          Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              AnimatedContainer(
+                duration: DriveMotion.duration(context, 300),
+                curve: DriveMotion.springOut,
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: connected
+                      ? DrivePalette.throttleContainer
+                      : _busy
+                          ? DrivePalette.amberContainer
+                          : DrivePalette.pitSlate,
+                  border: Border.all(
+                    color: connected
+                        ? DrivePalette.throttleGreen
+                        : _busy
+                            ? DrivePalette.accentAmber
+                            : DrivePalette.gunmetal,
                   ),
+                  boxShadow: connected
+                      ? <BoxShadow>[
+                          BoxShadow(
+                            color: DrivePalette.throttleGreen.withValues(
+                              alpha: 0.35,
+                            ),
+                            blurRadius: 16,
+                            spreadRadius: 2,
+                          ),
+                        ]
+                      : _busy
+                          ? <BoxShadow>[
+                              BoxShadow(
+                                color: DrivePalette.accentAmber.withValues(
+                                  alpha: 0.25,
+                                ),
+                                blurRadius: 12,
+                              ),
+                            ]
+                          : null,
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: DriveMotion.duration(context, 300),
+                switchInCurve: DriveMotion.elasticOut,
+                switchOutCurve: DriveMotion.easeIn,
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: Tween<double>(begin: 0.4, end: 1.0).animate(animation),
+                    child: RotationTransition(
+                      turns: Tween<double>(begin: -0.125, end: 0.0).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                  );
+                },
+                child: connected
+                    ? RpmLedSweep(
+                        key: const ValueKey<String>('connected-icon'),
+                        children: [
+                          ElasticMorphIcon(
+                            icon: Icons.check_circle,
+                            morphKey: true,
+                            color: DrivePalette.onThrottleContainer,
+                            size: 22,
+                          ),
+                        ],
+                      )
+                    : _busy
+                        ? ElasticMorphIcon(
+                            key: const ValueKey<String>('connecting-icon'),
+                            icon: Icons.sync,
+                            morphKey: 'connecting',
+                            color: DrivePalette.accentAmber,
+                            size: 22,
+                          )
+                        : ElasticMorphIcon(
+                            key: const ValueKey<String>('qr-icon'),
+                            icon: Icons.qr_code_scanner,
+                            morphKey: false,
+                            color: DrivePalette.slateMuted,
+                            size: 22,
+                          ),
+              ),
+              if (_connectionSuccess)
+                _SuccessPopOverlay(
+                  color: DrivePalette.throttleGreen,
+                  onComplete: () {
+                    if (mounted) setState(() => _connectionSuccess = false);
+                  },
+                ),
+              if (_connectionFailure)
+                _FailureShakeOverlay(
+                  color: DrivePalette.brakeRedBright,
+                  onComplete: () {
+                    if (mounted) setState(() => _connectionFailure = false);
+                  },
+                ),
+            ],
           ),
         ],
-      ),
+      );
     );
   }
 
@@ -649,7 +740,7 @@ class _PairingPageState extends State<PairingPage>
               AnimatedBuilder(
                 animation: _breathe,
                 builder: (context, child) {
-                  if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+                  if (DriveMotion.reducedMotion(context)) {
                     return child!;
                   }
                   final t = Curves.easeInOut.transform(_breathe.value);
@@ -711,7 +802,7 @@ class _PairingPageState extends State<PairingPage>
               AnimatedBuilder(
                 animation: _laser,
                 builder: (context, _) {
-                  if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+                  if (DriveMotion.reducedMotion(context)) {
                     return const SizedBox.shrink();
                   }
                   final t = Curves.easeInOut.transform(_laser.value);
@@ -853,7 +944,7 @@ class _PairingPageState extends State<PairingPage>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Center(
-              child: MediaQuery.maybeDisableAnimationsOf(context) == true
+              child: DriveMotion.reducedMotion(context)
                   ? const Text(
                       'Scanning LAN…',
                       style: TextStyle(
@@ -1362,6 +1453,141 @@ class _SupportDialogState extends State<_SupportDialog> {
   }
 }
 
+/// Success pop overlay that appears over the hero icon on successful connection.
+final class _SuccessPopOverlay extends StatefulWidget {
+  const _SuccessPopOverlay({required this.color, required this.onComplete});
+  final Color color;
+  final VoidCallback onComplete;
+
+  @override
+  State<_SuccessPopOverlay> createState() => _SuccessPopOverlayState();
+}
+
+class _SuccessPopOverlayState extends State<_SuccessPopOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        widget.onComplete();
+      }
+    });
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        final scale = 1.0 + 0.8 * t;
+        final opacity = 1.0 - t;
+        return Transform.scale(
+          scale: scale,
+          child: Opacity(
+            opacity: opacity,
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: widget.color, width: 3),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: 0.5 * opacity),
+                    blurRadius: 20 * t,
+                    spreadRadius: 4 * t,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Failure shake overlay that appears over the hero icon on connection failure.
+final class _FailureShakeOverlay extends StatefulWidget {
+  const _FailureShakeOverlay({required this.color, required this.onComplete});
+  final Color color;
+  final VoidCallback onComplete;
+
+  @override
+  State<_FailureShakeOverlay> createState() => _FailureShakeOverlayState();
+}
+
+class _FailureShakeOverlayState extends State<_FailureShakeOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        widget.onComplete();
+      }
+    });
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        // Shake: 3 oscillations
+        final shake = 12 * math.sin(t * math.pi * 6) * (1 - t);
+        final opacity = 1.0 - t;
+        return Transform.translate(
+          offset: Offset(shake, 0),
+          child: Opacity(
+            opacity: opacity,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: widget.color, width: 3),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: 0.5 * opacity),
+                    blurRadius: 16 * opacity,
+                    spreadRadius: 2 * opacity,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Pairing action button: solid throttle-green by default, red primary
 /// for Launch, dark secondary for panel actions. Custom-drawn so it
 /// renders identically under any Material theme.
@@ -1400,7 +1626,7 @@ final class _PairingButton extends StatelessWidget {
         : secondary
         ? DrivePalette.pitWhite
         : DrivePalette.onThrottle;
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     return Semantics(
       button: true,
       enabled: enabled,

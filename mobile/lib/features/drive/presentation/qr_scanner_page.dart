@@ -83,7 +83,7 @@ class _QrScannerPageState extends State<QrScannerPage>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final reduced = DriveMotion.reducedMotion(context);
     final bracketColor = _detected
         ? DrivePalette.throttleBright
         : DrivePalette.brakeRedBright;

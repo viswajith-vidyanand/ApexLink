@@ -281,9 +281,10 @@ final class DashboardPanel extends StatelessWidget {
                                 Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: <Widget>[
-                                    _AnimatedGearReadout(
+                                    AnimatedGearIndicator(
                                       gear: telemetry.gear,
                                       shiftActive: shiftState == true,
+                                      fontSize: 64,
                                     ),
                                     const SizedBox(height: 3),
                                     AnimatedContainer(
@@ -1043,132 +1044,6 @@ final class _Indicator extends StatelessWidget {
   }
 }
 
-/// Animates gear shifts vertically along the shift direction (upshift rolls in
-/// from below; downshift rolls in from above) so gear changes read visually.
-final class _AnimatedGearReadout extends StatefulWidget {
-  const _AnimatedGearReadout({required this.gear, required this.shiftActive});
-
-  final String? gear;
-  final bool shiftActive;
-
-  @override
-  State<_AnimatedGearReadout> createState() => _AnimatedGearReadoutState();
-}
-
-class _AnimatedGearReadoutState extends State<_AnimatedGearReadout>
-    with SingleTickerProviderStateMixin {
-  // Mock drum-roll: outgoing gear rolls out over 110ms ease-in, then the
-  // incoming gear settles in over 240ms springOut (opacity 200ms).
-  static const int _outMs = 110;
-  static const int _inMs = 240;
-  static const int _totalMs = _outMs + _inMs;
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: _totalMs),
-    value: 1,
-  );
-  int _direction = 1;
-  String? _outgoingGear;
-  String? _incomingGear;
-
-  static int _gearRank(String? gear) {
-    if (gear == null || gear.isEmpty) return 0;
-    final upper = gear.trim().toUpperCase();
-    if (upper == 'R') return -1;
-    if (upper == 'N') return 0;
-    return int.tryParse(upper) ?? 0;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _outgoingGear = widget.gear;
-    _incomingGear = widget.gear;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(_AnimatedGearReadout oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.gear != widget.gear) {
-      final oldRank = _gearRank(oldWidget.gear);
-      final newRank = _gearRank(widget.gear);
-      _direction = newRank >= oldRank ? 1 : -1;
-      _outgoingGear = _incomingGear;
-      _incomingGear = widget.gear;
-      final duration = DriveMotion.duration(context, _totalMs);
-      _controller.duration = duration;
-      if (duration == Duration.zero) {
-        _controller.value = 1;
-      } else {
-        _controller.forward(from: 0);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          final elapsed = _controller.value * _totalMs;
-          final outgoing = elapsed < _outMs;
-          final shown = outgoing ? _outgoingGear : _incomingGear;
-          final known = shown != null;
-          var dy = 0.0;
-          var scale = 1.0;
-          var opacity = 1.0;
-          if (_controller.value < 1) {
-            if (outgoing) {
-              final p = Curves.easeInCubic.transform(elapsed / _outMs);
-              dy = _direction >= 0 ? -22 * p : 22 * p;
-              scale = 1 - 0.15 * p;
-              opacity = 1 - p;
-            } else {
-              final inElapsed = elapsed - _outMs;
-              final p = DriveMotion.springOut.transform(inElapsed / _inMs);
-              dy = _direction >= 0 ? 22 * (1 - p) : -22 * (1 - p);
-              scale = 0.85 + 0.15 * p;
-              opacity = Curves.easeOutCubic.transform(
-                (inElapsed / 200).clamp(0.0, 1.0),
-              );
-            }
-          }
-          return Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: scale,
-              child: Opacity(
-                opacity: opacity.clamp(0.0, 1.0),
-                child: Text(
-                  shown ?? 'N/A',
-                  key: ValueKey<String>('gear-${shown ?? 'none'}'),
-                  style: TextStyle(
-                    color: !known
-                        ? DrivePalette.slateMuted
-                        : widget.shiftActive
-                        ? DrivePalette.onBrakeContainer
-                        : DrivePalette.brakeRedBright,
-                    fontSize: known ? 64 : 28,
-                    height: 0.9,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
 
 final class _MiniMapLayer extends StatelessWidget {
   const _MiniMapLayer({required this.state});

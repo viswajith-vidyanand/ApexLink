@@ -73,8 +73,20 @@ abstract final class DriveMotion {
   static const Curve surfaceExit = Cubic(0.3, 0.0, 1.0, 1.0);
   static const Curve pageExit = Cubic(0.4, 0.0, 1.0, 1.0);
 
+  /// App-owned master switch for the motion system.
+  ///
+  /// Motion here is core product feedback (slider springs, tab morphs, HUD
+  /// gear pops), not decoration, so an OS-level "remove animations" /
+  /// "reduce motion" setting must never silently collapse every transition
+  /// into a no-op. Motion stays ON by default; the user can opt out through
+  /// Settings -> Motion rather than having a device setting decide for them.
+  static bool motionEnabled = true;
+
+  /// True when the motion system should render static end-states.
+  static bool reducedMotion(BuildContext context) => !motionEnabled;
+
   static Duration duration(BuildContext context, int milliseconds) {
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+    if (reducedMotion(context)) {
       return Duration.zero;
     }
     return Duration(milliseconds: milliseconds);
@@ -153,7 +165,7 @@ PageRoute<T> buildFluidPageRoute<T>(
   required WidgetBuilder builder,
   Alignment expandFrom = Alignment.center,
 }) {
-  final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
+  final reducedMotion = DriveMotion.reducedMotion(context);
   return PageRouteBuilder<T>(
     opaque: false,
     barrierColor: const Color(0xB8000000),
@@ -508,7 +520,7 @@ Future<T?> showMotorsportDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
-  final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
+  final reducedMotion = DriveMotion.reducedMotion(context);
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
