@@ -212,11 +212,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -248,11 +248,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -341,11 +341,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -377,11 +377,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -470,11 +470,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" From="0" To="10" Duration="0:0:0.48">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -506,11 +506,11 @@
                                                     <CubicEase EasingMode="EaseOut"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
-                                                <DoubleAnimation.EasingFunction>
+                                            <ThicknessAnimation Storyboard.TargetName="RippleRing" Storyboard.TargetProperty="BorderThickness" To="0" Duration="0:0:0.1">
+                                                <ThicknessAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
+                                                </ThicknessAnimation.EasingFunction>
+                                            </ThicknessAnimation>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
