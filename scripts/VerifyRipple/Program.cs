@@ -49,19 +49,16 @@ internal static class Program
             return 2;
         }
 
-        // Host the real MainWindow: load App.xaml resources first (the brushes the
-        // button styles resolve through {StaticResource}), then the window
-        // itself. Both live in the Desktop assembly, so resolve them against
-        // that assembly explicitly rather than the entry assembly.
-        var app = new Application();
+        // Host the real MainWindow. Every brush the button styles reference
+        // ({StaticResource Route}, Elevated, ...) is declared in
+        // MainWindow.xaml's own Window.Resources, so no App.xaml is needed.
+        // Resolve the page from the Desktop assembly explicitly, since
+        // Application.LoadComponent otherwise only searches the entry
+        // assembly (this harness).
         var desktopAssembly = typeof(
             SimRacingController.Bridge.Desktop.MainWindow).Assembly;
-        var resourceAssemblyUri = packUri(desktopAssembly, "app.xaml");
-        app.Resources = (ResourceDictionary)Application.LoadComponent(
-            resourceAssemblyUri);
-
         var window = (Window)Application.LoadComponent(
-            packUri(desktopAssembly, "mainwindow.xaml"));
+            componentUri(desktopAssembly, "MainWindow.xaml"));
 
         var styles = window.Resources
             .OfType<Style>()
@@ -105,12 +102,11 @@ internal static class Program
     }
 
     /// <summary>
-    /// Absolute pack URI that points into a specific assembly, since
-    /// Application.LoadComponent otherwise only searches the entry assembly.
+    /// Relative cross-assembly resource URI ('/Asm;component/Page.xaml'),
+    /// which is the form Application.LoadComponent accepts.
     /// </summary>
-    private static Uri packUri(Assembly assembly, string relative) =>
-        new Uri($"pack://application:,,,/{assembly.GetName().Name};component/{relative}",
-            UriKind.Absolute);
+    private static Uri componentUri(Assembly assembly, string relative) =>
+        new Uri($"/{assembly.GetName().Name};component/{relative}", UriKind.Relative);
 
     private static void ApplyTemplateAndForceMeasure(FrameworkElement e)
     {
