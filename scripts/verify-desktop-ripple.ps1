@@ -25,10 +25,14 @@ $h = $rect.B - $rect.T
 # Walk a coarse grid over the client area. Every styled RectButton /
 # PrimaryActionButton sits somewhere in this space; mouse-over + press is the
 # path that ran the IsPressed trigger and previously threw.
+# The top 56px is the window chrome (custom minimise/maximise/close), so
+# start below it or the sweep closes the app instead of testing it.
+$top = $rect.T + 60
+$usable = $rect.B - $top
 $cols = 8
-$rows = 10
+$rows = 9
 $stepX = [int]($w / $cols)
-$stepY = [int]($h / $rows)
+$stepY = [int]($usable / $rows)
 
 for ($r = 1; $r -lt $rows; $r++) {
   for ($c = 1; $c -lt $cols; $c++) {
