@@ -208,7 +208,7 @@ final class DashboardPanel extends StatelessWidget {
                                       const SizedBox(width: 8),
                                     ],
                                     AnimatedNumber(
-                                      value: hasRpm ? rpm! : 0.0,
+                                      value: hasRpm ? rpm : 0.0,
                                       formatter: (v) => v == 0 ? '—' : '${_formatNumber(v)} RPM',
                                       style: const TextStyle(
                                         color: DrivePalette.pitWhite,
@@ -341,7 +341,7 @@ final class DashboardPanel extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: <Widget>[
                                     AnimatedNumber(
-                                      value: hasSpeed ? speed! : 0.0,
+                                      value: hasSpeed ? speed : 0.0,
                                       formatter: (v) => v == 0 ? 'N/A' : v.round().toString(),
                                       style: TextStyle(
                                         color: hasSpeed ? DrivePalette.pitWhite : DrivePalette.slateMuted,
