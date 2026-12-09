@@ -51,15 +51,17 @@ internal static class Program
 
         // Host the real MainWindow: load App.xaml resources first (the brushes the
         // button styles resolve through {StaticResource}), then the window
-        // itself from its compiled pack:// URI so x:Class, event handlers and
-        // Assets/app.ico all resolve as in the shipped app.
+        // itself. Both live in the Desktop assembly, so resolve them against
+        // that assembly explicitly rather than the entry assembly.
         var app = new Application();
-        var appResources = (ResourceDictionary)Application.LoadComponent(
-            new Uri("pack://application:,,,/App.xaml", UriKind.Absolute));
-        app.Resources = appResources;
+        var desktopAssembly = typeof(
+            SimRacingController.Bridge.Desktop.MainWindow).Assembly;
+        var resourceAssemblyUri = packUri(desktopAssembly, "app.xaml");
+        app.Resources = (ResourceDictionary)Application.LoadComponent(
+            resourceAssemblyUri);
 
         var window = (Window)Application.LoadComponent(
-            new Uri("pack://application:,,,/MainWindow.xaml", UriKind.Absolute));
+            packUri(desktopAssembly, "mainwindow.xaml"));
 
         var styles = window.Resources
             .OfType<Style>()
@@ -101,6 +103,14 @@ internal static class Program
 
         return 1;
     }
+
+    /// <summary>
+    /// Absolute pack URI that points into a specific assembly, since
+    /// Application.LoadComponent otherwise only searches the entry assembly.
+    /// </summary>
+    private static Uri packUri(Assembly assembly, string relative) =>
+        new Uri($"pack://application:,,,/{assembly.GetName().Name};component/{relative}",
+            UriKind.Absolute);
 
     private static void ApplyTemplateAndForceMeasure(FrameworkElement e)
     {
