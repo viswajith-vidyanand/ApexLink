@@ -8,4 +8,10 @@
     <AssemblyName>VerifyRipple</AssemblyName>
     <RootNamespace>VerifyRipple</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Referenced so the compiled MainWindow type (and its x:Class, event
+         handlers, pack:// resources) resolve exactly as in the shipped app. -->
+    <ProjectReference Include="..\..\bridge\src\SimRacingController.Bridge.Desktop\SimRacingController.Bridge.Desktop.csproj" />
+  </ItemGroup>
 </Project>

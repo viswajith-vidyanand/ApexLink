@@ -49,10 +49,17 @@ internal static class Program
             return 2;
         }
 
-        // Static resource references (Route, Elevated, Asphalt...) only resolve
-        // inside the window's own resource scope, so host the window itself.
-        var source = File.ReadAllText(xamlPath);
-        var window = (Window)XamlReader.Parse(source);
+        // Host the real MainWindow: load App.xaml resources first (the brushes the
+        // button styles resolve through {StaticResource}), then the window
+        // itself from its compiled pack:// URI so x:Class, event handlers and
+        // Assets/app.ico all resolve as in the shipped app.
+        var app = new Application();
+        var appResources = (ResourceDictionary)Application.LoadComponent(
+            new Uri("pack://application:,,,/App.xaml", UriKind.Absolute));
+        app.Resources = appResources;
+
+        var window = (Window)Application.LoadComponent(
+            new Uri("pack://application:,,,/MainWindow.xaml", UriKind.Absolute));
 
         var styles = window.Resources
             .OfType<Style>()
