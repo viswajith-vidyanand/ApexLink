@@ -429,20 +429,24 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  _segmented(
-                    labels: const <String>['Wheel', 'Gyro', 'Buttons'],
-                    selected: _hudMode.index,
-                    width: 216,
-                    height: 32,
-                    onSelected: (i) {
-                      final before = _currentItems;
-                      setState(() {
-                        _hudMode = SteeringMode.values[i];
-                        final items = _currentItems;
-                        _captureGhosts(before, items);
-                        _selectedId = items.isEmpty ? null : items.first.id;
-                      });
-                    },
+                  HudModeTransition(
+                    tag: 'steering-mode-tabs',
+                    duration: const Duration(milliseconds: 280),
+                    child: _segmented(
+                      labels: const <String>['Wheel', 'Gyro', 'Buttons'],
+                      selected: _hudMode.index,
+                      width: 216,
+                      height: 32,
+                      onSelected: (i) {
+                        final before = _currentItems;
+                        setState(() {
+                          _hudMode = SteeringMode.values[i];
+                          final items = _currentItems;
+                          _captureGhosts(before, items);
+                          _selectedId = items.isEmpty ? null : items.first.id;
+                        });
+                      },
+                    ),
                   ),
                   const Spacer(),
                   Flexible(
@@ -1308,19 +1312,21 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
             ),
           ],
         ),
-        AnimatedScale(
-          scale: _sliderActive ? 1.03 : 1.0,
-          duration: DriveMotion.duration(context, 120),
-          curve: DriveMotion.springOut,
-          child: Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
-            onChangeStart: (_) => setState(() => _sliderActive = true),
-            onChangeEnd: (_) => setState(() => _sliderActive = false),
-          ),
+        const SizedBox(height: 4),
+        SpringSlider(
+          value: value,
+          onChanged: onChanged,
+          min: min,
+          max: max,
+          divisions: divisions,
+          activeColor: DrivePalette.throttleGreen,
+          inactiveColor: DrivePalette.gunmetal,
+          thumbColor: DrivePalette.pitWhite,
+          trackHeight: 4,
+          thumbRadius: 12,
+          hapticsEnabled: _hapticsEnabled,
+          onDragStart: () => setState(() => _sliderActive = true),
+          onDragEnd: () => setState(() => _sliderActive = false),
         ),
       ],
     );
@@ -1334,6 +1340,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     required double max,
     required ValueChanged<double>? onChanged,
   }) {
+    final divisions = (max - min).round();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1360,21 +1367,21 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
             ),
           ],
         ),
-        AnimatedScale(
-          scale: _sliderActive ? 1.03 : 1.0,
-          duration: DriveMotion.duration(context, 120),
-          curve: DriveMotion.springOut,
-          child: Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: (max - min).round(),
-            onChanged: onChanged,
-            onChangeStart: onChanged == null
-                ? null
-                : (_) => setState(() => _sliderActive = true),
-            onChangeEnd: (_) => setState(() => _sliderActive = false),
-          ),
+        const SizedBox(height: 4),
+        SpringSlider(
+          value: value,
+          onChanged: onChanged ?? (_) {},
+          min: min,
+          max: max,
+          divisions: divisions,
+          activeColor: DrivePalette.throttleGreen,
+          inactiveColor: DrivePalette.gunmetal,
+          thumbColor: DrivePalette.pitWhite,
+          trackHeight: 4,
+          thumbRadius: 12,
+          hapticsEnabled: _hapticsEnabled,
+          onDragStart: onChanged != null ? () => setState(() => _sliderActive = true) : null,
+          onDragEnd: onChanged != null ? () => setState(() => _sliderActive = false) : null,
         ),
       ],
     );
