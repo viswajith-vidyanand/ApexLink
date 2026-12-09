@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 
@@ -848,6 +849,543 @@ class _RpmLedSweepState extends State<RpmLedSweep>
           },
         );
       }),
+    );
+  }
+}
+
+/// Spring-based animated slider for HUD elements.
+/// Provides fluid, springy value changes with haptic feedback on interaction.
+class SpringSlider extends StatefulWidget {
+  const SpringSlider({
+    required this.value,
+    required this.onChanged,
+    this.min = 0.0,
+    this.max = 1.0,
+    this.divisions,
+    this.activeColor,
+    this.inactiveColor,
+    this.thumbColor,
+    this.trackHeight = 4,
+    this.thumbRadius = 12,
+    this.springDuration = const Duration(milliseconds: 350),
+    this.onDragStart,
+    this.onDragEnd,
+    this.hapticsEnabled = true,
+    super.key,
+  });
+
+  final double value;
+  final ValueChanged<double> onChanged;
+  final double min;
+  final double max;
+  final int? divisions;
+  final Color? activeColor;
+  final Color? inactiveColor;
+  final Color? thumbColor;
+  final double trackHeight;
+  final double thumbRadius;
+  final Duration springDuration;
+  final VoidCallback? onDragStart;
+  final VoidCallback? onDragEnd;
+  final bool hapticsEnabled;
+
+  @override
+  State<SpringSlider> createState() => _SpringSliderState();
+}
+
+class _SpringSliderState extends State<SpringSlider>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _springController = AnimationController(
+    vsync: this,
+    duration: widget.springDuration,
+  );
+  late final CurvedAnimation _springCurve;
+  double _dragValue = 0;
+  bool _isDragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dragValue = widget.value;
+    _springCurve = CurvedAnimation(
+      parent: _springController,
+      curve: DriveMotion.springOut,
+    );
+  }
+
+  @override
+  void didUpdateWidget(SpringSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isDragging && widget.value != oldWidget.value) {
+      _dragValue = widget.value;
+      _springController.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _springController.dispose();
+    super.dispose();
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    _isDragging = true;
+    widget.onDragStart?.call();
+    if (widget.hapticsEnabled) {
+      services.HapticFeedback.selectionClick();
+    }
+    _springController.forward(from: 0);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, BoxConstraints constraints) {
+    final trackWidth = constraints.maxWidth;
+    final delta = details.primaryDelta ?? 0;
+    final valueChange = (delta / trackWidth) * (widget.max - widget.min);
+    setState(() {
+      _dragValue = (_dragValue + valueChange).clamp(widget.min, widget.max);
+    });
+    widget.onChanged(_dragValue);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    _isDragging = false;
+    widget.onDragEnd?.call();
+    if (widget.hapticsEnabled) {
+      services.HapticFeedback.lightImpact();
+    }
+    // Spring back to snapped value
+    _springController.forward(from: 0);
+  }
+
+  double _snapValue(double value) {
+    if (widget.divisions != null && widget.divisions! > 0) {
+      final step = (widget.max - widget.min) / widget.divisions!;
+      return ((value - widget.min) / step).round() * step + widget.min;
+    }
+    return value;
+  }
+
+  double _lerpDouble(double a, double b, double t) => a + (b - a) * t;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    final activeColor = widget.activeColor ?? DrivePalette.throttleGreen;
+    final inactiveColor = widget.inactiveColor ?? DrivePalette.gunmetal;
+    final thumbColor = widget.thumbColor ?? DrivePalette.pitWhite;
+
+    return Semantics(
+      slider: true,
+      value: '${(_dragValue * 100).round()}%',
+      increasedValue: '${((_dragValue + 0.1).clamp(widget.min, widget.max) * 100).round()}%',
+      decreasedValue: '${((_dragValue - 0.1).clamp(widget.min, widget.max) * 100).round()}%',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (d) => _onDragStart(d),
+            onHorizontalDragUpdate: (d) => _onDragUpdate(d, constraints),
+            onHorizontalDragEnd: _onDragEnd,
+            onTapDown: (details) {
+              if (!reduced) {
+                final trackWidth = constraints.maxWidth;
+                final localPos = details.localPosition.dx;
+                final newValue = widget.min + (localPos / trackWidth) * (widget.max - widget.min);
+                setState(() => _dragValue = _snapValue(newValue.clamp(widget.min, widget.max)));
+                widget.onChanged(_dragValue);
+                if (widget.hapticsEnabled) services.HapticFeedback.selectionClick();
+              }
+            },
+            child: AnimatedBuilder(
+              animation: _springController,
+              builder: (context, _) {
+                final springProgress = reduced ? 1.0 : _springCurve.value;
+                final displayValue = _isDragging
+                    ? _dragValue
+                    : _lerpDouble(_dragValue, _snapValue(_dragValue), springProgress);
+
+                final thumbPos = ((displayValue - widget.min) / (widget.max - widget.min)).clamp(0.0, 1.0);
+
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    // Track
+                    Container(
+                      height: widget.trackHeight,
+                      decoration: BoxDecoration(
+                        color: inactiveColor.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(widget.trackHeight / 2),
+                      ),
+                    ),
+                    // Active track
+                    AnimatedContainer(
+                      duration: reduced ? Duration.zero : const Duration(milliseconds: 120),
+                      curve: Curves.easeOut,
+                      width: constraints.maxWidth * thumbPos,
+                      height: widget.trackHeight,
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(widget.trackHeight / 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: activeColor.withValues(alpha: 0.4),
+                            blurRadius: 6,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Thumb
+                    Transform.translate(
+                      offset: Offset(
+                        constraints.maxWidth * thumbPos - widget.thumbRadius,
+                        -widget.thumbRadius + widget.trackHeight / 2,
+                      ),
+                      child: AnimatedScale(
+                        scale: _isDragging ? 1.25 : 1.0,
+                        duration: const Duration(milliseconds: 150),
+                        curve: DriveMotion.springOut,
+                        child: Container(
+                          width: widget.thumbRadius * 2,
+                          height: widget.thumbRadius * 2,
+                          decoration: BoxDecoration(
+                            color: thumbColor,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                              if (_isDragging)
+                                BoxShadow(
+                                  color: activeColor.withValues(alpha: 0.5),
+                                  blurRadius: 12,
+                                  spreadRadius: 2,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Fluid shared-element transition for HUD mode switching.
+/// Wraps content with a hero-like tag for seamless morphing between layouts.
+class HudModeTransition extends StatefulWidget {
+  const HudModeTransition({
+    required this.tag,
+    required this.child,
+    this.duration = const Duration(milliseconds: 420),
+    this.curve = DriveMotion.springOut,
+    super.key,
+  });
+
+  final String tag;
+  final Widget child;
+  final Duration duration;
+  final Curve curve;
+
+  @override
+  State<HudModeTransition> createState() => _HudModeTransitionState();
+}
+
+class _HudModeTransitionState extends State<HudModeTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(HudModeTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tag != oldWidget.tag) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    if (reduced) return widget.child;
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = widget.curve.transform(_controller.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(
+            scale: 0.92 + 0.08 * t,
+            child: widget.child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Animated gear indicator with drum-roll effect.
+class AnimatedGearIndicator extends StatefulWidget {
+  const AnimatedGearIndicator({
+    required this.gear,
+    this.shiftActive = false,
+    this.fontSize = 64,
+    super.key,
+  });
+
+  final String? gear;
+  final bool shiftActive;
+  final double fontSize;
+
+  @override
+  State<AnimatedGearIndicator> createState() => _AnimatedGearIndicatorState();
+}
+
+class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
+    with SingleTickerProviderStateMixin {
+  static const int _outMs = 110;
+  static const int _inMs = 240;
+  static const int _totalMs = _outMs + _inMs;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _totalMs),
+    value: 1,
+  );
+  int _direction = 1;
+  String? _outgoingGear;
+  String? _incomingGear;
+
+  @override
+  void initState() {
+    super.initState();
+    _outgoingGear = widget.gear;
+    _incomingGear = widget.gear;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(AnimatedGearIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.gear != widget.gear) {
+      final oldRank = _gearRank(oldWidget.gear);
+      final newRank = _gearRank(widget.gear);
+      _direction = newRank >= oldRank ? 1 : -1;
+      _outgoingGear = _incomingGear;
+      _incomingGear = widget.gear;
+      final duration = DriveMotion.duration(context, _totalMs);
+      _controller.duration = duration;
+      if (duration == Duration.zero) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+    }
+  }
+
+  static int _gearRank(String? gear) {
+    if (gear == null || gear.isEmpty) return 0;
+    final upper = gear.trim().toUpperCase();
+    if (upper == 'R') return -1;
+    if (upper == 'N') return 0;
+    return int.tryParse(upper) ?? 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    if (reduced) {
+      return Text(
+        widget.gear ?? 'N/A',
+        style: TextStyle(
+          color: widget.shiftActive ? DrivePalette.onBrakeContainer : DrivePalette.brakeRedBright,
+          fontSize: widget.fontSize,
+          height: 0.9,
+          fontWeight: FontWeight.w900,
+        ),
+      );
+    }
+
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final elapsed = _controller.value * _totalMs;
+          final outgoing = elapsed < _outMs;
+          final shown = outgoing ? _outgoingGear : _incomingGear;
+          final known = shown != null;
+          var dy = 0.0;
+          var scale = 1.0;
+          var opacity = 1.0;
+          if (_controller.value < 1) {
+            if (outgoing) {
+              final p = Curves.easeInCubic.transform(elapsed / _outMs);
+              dy = _direction >= 0 ? -22 * p : 22 * p;
+              scale = 1 - 0.15 * p;
+              opacity = 1 - p;
+            } else {
+              final inElapsed = elapsed - _outMs;
+              final p = DriveMotion.springOut.transform(inElapsed / _inMs);
+              dy = _direction >= 0 ? 22 * (1 - p) : -22 * (1 - p);
+              scale = 0.85 + 0.15 * p;
+              opacity = Curves.easeOutCubic.transform((inElapsed / 200).clamp(0.0, 1.0));
+            }
+          }
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(
+              scale: scale,
+              child: Opacity(
+                opacity: opacity.clamp(0.0, 1.0),
+                child: Text(
+                  shown ?? 'N/A',
+                  key: ValueKey<String>('gear-${shown ?? 'none'}'),
+                  style: TextStyle(
+                    color: !known
+                        ? DrivePalette.slateMuted
+                        : widget.shiftActive
+                            ? DrivePalette.onBrakeContainer
+                            : DrivePalette.brakeRedBright,
+                    fontSize: known ? widget.fontSize : widget.fontSize * 0.44,
+                    height: 0.9,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Staggered entrance animation for a list of widgets.
+class StaggeredEntrance extends StatelessWidget {
+  const StaggeredEntrance({
+    required this.children,
+    this.baseDelay = const Duration(milliseconds: 80),
+    this.stepDelay = const Duration(milliseconds: 60),
+    this.duration = const Duration(milliseconds: 480),
+    this.slideDistance = 24,
+    this.curve = DriveMotion.springOut,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final Duration baseDelay;
+  final Duration stepDelay;
+  final Duration duration;
+  final double slideDistance;
+  final Curve curve;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    if (reduced) return Column(children: children);
+
+    return Column(
+      children: List.generate(children.length, (i) {
+        return _StaggeredItem(
+          index: i,
+          baseDelay: baseDelay,
+          stepDelay: stepDelay,
+          duration: duration,
+          slideDistance: slideDistance,
+          curve: curve,
+          child: children[i],
+        );
+      }),
+    );
+  }
+}
+
+class _StaggeredItem extends StatefulWidget {
+  const _StaggeredItem({
+    required this.index,
+    required this.baseDelay,
+    required this.stepDelay,
+    required this.duration,
+    required this.slideDistance,
+    required this.curve,
+    required this.child,
+  });
+
+  final int index;
+  final Duration baseDelay;
+  final Duration stepDelay;
+  final Duration duration;
+  final double slideDistance;
+  final Curve curve;
+  final Widget child;
+
+  @override
+  State<_StaggeredItem> createState() => _StaggeredItemState();
+}
+
+class _StaggeredItemState extends State<_StaggeredItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+  Timer? _delayTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final delayMs = widget.baseDelay.inMilliseconds + widget.index * widget.stepDelay.inMilliseconds;
+    _delayTimer = Timer(Duration(milliseconds: delayMs), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = widget.curve.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, widget.slideDistance * (1 - t)),
+          child: Opacity(opacity: t, child: widget.child),
+        );
+      },
     );
   }
 }
