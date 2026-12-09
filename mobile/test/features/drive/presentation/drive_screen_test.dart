@@ -140,28 +140,27 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      MaterialApp(
-        home: DriveScreen(
-          telemetry: DashboardTelemetry.unavailable(),
-          startWithPairing: true,
+      MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: DriveScreen(
+            telemetry: DashboardTelemetry.unavailable(),
+            startWithPairing: true,
+          ),
         ),
       ),
     );
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey<String>('support-button')));
-    // Timed pumps, not pumpAndSettle: the pair screen's looping laser and
-    // breathe animations behind the dialog never settle.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Support & Error Log'), findsOneWidget);
 
     await tester.tap(find.text('SEND LOG & ERROR'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('LOG & REPORT SENT'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1200));
-    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Support & Error Log'), findsNothing);
   });
 
@@ -259,12 +258,8 @@ void main() {
     await tester.pump();
     expect(find.text('Link your PC'), findsNothing);
 
-    // Let the real socket connect settle, then dispose the screen so the
-    // session and its periodic timer are torn down.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 1000)),
-    );
-    await tester.pump();
+    // Use fake time: advance to let any pending timers fire
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
