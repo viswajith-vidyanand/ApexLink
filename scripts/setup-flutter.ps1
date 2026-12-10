@@ -7,9 +7,55 @@
     Run:  powershell -ExecutionPolicy Bypass -File scripts\setup-flutter.ps1
 #>
 param(
-    [string]$ZipPath = "$env:TEMP\flutter-info\flutter.zip",
-    [string]$InstallDir = "C:\dev\flutter"
+    [string]$InstallDir = "C:\dev\flutter",
+    [string]$FlutterVersion = "3.50.2",
+    [string]$ZipDir = "$env:TEMP\flutter-info",
+    [switch]$SkipDownload
 )
+
+$ErrorActionPreference = 'Stop'
+
+function Step($message) { Write-Host "`n=== $message ===" -ForegroundColor Cyan }
+
+# --- 0. Download ------------------------------------------------------------
+if (-not $SkipDownload) {
+    Step "Resolving Flutter $FlutterVersion from the official release index"
+    $index = Join-Path $ZipDir "releases_windows.json"
+    New-Item -ItemType Directory -Force -Path $ZipDir | Out-Null
+    if (-not (Test-Path $index)) {
+        Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json" `
+            -OutFile $index -UseBasicParsing
+    }
+
+    $feed = Get-Content $index -Raw | ConvertFrom-Json
+    $release = $feed.releases |
+        Where-Object { $_.version -eq $FlutterVersion -and $_.channel -eq 'stable' -and $_.dart_sdk_version } |
+        Select-Object -First 1
+    if (-not $release) {
+        throw "Flutter $FlutterVersion not found in the stable release feed."
+    }
+
+    # The Dart SDK in this archive must satisfy mobile/pubspec.yaml's
+    # 'sdk: >=3.14.2 <4.0.0', or pub get will fail.
+    $dart = $release.dart_sdk_version
+    if ([Version]$dart -lt [Version]"3.14.2") {
+        throw "Flutter $FlutterVersion ships Dart $dart, but the app needs >= 3.14.2."
+    }
+    Write-Host "Flutter $FlutterVersion -> Dart $dart" -ForegroundColor Green
+
+    # NOTE: the feed's 'hash' field is Flutter's git revision, not the
+    # archive's checksum, so it cannot be used to verify the download.
+    # The release index is authoritative for what URL ships what version.
+    $zip = Join-Path $ZipDir "flutter.zip"
+    Step "Downloading (this is ~1GB and takes a while)"
+    & curl.exe -L --fail --retry 3 --retry-delay 5 -o $zip "$($feed.base_url)/$($release.archive)"
+    if ($LASTEXITCODE -ne 0) { throw "curl failed with exit code $LASTEXITCODE" }
+    $size = (Get-Item $zip).Length
+    Write-Host "downloaded $([math]::Round($size/1MB,1)) MB" -ForegroundColor Green
+    if ($size -lt 500MB) { throw "Archive looks truncated ($size bytes); expected ~1GB" }
+}
+
+$ZipPath = Join-Path $ZipDir "flutter.zip"
 
 $ErrorActionPreference = 'Stop'
 
