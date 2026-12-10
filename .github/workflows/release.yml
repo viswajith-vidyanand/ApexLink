@@ -87,6 +87,23 @@ jobs:
       - name: Run .NET tests
         run: dotnet test bridge/SimRacingController.Bridge.slnx
 
+      # mobile/pubspec.yaml is the single source of truth for the version.
+      # The Android APK, version.json and the Windows installer all read it,
+      # so a bump in one place propagates everywhere. Fail loudly if it is
+      # missing rather than defaulting to a stale literal.
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pubspec = Get-Content mobile/pubspec.yaml -Raw
+          $match = [regex]::Match($pubspec, '(?m)^\s*version:\s*(\d+\.\d+\.\d+)')
+          if (-not $match.Success) {
+            throw 'Could not read a version from mobile/pubspec.yaml'
+          }
+          "VERSION=$($match.Groups[1].value)" >> $env:GITHUB_ENV
+          "BUILD=$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_ENV
+          Write-Host "Resolved VERSION=$($match.Groups[1].value) BUILD=$($env:GITHUB_SHA.Substring(0, 7))"
+
       - name: Publish self-contained Windows Bridge EXEs
         shell: pwsh
         env:
@@ -94,11 +111,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path dist/windows-bridge | Out-Null
-          $appBuild = $env:GITHUB_SHA.Substring(0, 7)
+          $appBuild = $env:BUILD
+          # -p:Version overrides the csproj <Version>, so the portable EXE and
+          # the installer cannot drift apart from each other or from pubspec.
           dotnet publish bridge/src/SimRacingController.Bridge.Desktop/SimRacingController.Bridge.Desktop.csproj `
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:AppBuild=$appBuild -p:UpdateCheckToken=$env:UPDATE_CHECK_TOKEN `
+            -p:Version=$env:VERSION -p:AppBuild=$appBuild -p:UpdateCheckToken=$env:UPDATE_CHECK_TOKEN `
             -o dist/windows-bridge
           dotnet publish bridge/src/SimRacingController.Bridge.Cli/SimRacingController.Bridge.Cli.csproj `
             -c Release -r win-x64 --self-contained true `
@@ -139,8 +158,21 @@ jobs:
           if (-not $iscc -or -not (Test-Path $iscc)) {
             throw 'ISCC.exe (Inno Setup) not found after installation.'
           }
+          # A semver tag is authoritative; otherwise use the version resolved from
+          # mobile/pubspec.yaml by the 'Resolve version' step. The old fallback
+          # was a hardcoded '0.1.0', so every rolling 'latest' release shipped a
+          # Windows installer labelled 0.1.0 while the APK said the real
+          # version.
           $rawVer = '${{ github.ref_name }}'
-          $appVer = if ($rawVer -match '^v(\d+\.\d+\.\d+)') { $Matches[1] } else { '0.1.0' }
+          $appVer = if ($rawVer -match '^v(\d+\.\d+\.\d+)') {
+            $Matches[1]
+          } else {
+            $env:VERSION
+          }
+          if ([string]::IsNullOrWhiteSpace($appVer)) {
+            throw "Resolved installer version is empty (VERSION=$appVer)"
+          }
+          Write-Host "Building Windows installer with AppVersion=$appVer"
           & $iscc "/DAppVersion=$appVer" installer/SimRacingController.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
