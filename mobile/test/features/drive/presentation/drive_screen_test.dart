@@ -249,11 +249,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('CONNECT TO HOST'));
     await tester.pump();
-    await tester.pump();
+    // The hero title swaps through an AnimatedSwitcher, so let its
+    // cross-fade finish before asserting. The spinner itself never settles,
+    // so pumpAndSettle is still unusable here.
+    await tester.pump(const Duration(milliseconds: 400));
     // Still on the pairing page, busy or just-connected: the spinner
-    // replaces the CONNECT label (so pumpAndSettle would never settle),
-    // and further taps on the disabled actions must be no-ops. The hero
-    // title has already flipped away from the awaiting state.
+    // replaces the CONNECT label, and further taps on the disabled actions
+    // must be no-ops. The hero title has flipped away from awaiting.
     expect(find.text('Link your PC'), findsNothing);
     expect(find.text('CONNECT TO HOST'), findsNothing);
     expect(find.text('LAUNCH RACING CONTROLLER'), findsNothing);

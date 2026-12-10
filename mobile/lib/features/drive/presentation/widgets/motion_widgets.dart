@@ -1172,6 +1172,10 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
   static const int _inMs = 240;
   static const int _totalMs = _outMs + _inMs;
 
+  /// Unknown gear shows "N/A" at this fixed size, in both the animated and
+  /// reduced-motion paths, so the readout looks identical either way.
+  static const double _unknownFontSize = 28;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: _totalMs),
@@ -1224,12 +1228,17 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
   @override
   Widget build(BuildContext context) {
     final reduced = DriveMotion.reducedMotion(context);
+    final knownGear = widget.gear != null;
     if (reduced) {
       return Text(
         widget.gear ?? 'N/A',
         style: TextStyle(
-          color: widget.shiftActive ? DrivePalette.onBrakeContainer : DrivePalette.brakeRedBright,
-          fontSize: widget.fontSize,
+          color: !knownGear
+              ? DrivePalette.slateMuted
+              : widget.shiftActive
+              ? DrivePalette.onBrakeContainer
+              : DrivePalette.brakeRedBright,
+          fontSize: knownGear ? widget.fontSize : _unknownFontSize,
           height: 0.9,
           fontWeight: FontWeight.w900,
         ),
@@ -1276,7 +1285,7 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
                         : widget.shiftActive
                             ? DrivePalette.onBrakeContainer
                             : DrivePalette.brakeRedBright,
-                    fontSize: known ? widget.fontSize : widget.fontSize * 0.44,
+                    fontSize: known ? widget.fontSize : _unknownFontSize,
                     height: 0.9,
                     fontWeight: FontWeight.w900,
                   ),

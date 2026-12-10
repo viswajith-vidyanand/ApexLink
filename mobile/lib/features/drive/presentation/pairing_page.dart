@@ -618,7 +618,7 @@ class _PairingPageState extends State<PairingPage>
             ],
           ),
         ],
-      );
+      ),
     );
   }
 
@@ -1626,7 +1626,6 @@ final class _PairingButton extends StatelessWidget {
         : secondary
         ? DrivePalette.pitWhite
         : DrivePalette.onThrottle;
-    final reduced = DriveMotion.reducedMotion(context);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -1650,7 +1649,9 @@ final class _PairingButton extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(secondary ? 999 : 12),
             ),
-            child: busy && !reduced
+            // A spinner is a progress indicator, not decoration: it must show
+            // whenever the action is busy, regardless of the motion setting.
+            child: busy
                 ? SizedBox(
                     width: 20,
                     height: 20,
