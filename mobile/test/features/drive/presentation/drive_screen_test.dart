@@ -139,14 +139,16 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The pairing hub runs infinite laser/breathe/liveDot loops. Motion is
+    // app-owned now, so stop them via the app flag rather than a device
+    // "reduce motion" flag, and restore it for the rest of the suite.
+    DriveMotion.motionEnabled = false;
+    addTearDown(() => DriveMotion.motionEnabled = true);
     await tester.pumpWidget(
-      MediaQuery(
-        data: MediaQueryData(disableAnimations: true),
-        child: MaterialApp(
-          home: DriveScreen(
-            telemetry: DashboardTelemetry.unavailable(),
-            startWithPairing: true,
-          ),
+      MaterialApp(
+        home: DriveScreen(
+          telemetry: DashboardTelemetry.unavailable(),
+          startWithPairing: true,
         ),
       ),
     );

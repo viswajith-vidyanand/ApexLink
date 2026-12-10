@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
+import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/steering_panel.dart';
 
 final class _SteeringHarness extends StatefulWidget {
@@ -11,13 +12,11 @@ final class _SteeringHarness extends StatefulWidget {
     required this.mode,
     required this.values,
     this.enabled = true,
-    this.disableAnimations = false,
   });
 
   final SteeringMode mode;
   final List<double> values;
   final bool enabled;
-  final bool disableAnimations;
 
   @override
   State<_SteeringHarness> createState() => _SteeringHarnessState();
@@ -33,19 +32,15 @@ final class _SteeringHarnessState extends State<_SteeringHarness> {
 
   @override
   Widget build(BuildContext context) {
-    return MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(disableAnimations: widget.disableAnimations),
-      child: Center(
-        child: SizedBox(
-          width: 340,
-          height: 280,
-          child: SteeringPanel(
-            mode: widget.mode,
-            steering: _steering,
-            onSteeringChanged: _onChanged,
-            enabled: widget.enabled,
-          ),
+    return Center(
+      child: SizedBox(
+        width: 340,
+        height: 280,
+        child: SteeringPanel(
+          mode: widget.mode,
+          steering: _steering,
+          onSteeringChanged: _onChanged,
+          enabled: widget.enabled,
         ),
       ),
     );
@@ -59,13 +54,18 @@ Future<void> _pump(
   bool enabled = true,
   bool disableAnimations = false,
 }) async {
+  // Motion is app-owned (DriveMotion.motionEnabled), so a device
+  // "reduce motion" flag no longer stops it. Set the app flag directly and
+  // restore it afterwards, so this test file does not leak state into
+  // others in the suite.
+  DriveMotion.motionEnabled = !disableAnimations;
+  addTearDown(() => DriveMotion.motionEnabled = true);
   await tester.pumpWidget(
     MaterialApp(
       home: _SteeringHarness(
         mode: mode,
         values: values,
         enabled: enabled,
-        disableAnimations: disableAnimations,
       ),
     ),
   );
