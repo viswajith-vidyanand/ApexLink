@@ -33,11 +33,31 @@ class _WipeTransitionState extends State<WipeTransition>
     vsync: this,
     duration: widget.duration,
   );
+  Timer? _safetyTimer;
 
   @override
   void initState() {
     super.initState();
-    if (widget.visible) _controller.forward();
+    if (widget.visible) {
+      _controller.forward();
+      _armSafetyNet();
+    }
+  }
+
+  /// The wipe is an OPAQUE full-screen panel at animation start, so if the
+  /// frames stall it simply stays covering the entire app - a black screen
+  /// with no error reported anywhere. Force the settled state so the wipe is
+  /// always guaranteed to retract.
+  void _armSafetyNet() {
+    _safetyTimer?.cancel();
+    _safetyTimer = Timer(
+      widget.duration + const Duration(milliseconds: 400),
+      () {
+        if (mounted && _controller.value < 1) {
+          _controller.value = 1;
+        }
+      },
+    );
   }
 
   @override
@@ -46,6 +66,7 @@ class _WipeTransitionState extends State<WipeTransition>
     if (widget.visible != oldWidget.visible) {
       if (widget.visible) {
         _controller.forward(from: 0);
+        _armSafetyNet();
       } else {
         _controller.reverse();
       }
@@ -54,6 +75,7 @@ class _WipeTransitionState extends State<WipeTransition>
 
   @override
   void dispose() {
+    _safetyTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -124,11 +146,30 @@ class _ScreenTransitionState extends State<ScreenTransition>
     vsync: this,
     duration: widget.duration,
   );
+  Timer? _safetyTimer;
 
   @override
   void initState() {
     super.initState();
     _controller.forward();
+    _armSafetyNet();
+  }
+
+  /// The enter animation fades the page in from opacity 0, so if the frames
+  /// stall (backgrounded activity, a suspended ticker, a device that stops
+  /// animations) the UI would stay invisible and the user sees a black
+  /// screen. Force the settled end state on a timer so visibility never
+  /// depends on the animation actually running.
+  void _armSafetyNet() {
+    _safetyTimer?.cancel();
+    _safetyTimer = Timer(
+      widget.duration + const Duration(milliseconds: 400),
+      () {
+        if (mounted && _controller.value < 1) {
+          _controller.value = 1;
+        }
+      },
+    );
   }
 
   @override
@@ -136,11 +177,13 @@ class _ScreenTransitionState extends State<ScreenTransition>
     super.didUpdateWidget(oldWidget);
     if (widget.isForward != oldWidget.isForward) {
       _controller.forward(from: 0);
+      _armSafetyNet();
     }
   }
 
   @override
   void dispose() {
+    _safetyTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -203,6 +246,7 @@ class _StaggeredEnterState extends State<StaggeredEnter>
     duration: widget.duration,
   );
   Timer? _delayTimer;
+  Timer? _safetyTimer;
 
   @override
   void initState() {
@@ -210,13 +254,38 @@ class _StaggeredEnterState extends State<StaggeredEnter>
     final delayMs =
         widget.baseDelay.inMilliseconds + widget.index * widget.stepDelay.inMilliseconds;
     _delayTimer = Timer(Duration(milliseconds: delayMs), () {
-      if (mounted) _controller.forward();
+      if (mounted) {
+        _controller.forward();
+        _armSafetyNet();
+      }
+    });
+    // Armed immediately too: even if the delay timer never fires, the child
+    // starts at opacity 0 and must still become visible.
+    _armSafetyNet();
+  }
+
+  /// Same contract as ScreenTransition: the child fades in from opacity 0, so
+  /// a stalled ticker would otherwise leave it permanently invisible - a black
+  /// screen with no error anywhere.
+  void _armSafetyNet() {
+    _safetyTimer?.cancel();
+    final total = widget.baseDelay +
+        Duration(
+          milliseconds:
+              widget.index * widget.stepDelay.inMilliseconds,
+        ) +
+        widget.duration;
+    _safetyTimer = Timer(total + const Duration(milliseconds: 400), () {
+      if (mounted && _controller.value < 1) {
+        _controller.value = 1;
+      }
     });
   }
 
   @override
   void dispose() {
     _delayTimer?.cancel();
+    _safetyTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
