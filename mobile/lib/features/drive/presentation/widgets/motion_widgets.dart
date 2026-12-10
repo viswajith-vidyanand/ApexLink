@@ -89,7 +89,11 @@ class _WipeTransitionState extends State<WipeTransition>
       animation: _controller,
       builder: (context, _) {
         final t = Curves.easeOutCubic.transform(_controller.value);
-        final scaleX = widget.direction == WipeDirection.rightToLeft ? 1 - t : t;
+        // Both directions must retract to nothing at rest. The panel is an
+        // opaque full-screen rectangle, so any direction that grows it to
+        // widthFactor 1 on settle leaves the app covered in black. Direction
+        // only changes which edge the panel shrinks toward.
+        final scaleX = 1 - t;
         final origin = widget.direction == WipeDirection.rightToLeft
             ? Alignment.centerRight
             : Alignment.centerLeft;
