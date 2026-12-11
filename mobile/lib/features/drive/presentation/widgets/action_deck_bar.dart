@@ -397,20 +397,15 @@ class DeckActionButtonState extends State<DeckActionButton> {
             ),
             child: widget.utility
                 ? Center(
-                    child: beamIcon != null
-                        ? ElasticMorphIcon(
-                            icon: beamIcon,
-                            morphKey: beam ?? beamIcon,
-                            size: widget.compact ? 17 : 19,
-                            color: foreground,
-                          )
-                        : Icon(
-                            widget.icon ??
-                                deckActionIcon(widget.slot) ??
-                                Icons.circle_outlined,
-                            size: widget.compact ? 17 : 19,
-                            color: foreground,
-                          ),
+                    child: ElasticMorphIcon(
+                      icon: beamIcon ??
+                          widget.icon ??
+                          deckActionIcon(widget.slot) ??
+                          Icons.circle_outlined,
+                      morphKey: beam ?? beamIcon ?? 'idle',
+                      size: widget.compact ? 17 : 19,
+                      color: foreground,
+                    ),
                   )
                 : FittedBox(
                     fit: BoxFit.scaleDown,

@@ -147,27 +147,25 @@ public partial class MainWindow : Window
         var wipeDuration = TimeSpan.FromMilliseconds(440);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        // RootGrid: slide from right (28px) + scale 0.985->1 + fade 0->1
+        // RootGrid: slide from right (28px) + scale 0.985->1 + fade 0->1 while preserving ShellScale
         var slideAnim = new DoubleAnimation(28, 0, enterDuration) { EasingFunction = ease };
         var scaleXAnim = new DoubleAnimation(0.985, 1, enterDuration) { EasingFunction = ease };
         var scaleYAnim = new DoubleAnimation(0.985, 1, enterDuration) { EasingFunction = ease };
         var fadeAnim = new DoubleAnimation(0, 1, enterDuration) { EasingFunction = ease };
 
-        // Wipe overlay: scaleX from right (1->0)
+        // Wipe overlay: scaleX from right (1->0) above content, then hide cleanly
         var wipeScaleAnim = new DoubleAnimation(1, 0, wipeDuration) { EasingFunction = ease };
+        wipeScaleAnim.Completed += (_, _) => WipeOverlay.Opacity = 0;
 
-        RootGrid.BeginAnimation(UIElement.RenderTransformOriginProperty, null);
-        var translateTransform = new TranslateTransform(0, 0);
-        RootGrid.RenderTransform = translateTransform;
-        translateTransform.BeginAnimation(TranslateTransform.XProperty, slideAnim);
+        ShellTranslate.BeginAnimation(TranslateTransform.XProperty, slideAnim);
         ShellScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
         ShellScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
         RootGrid.BeginAnimation(OpacityProperty, fadeAnim);
 
-        // Wipe animation
+        WipeOverlay.RenderTransformOrigin = new Point(1, 0.5);
+        WipeScale.ScaleX = 1;
         WipeOverlay.Opacity = 1;
         WipeScale.BeginAnimation(ScaleTransform.ScaleXProperty, wipeScaleAnim);
-        WipeScale.CenterX = RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth : 0;
     }
 
     private async Task CheckForUpdatesAsync()
@@ -530,7 +528,7 @@ public partial class MainWindow : Window
         var ip = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
         LaptopIpText.Text = $"{ip}:20128";
         DrawerAdapterText.Text = $"Host: {ip}:20128";
-        HeroRateText.Text = $"   {ip} · 60 Hz";
+        HeroRateText.Text = $"{ip} · 60 Hz";
     }
 
     private void CycleIp_Click(object sender, RoutedEventArgs e)
@@ -980,7 +978,7 @@ public partial class MainWindow : Window
         if (paired)
         {
             RenderDeviceTitle($"Phone · {snapshot.PairedPhoneAddress}", animate: !wasPaired);
-            HeroRateText.Text = $"   {snapshot.PairedPhoneAddress} · 60 Hz";
+            HeroRateText.Text = $"{snapshot.PairedPhoneAddress} · 60 Hz";
 
             if (!wasPaired)
             {
@@ -1128,7 +1126,7 @@ public partial class MainWindow : Window
         StartStopButton.IsEnabled = true;
         PauseResumeButton.IsEnabled = running;
         StopButton.IsEnabled = running;
-        StopButton.Foreground = (Brush)FindResource(running ? "Muted" : "Muted");
+        StopButton.Foreground = (Brush)FindResource(running ? "Ink" : "Muted");
         UpdatePauseButtonVisual(false);
 
         if (running)

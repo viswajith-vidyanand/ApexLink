@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 Future<void> pumpDriveScreen(
   WidgetTester tester, {
@@ -441,5 +443,91 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 200));
     expect(buttons.last, 0);
+  });
+
+  testWidgets('overshoot motion widgets clamp opacity safely without errors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              AnimatedIconPop(
+                icon: Icons.check_circle,
+                color: DrivePalette.throttleGreen,
+                size: 24,
+              ),
+              HudModeTransition(
+                tag: 'mode',
+                curve: DriveMotion.elasticOut,
+                child: Text('Mode'),
+              ),
+              StaggeredEntrance(
+                curve: DriveMotion.elasticOut,
+                children: <Widget>[Text('Item 1'), Text('Item 2')],
+              ),
+              ElasticMorphIcon(
+                icon: Icons.light_mode,
+                color: DrivePalette.throttleGreen,
+                size: 16,
+                morphKey: 'high',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('ScreenTransition backward settles centered and WipeTransition replays', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: WipeTransition(
+          visible: true,
+          transitionKey: true,
+          direction: WipeDirection.leftToRight,
+          child: ScreenTransition(
+            isForward: false,
+            transitionKey: true,
+            child: SizedBox(width: 200, height: 100, child: Text('Pairing')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final pairingDx = tester.getTopLeft(find.text('Pairing')).dx;
+    expect(pairingDx, closeTo(0.0, 0.5));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: WipeTransition(
+          visible: true,
+          transitionKey: false,
+          direction: WipeDirection.rightToLeft,
+          child: ScreenTransition(
+            isForward: true,
+            transitionKey: false,
+            child: SizedBox(width: 200, height: 100, child: Text('Controller')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final wipeRect = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is Container && w.color == DrivePalette.amoledBlack,
+      ),
+    );
+    expect(wipeRect.width, greaterThan(0));
+    await tester.pumpAndSettle();
+    expect(currentAppVersion, '1.1.0');
   });
 }

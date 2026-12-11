@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart' as services;
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/control_session.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.dart';
+import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
 import 'package:sim_racing_controller/features/drive/data/map_capture_client.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
@@ -242,6 +244,14 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (widget.startWithPairing &&
         loaded.autoReconnect &&
         loaded.hasPairedHost) {
+      final addr = InternetAddress.tryParse(loaded.host);
+      if (addr != null) {
+        final found = await LanDiscovery.discover(
+          timeout: const Duration(milliseconds: 450),
+          broadcastAddress: addr,
+        );
+        if (!mounted || found.isEmpty) return;
+      }
       final ok = await _connect(
         ConnectionSettings(host: loaded.host, sessionId: loaded.sessionId),
       );
@@ -985,13 +995,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (_openingSettings) return;
     _openingSettings = true;
     try {
-      // Mock shell-exit: current shell fades/scales to 0.97 over 240ms
-      // before the Studio route takes over.
-      final reduced = DriveMotion.reducedMotion(context);
-      if (!reduced) {
+      // Trigger subtle shell depth settle immediately while Settings expands
+      // and the gear icon completes its clockwise spin.
+      if (!DriveMotion.reducedMotion(context)) {
         setState(() => _shellExiting = true);
-        await Future<void>.delayed(const Duration(milliseconds: 240));
-        if (!mounted) return;
       }
       final result = await showDriveSettingsSheet(
         context,
@@ -1339,6 +1346,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                       paused: _pauseDialogOpen || !_controlsEnabled,
                       connectionLabel: _connectionLabel,
                       connected: _controlSession != null,
+                      bridgeVerified: _liveTelemetry != null,
                       onConnection: _showConnection,
                       onOpenSettings: _openSettingsSheet,
                       locked: _locked,
@@ -1407,9 +1415,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         curve: DriveMotion.springOut,
         child: WipeTransition(
           visible: true,
+          transitionKey: _pairingVisible,
           direction: isForward ? WipeDirection.rightToLeft : WipeDirection.leftToRight,
           child: ScreenTransition(
             isForward: isForward,
+            transitionKey: _pairingVisible,
             child: currentPage,
           ),
         ),
@@ -1426,6 +1436,7 @@ final class _TopBar extends StatelessWidget {
     this.paused = false,
     required this.connectionLabel,
     required this.connected,
+    this.bridgeVerified = false,
     required this.onConnection,
     required this.onOpenSettings,
     required this.locked,
@@ -1441,6 +1452,7 @@ final class _TopBar extends StatelessWidget {
   final bool paused;
   final String connectionLabel;
   final bool connected;
+  final bool bridgeVerified;
   final VoidCallback onConnection;
   final VoidCallback onOpenSettings;
   final bool locked;
@@ -1500,7 +1512,11 @@ final class _TopBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Semantics(
-                label: connected ? 'LAN connected' : 'LAN offline',
+                label: !connected
+                    ? 'LAN offline'
+                    : bridgeVerified
+                    ? 'LAN connected'
+                    : 'UDP open waiting for PC',
                 child: AnimatedContainer(
                   duration: DriveMotion.duration(context, 240),
                   curve: DriveMotion.springOut,
@@ -1509,16 +1525,20 @@ final class _TopBar extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: connected
+                    color: connected && bridgeVerified
                         ? DrivePalette.throttleContainer
+                        : connected
+                        ? DrivePalette.amberContainer
                         : DrivePalette.pitElevated,
                     border: Border.all(
-                      color: connected
+                      color: connected && bridgeVerified
                           ? DrivePalette.throttleGreen
+                          : connected
+                          ? DrivePalette.accentAmber
                           : DrivePalette.gunmetal,
                     ),
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: connected
+                    boxShadow: connected && bridgeVerified
                         ? <BoxShadow>[
                             BoxShadow(
                               color: DrivePalette.throttleGreen.withValues(
@@ -1538,10 +1558,10 @@ final class _TopBar extends StatelessWidget {
                         height: 7,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: connected
+                          color: connected && bridgeVerified
                               ? DrivePalette.throttleBright
                               : DrivePalette.cautionAmber,
-                          boxShadow: connected
+                          boxShadow: connected && bridgeVerified
                               ? <BoxShadow>[
                                   BoxShadow(
                                     color: DrivePalette.throttleBright
@@ -1556,7 +1576,7 @@ final class _TopBar extends StatelessWidget {
                       AnimatedDefaultTextStyle(
                         duration: DriveMotion.duration(context, 200),
                         style: DefaultTextStyle.of(context).style.copyWith(
-                          color: connected
+                          color: connected && bridgeVerified
                               ? DrivePalette.onThrottleContainer
                               : DrivePalette.cautionAmber,
                           fontSize: 9,
@@ -1564,7 +1584,11 @@ final class _TopBar extends StatelessWidget {
                           letterSpacing: 0.8,
                         ),
                         child: Text(
-                          connected ? 'LAN · LIVE' : 'LAN · OFFLINE',
+                          !connected
+                              ? 'LAN · OFFLINE'
+                              : bridgeVerified
+                              ? 'LAN · LIVE'
+                              : 'LAN · WAIT PC',
                           maxLines: 1,
                         ),
                       ),

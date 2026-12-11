@@ -9,7 +9,7 @@ const String appBuildLabel = String.fromEnvironment('APP_BUILD');
 /// Release version shown to users. Keep in sync with `version:` in
 /// `mobile/pubspec.yaml` (the release workflow reads the manifest version
 /// from pubspec) and `<Version>` in the desktop project.
-const String currentAppVersion = '1.0.0';
+const String currentAppVersion = '1.1.0';
 
 /// Optional GitHub token for checks against the private repo. Injected by
 /// CI from the `UPDATE_CHECK_TOKEN` secret; empty when unset (checks then

@@ -413,7 +413,7 @@
                             <!-- Press ripple ring -->
                             <Border x:Name="RippleRing"
                                     Background="Transparent"
-                                    BorderBrush="{StaticResource OnPrimary}"
+                                    BorderBrush="{StaticResource CriticalBright}"
                                     BorderThickness="0"
                                     CornerRadius="12"
                                     Opacity="0"
@@ -596,13 +596,21 @@
     <Border Background="{StaticResource Asphalt}" BorderBrush="#552B2628" BorderThickness="1">
         <Grid x:Name="RootGrid" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform>
-                <ScaleTransform x:Name="ShellScale" ScaleX="1" ScaleY="1"/>
+                <TransformGroup>
+                    <ScaleTransform x:Name="ShellScale" ScaleX="1" ScaleY="1"/>
+                    <TranslateTransform x:Name="ShellTranslate" X="0" Y="0"/>
+                </TransformGroup>
             </Grid.RenderTransform>
 
-            <!-- Wipe overlay for screen transitions -->
-            <Border x:Name="WipeOverlay" Background="{StaticResource Asphalt}" Opacity="0" IsHitTestVisible="False">
+            <!-- Wipe overlay for screen transitions (above UI content, collapses when done) -->
+            <Border x:Name="WipeOverlay"
+                    Panel.ZIndex="10"
+                    Background="{StaticResource Asphalt}"
+                    Opacity="0"
+                    IsHitTestVisible="False"
+                    RenderTransformOrigin="1,0.5">
                 <Border.RenderTransform>
-                    <ScaleTransform x:Name="WipeScale" ScaleX="0" ScaleY="1" CenterX="0.5" CenterY="0.5"/>
+                    <ScaleTransform x:Name="WipeScale" ScaleX="0" ScaleY="1"/>
                 </Border.RenderTransform>
             </Border>
 
@@ -792,7 +800,8 @@
                                            Foreground="{StaticResource Muted}"
                                            FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                                 <TextBlock x:Name="HeroRateText"
-                                           Text="   127.0.0.1 · 60 Hz"
+                                           Text="127.0.0.1 · 60 Hz"
+                                           Margin="10,0,0,0"
                                            FontSize="10.5"
                                            Foreground="{StaticResource Muted}"
                                            FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>

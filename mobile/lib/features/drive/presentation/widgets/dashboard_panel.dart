@@ -209,6 +209,7 @@ final class DashboardPanel extends StatelessWidget {
                                     ],
                                     AnimatedNumber(
                                       value: hasRpm ? rpm : 0.0,
+                                      duration: const Duration(milliseconds: 110),
                                       formatter: (v) => v == 0 ? '—' : '${_formatNumber(v)} RPM',
                                       style: const TextStyle(
                                         color: DrivePalette.pitWhite,
@@ -343,6 +344,7 @@ final class DashboardPanel extends StatelessWidget {
                                   children: <Widget>[
                                     AnimatedNumber(
                                       value: hasSpeed ? speed : 0.0,
+                                      duration: const Duration(milliseconds: 110),
                                       formatter: (v) => v == 0 ? 'N/A' : v.round().toString(),
                                       style: TextStyle(
                                         color: hasSpeed ? DrivePalette.pitWhite : DrivePalette.slateMuted,
@@ -974,36 +976,58 @@ final class _Indicator extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    if (beamIcon != null)
-                      ElasticMorphIcon(
-                        icon: beamIcon,
-                        morphKey: beam ?? beamIcon,
-                        color: pillInk,
-                        size: 12,
-                      )
-                    else
-                      AnimatedContainer(
-                        duration: DriveMotion.duration(context, 220),
-                        curve: DriveMotion.springOut,
-                        width: active ? 6 : 5,
-                        height: active ? 6 : 5,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: active
-                              ? activeInk
-                              : known
-                              ? DrivePalette.slateMuted
-                              : DrivePalette.gunmetal,
-                          boxShadow: active && pillGlow != null
-                              ? <BoxShadow>[
-                                  BoxShadow(
-                                    color: pillGlow.withValues(alpha: 0.75),
-                                    blurRadius: 6,
-                                  ),
-                                ]
-                              : null,
+                    AnimatedSwitcher(
+                      duration: DriveMotion.duration(context, 240),
+                      reverseDuration: DriveMotion.duration(context, 120),
+                      switchInCurve: DriveMotion.springOut,
+                      switchOutCurve: DriveMotion.easeIn,
+                      transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: Tween<double>(begin: 0.4, end: 1.0).animate(animation),
+                        child: RotationTransition(
+                          turns: Tween<double>(begin: -0.125, end: 0.0).animate(animation),
+                          child: FadeTransition(
+                            opacity: animation.drive(
+                              Tween<double>(begin: 0.0, end: 1.0),
+                            ),
+                            child: child,
+                          ),
                         ),
                       ),
+                      child: beamIcon != null
+                          ? Icon(
+                              beamIcon,
+                              key: ValueKey<Object>(beam ?? beamIcon),
+                              color: pillInk,
+                              size: 12,
+                            )
+                          : AnimatedContainer(
+                              key: ValueKey<String>(
+                                beamMode != null || name == 'LIGHTS'
+                                    ? 'dot-$name-$known-$active'
+                                    : 'dot-$name',
+                              ),
+                              duration: DriveMotion.duration(context, 220),
+                              curve: DriveMotion.springOut,
+                              width: active ? 6 : 5,
+                              height: active ? 6 : 5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: active
+                                    ? activeInk
+                                    : known
+                                    ? DrivePalette.slateMuted
+                                    : DrivePalette.gunmetal,
+                                boxShadow: active && pillGlow != null
+                                    ? <BoxShadow>[
+                                        BoxShadow(
+                                          color: pillGlow.withValues(alpha: 0.75),
+                                          blurRadius: 6,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                            ),
+                    ),
                     const SizedBox(width: 5),
                     AnimatedDefaultTextStyle(
                       duration: DriveMotion.duration(context, 200),

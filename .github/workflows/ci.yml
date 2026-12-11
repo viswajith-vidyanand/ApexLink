@@ -22,6 +22,9 @@ jobs:
       - name: Restore and test .NET bridge
         run: dotnet test bridge/SimRacingController.Bridge.slnx
 
+      - name: Verify WPF storyboard animations
+        run: dotnet run --project scripts/VerifyRipple/VerifyRipple.csproj
+
       - name: Build Windows bridge (Release)
         run: dotnet build bridge/SimRacingController.Bridge.slnx -c Release --no-restore
 
@@ -45,13 +48,14 @@ jobs:
         run: flutter analyze
 
       - name: Run Flutter unit and widget tests
-        run: flutter test
+        run: flutter test -j 1 --reporter expanded
 
       - name: Build Android release APK (compile check)
         run: |
           for attempt in 1 2 3; do
             flutter build apk --release --dart-define=APP_BUILD=$(git rev-parse --short HEAD) --dart-define=GITHUB_UPDATE_TOKEN=${{ secrets.UPDATE_CHECK_TOKEN }} && break
             if [ "$attempt" = "3" ]; then exit 1; fi
-            echo "APK build failed (attempt $attempt); retrying in 30s..."
-            sleep 30
+            echo "APK build failed (attempt $attempt); stopping Gradle daemon and retrying in 20s..."
+            (cd android && ./gradlew --stop) || true
+            sleep 20
           done

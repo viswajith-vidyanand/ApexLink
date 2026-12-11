@@ -263,54 +263,54 @@ class _PairingPageState extends State<PairingPage>
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Form(
                   key: _formKey,
-                  child: ScreenTransition(
-                    isForward: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        StaggeredEnter(index: 0, child: _header()),
-                        SizedBox(height: gap),
-                        StaggeredEnter(index: 1, child: _heroBanner(landscapeShort)),
-                        SizedBox(height: gap),
-                        StaggeredEnter(index: 2, child: _tabs()),
-                        SizedBox(height: gap),
-                        StaggeredEnter(
-                          index: 3,
-                          child: AnimatedSize(
-                            duration: DriveMotion.duration(context, 240),
-                            curve: DriveMotion.springOut,
-                            alignment: Alignment.topCenter,
-                            child: SlidingFadeSwitcher(
-                              switchKey: _tab,
-                              child: switch (_tab) {
-                                1 => _lanPanel(),
-                                2 => _manualPanel(),
-                                _ => _qrPanel(landscapeShort),
-                              },
-                            ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      StaggeredEnter(index: 0, child: _header()),
+                      SizedBox(height: gap),
+                      StaggeredEnter(
+                        index: 1,
+                        child: _heroBanner(landscapeShort),
+                      ),
+                      SizedBox(height: gap),
+                      StaggeredEnter(index: 2, child: _tabs()),
+                      SizedBox(height: gap),
+                      StaggeredEnter(
+                        index: 3,
+                        child: AnimatedSize(
+                          duration: DriveMotion.duration(context, 240),
+                          curve: DriveMotion.springOut,
+                          alignment: Alignment.topCenter,
+                          child: SlidingFadeSwitcher(
+                            switchKey: _tab,
+                            child: switch (_tab) {
+                              1 => _lanPanel(),
+                              2 => _manualPanel(),
+                              _ => _qrPanel(landscapeShort),
+                            },
                           ),
                         ),
-                        SizedBox(height: gap),
-                        StaggeredEnter(index: 4, child: _footer(landscapeShort)),
-                        if (widget.onCheckUpdates != null)
-                          StaggeredEnter(
-                            index: 5,
-                            child: TextButton(
-                              onPressed: _busy ? null : widget.onCheckUpdates,
-                              child: const Text('CHECK FOR UPDATES'),
-                            ),
+                      ),
+                      SizedBox(height: gap),
+                      StaggeredEnter(index: 4, child: _footer(landscapeShort)),
+                      if (widget.onCheckUpdates != null)
+                        StaggeredEnter(
+                          index: 5,
+                          child: TextButton(
+                            onPressed: _busy ? null : widget.onCheckUpdates,
+                            child: const Text('CHECK FOR UPDATES'),
                           ),
-                        if (widget.allowSkip && widget.onSkip != null)
-                          StaggeredEnter(
-                            index: 6,
-                            child: TextButton(
-                              onPressed: _busy ? null : widget.onSkip,
-                              child: const Text('CONTINUE OFFLINE'),
-                            ),
+                        ),
+                      if (widget.allowSkip && widget.onSkip != null)
+                        StaggeredEnter(
+                          index: 6,
+                          child: TextButton(
+                            onPressed: _busy ? null : widget.onSkip,
+                            child: const Text('CONTINUE OFFLINE'),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -354,8 +354,8 @@ class _PairingPageState extends State<PairingPage>
               ),
               Text(
                 appBuildLabel.isEmpty
-                    ? 'VIRTUAL WHEEL · V1.0'
-                    : 'VIRTUAL WHEEL · V1.0 · $appBuildLabel',
+                    ? 'VIRTUAL WHEEL · V$currentAppVersion'
+                    : 'VIRTUAL WHEEL · V$currentAppVersion · $appBuildLabel',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -569,7 +569,7 @@ class _PairingPageState extends State<PairingPage>
                     scale: Tween<double>(begin: 0.4, end: 1.0).animate(animation),
                     child: RotationTransition(
                       turns: Tween<double>(begin: -0.125, end: 0.0).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
+                      child: child,
                     ),
                   );
                 },
@@ -1318,7 +1318,7 @@ class _SupportDialogState extends State<_SupportDialog> {
                         const SizedBox(height: 2),
                         Text(
                           _autoLog
-                              ? 'v1.0 · $buildText · 0 drops'
+                              ? 'v$currentAppVersion · $buildText · 0 drops'
                               : 'Log excluded',
                           style: TextStyle(
                             color: _autoLog

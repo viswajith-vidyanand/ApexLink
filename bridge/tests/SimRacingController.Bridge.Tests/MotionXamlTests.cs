@@ -186,6 +186,41 @@ public sealed class MotionXamlTests
         Assert.True(File.ReadAllBytes(RepoMainWindowXaml()).Length > 0);
     }
 
+    [Fact]
+    public void RootGrid_PreservesShellScaleAndTranslateTransformGroup()
+    {
+        var root = XDocument.Load(RepoMainWindowXaml(), LoadOptions.None);
+        var xName = GetXName();
+
+        var rootGrid = root.Descendants()
+            .FirstOrDefault(e => e.Attribute(xName)?.Value == "RootGrid");
+        Assert.NotNull(rootGrid);
+
+        var namedTransforms = rootGrid!
+            .Descendants()
+            .Select(e => e.Attribute(xName)?.Value)
+            .Where(v => !string.IsNullOrEmpty(v))
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("ShellScale", namedTransforms);
+        Assert.Contains("ShellTranslate", namedTransforms);
+    }
+
+    [Fact]
+    public void WipeOverlay_RendersAboveContentAtPositiveZIndex()
+    {
+        var root = XDocument.Load(RepoMainWindowXaml(), LoadOptions.None);
+        var xName = GetXName();
+
+        var wipeOverlay = root.Descendants()
+            .FirstOrDefault(e => e.Attribute(xName)?.Value == "WipeOverlay");
+        Assert.NotNull(wipeOverlay);
+
+        var zIndexAttr = wipeOverlay!.Attribute("Panel.ZIndex");
+        Assert.NotNull(zIndexAttr);
+        Assert.True(int.TryParse(zIndexAttr!.Value, out var z) && z > 0);
+    }
+
     private static string GetXName() =>
         "{http://schemas.microsoft.com/winfx/2006/xaml}Name";
 

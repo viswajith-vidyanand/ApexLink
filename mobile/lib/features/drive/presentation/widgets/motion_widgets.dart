@@ -13,6 +13,7 @@ class WipeTransition extends StatefulWidget {
     required this.visible,
     this.duration = const Duration(milliseconds: 440),
     this.direction = WipeDirection.rightToLeft,
+    this.transitionKey,
     super.key,
   });
 
@@ -20,6 +21,7 @@ class WipeTransition extends StatefulWidget {
   final bool visible;
   final Duration duration;
   final WipeDirection direction;
+  final Object? transitionKey;
 
   @override
   State<WipeTransition> createState() => _WipeTransitionState();
@@ -70,6 +72,11 @@ class _WipeTransitionState extends State<WipeTransition>
       } else {
         _controller.reverse();
       }
+    } else if (widget.visible &&
+        (widget.transitionKey != oldWidget.transitionKey ||
+            widget.direction != oldWidget.direction)) {
+      _controller.forward(from: 0);
+      _armSafetyNet();
     }
   }
 
@@ -93,7 +100,7 @@ class _WipeTransitionState extends State<WipeTransition>
         // opaque full-screen rectangle, so any direction that grows it to
         // widthFactor 1 on settle leaves the app covered in black. Direction
         // only changes which edge the panel shrinks toward.
-        final scaleX = 1 - t;
+        final scaleX = (1 - t).clamp(0.0, 1.0);
         final origin = widget.direction == WipeDirection.rightToLeft
             ? Alignment.centerRight
             : Alignment.centerLeft;
@@ -129,6 +136,7 @@ class ScreenTransition extends StatefulWidget {
     this.scaleBegin = 0.985,
     this.staggerDelay = const Duration(milliseconds: 80),
     this.staggerStep = const Duration(milliseconds: 60),
+    this.transitionKey,
     super.key,
   });
 
@@ -139,6 +147,7 @@ class ScreenTransition extends StatefulWidget {
   final double scaleBegin;
   final Duration staggerDelay;
   final Duration staggerStep;
+  final Object? transitionKey;
 
   @override
   State<ScreenTransition> createState() => _ScreenTransitionState();
@@ -179,7 +188,8 @@ class _ScreenTransitionState extends State<ScreenTransition>
   @override
   void didUpdateWidget(ScreenTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isForward != oldWidget.isForward) {
+    if (widget.isForward != oldWidget.isForward ||
+        widget.transitionKey != oldWidget.transitionKey) {
       _controller.forward(from: 0);
       _armSafetyNet();
     }
@@ -201,7 +211,7 @@ class _ScreenTransitionState extends State<ScreenTransition>
       animation: _controller,
       builder: (context, _) {
         final t = DriveMotion.springOut.transform(_controller.value);
-        final slide = widget.slideDistance * (widget.isForward ? 1 - t : t);
+        final slide = widget.slideDistance * (widget.isForward ? 1 - t : -(1 - t));
         final scale = widget.scaleBegin + (1 - widget.scaleBegin) * t;
 
         return Transform.translate(
@@ -209,7 +219,7 @@ class _ScreenTransitionState extends State<ScreenTransition>
           child: Transform.scale(
             scale: scale,
             child: Opacity(
-              opacity: t,
+              opacity: t.clamp(0.0, 1.0),
               child: widget.child,
             ),
           ),
@@ -305,7 +315,7 @@ class _StaggeredEnterState extends State<StaggeredEnter>
         final t = DriveMotion.easeOut.transform(_controller.value);
         return Transform.translate(
           offset: Offset(0, widget.slideDistance * (1 - t)),
-          child: Opacity(opacity: t, child: widget.child),
+          child: Opacity(opacity: t.clamp(0.0, 1.0), child: widget.child),
         );
       },
     );
@@ -341,10 +351,22 @@ class _AnimatedNumberState extends State<AnimatedNumber>
   late num _currentValue = widget.value;
   num? _previousValue;
 
+  double _interpolatedValue() {
+    if (_previousValue == null) return widget.value.toDouble();
+    final k = _controller.value;
+    final eased = 1 - math.pow(1 - k, 3);
+    return (_previousValue! + (widget.value - _previousValue!) * eased)
+        .toDouble();
+  }
+
   @override
   void didUpdateWidget(AnimatedNumber oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (widget.value != oldWidget.value) {
+      _currentValue = _interpolatedValue();
       _previousValue = _currentValue;
       _controller.forward(from: 0);
     }
@@ -367,11 +389,7 @@ class _AnimatedNumberState extends State<AnimatedNumber>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final k = _controller.value;
-        // Cubic ease-out: 1 - (1 - k)^3
-        final eased = 1 - math.pow(1 - k, 3);
-        final interpolated = _previousValue! + (widget.value - _previousValue!) * eased;
-        _currentValue = interpolated;
+        final interpolated = _interpolatedValue();
         final display = widget.formatter?.call(interpolated) ?? interpolated.round().toString();
         return Text(display, style: widget.style);
       },
@@ -532,7 +550,7 @@ class _AnimatedIconPopState extends State<AnimatedIconPop>
           angle: rotate * 2 * math.pi,
           child: Transform.scale(
             scale: scale,
-            child: Opacity(opacity: t, child: Icon(widget.icon, color: widget.color, size: widget.size)),
+            child: Opacity(opacity: t.clamp(0.0, 1.0), child: Icon(widget.icon, color: widget.color, size: widget.size)),
           ),
         );
       },
@@ -1081,69 +1099,72 @@ class _SpringSliderState extends State<SpringSlider>
 
                 final thumbPos = ((displayValue - widget.min) / (widget.max - widget.min)).clamp(0.0, 1.0);
 
-                return Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    // Track
-                    Container(
-                      height: widget.trackHeight,
-                      decoration: BoxDecoration(
-                        color: inactiveColor.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(widget.trackHeight / 2),
+                return SizedBox(
+                  height: math.max(widget.thumbRadius * 2 + 12, 36),
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      // Track
+                      Container(
+                        height: widget.trackHeight,
+                        decoration: BoxDecoration(
+                          color: inactiveColor.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(widget.trackHeight / 2),
+                        ),
                       ),
-                    ),
-                    // Active track
-                    AnimatedContainer(
-                      duration: reduced ? Duration.zero : const Duration(milliseconds: 120),
-                      curve: Curves.easeOut,
-                      width: constraints.maxWidth * thumbPos,
-                      height: widget.trackHeight,
-                      decoration: BoxDecoration(
-                        color: activeColor,
-                        borderRadius: BorderRadius.circular(widget.trackHeight / 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: activeColor.withValues(alpha: 0.4),
-                            blurRadius: 6,
-                            spreadRadius: 1,
-                          ),
-                        ],
+                      // Active track
+                      AnimatedContainer(
+                        duration: reduced ? Duration.zero : const Duration(milliseconds: 120),
+                        curve: Curves.easeOut,
+                        width: constraints.maxWidth * thumbPos,
+                        height: widget.trackHeight,
+                        decoration: BoxDecoration(
+                          color: activeColor,
+                          borderRadius: BorderRadius.circular(widget.trackHeight / 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: activeColor.withValues(alpha: 0.4),
+                              blurRadius: 6,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    // Thumb
-                    Transform.translate(
-                      offset: Offset(
-                        constraints.maxWidth * thumbPos - widget.thumbRadius,
-                        -widget.thumbRadius + widget.trackHeight / 2,
-                      ),
-                      child: AnimatedScale(
-                        scale: _isDragging ? 1.25 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        curve: DriveMotion.springOut,
-                        child: Container(
-                          width: widget.thumbRadius * 2,
-                          height: widget.thumbRadius * 2,
-                          decoration: BoxDecoration(
-                            color: thumbColor,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                              if (_isDragging)
+                      // Thumb
+                      Transform.translate(
+                        offset: Offset(
+                          math.max(0.0, constraints.maxWidth - widget.thumbRadius * 2) * thumbPos,
+                          0,
+                        ),
+                        child: AnimatedScale(
+                          scale: _isDragging ? 1.25 : 1.0,
+                          duration: DriveMotion.duration(context, 150),
+                          curve: DriveMotion.springOut,
+                          child: Container(
+                            width: widget.thumbRadius * 2,
+                            height: widget.thumbRadius * 2,
+                            decoration: BoxDecoration(
+                              color: thumbColor,
+                              shape: BoxShape.circle,
+                              boxShadow: [
                                 BoxShadow(
-                                  color: activeColor.withValues(alpha: 0.5),
-                                  blurRadius: 12,
-                                  spreadRadius: 2,
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
-                            ],
+                                if (_isDragging)
+                                  BoxShadow(
+                                    color: activeColor.withValues(alpha: 0.5),
+                                    blurRadius: 12,
+                                    spreadRadius: 2,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
@@ -1211,7 +1232,7 @@ class _HudModeTransitionState extends State<HudModeTransition>
       builder: (context, _) {
         final t = widget.curve.transform(_controller.value);
         return Opacity(
-          opacity: t,
+          opacity: t.clamp(0.0, 1.0),
           child: Transform.scale(
             scale: 0.92 + 0.08 * t,
             child: widget.child,
@@ -1332,13 +1353,13 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
           if (_controller.value < 1) {
             if (outgoing) {
               final p = Curves.easeInCubic.transform(elapsed / _outMs);
-              dy = _direction >= 0 ? -22 * p : 22 * p;
+              dy = _direction >= 0 ? -28 * p : 28 * p;
               scale = 1 - 0.15 * p;
               opacity = 1 - p;
             } else {
               final inElapsed = elapsed - _outMs;
               final p = DriveMotion.springOut.transform(inElapsed / _inMs);
-              dy = _direction >= 0 ? 22 * (1 - p) : -22 * (1 - p);
+              dy = _direction >= 0 ? 28 * (1 - p) : -28 * (1 - p);
               scale = 0.85 + 0.15 * p;
               opacity = Curves.easeOutCubic.transform((inElapsed / 200).clamp(0.0, 1.0));
             }
@@ -1467,7 +1488,7 @@ class _StaggeredItemState extends State<_StaggeredItem>
         final t = widget.curve.transform(_controller.value);
         return Transform.translate(
           offset: Offset(0, widget.slideDistance * (1 - t)),
-          child: Opacity(opacity: t, child: widget.child),
+          child: Opacity(opacity: t.clamp(0.0, 1.0), child: widget.child),
         );
       },
     );

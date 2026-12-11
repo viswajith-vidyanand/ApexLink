@@ -106,6 +106,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   int _ghostGeneration = 0;
   Timer? _ghostTimer;
   bool _savedFlash = false;
+  late final bool _initialMotionEnabled = DriveMotion.motionEnabled;
 
   late final AnimationController _saveFlashController =
       AnimationController(
@@ -308,29 +309,36 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: DrivePalette.surface,
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _header(),
-            const SizedBox(height: 12),
-            Expanded(
-              child: SlidingFadeSwitcher(
-                switchKey: _tab,
-                durationMs: 280,
-                child: switch (_tab) {
-                  1 => _gyroTab(),
-                  2 => _lanTab(),
-                  _ => _layoutTab(),
-                },
+    return PopScope<DriveSettingsResult>(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop && result == null) {
+          DriveMotion.motionEnabled = _initialMotionEnabled;
+        }
+      },
+      child: Scaffold(
+        backgroundColor: DrivePalette.surface,
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _header(),
+              const SizedBox(height: 12),
+              Expanded(
+                child: SlidingFadeSwitcher(
+                  switchKey: _tab,
+                  durationMs: 280,
+                  child: switch (_tab) {
+                    1 => _gyroTab(),
+                    2 => _lanTab(),
+                    _ => _layoutTab(),
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            _bottomActions(),
-          ],
+              const SizedBox(height: 10),
+              _bottomActions(),
+            ],
+          ),
         ),
       ),
     );
@@ -891,7 +899,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
           curve: DriveMotion.springOut,
           builder: (context, t, stackChild) {
             return Opacity(
-              opacity: t,
+              opacity: t.clamp(0.0, 1.0),
               child: Transform.scale(scale: 0.9 + 0.1 * t, child: stackChild),
             );
           },

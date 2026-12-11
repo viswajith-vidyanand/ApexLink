@@ -137,15 +137,22 @@ final class ElasticMorphIcon extends StatelessWidget {
       switchOutCurve: DriveMotion.easeIn,
       transitionBuilder: (child, animation) {
         if (duration == Duration.zero) return child;
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.4, end: 1.0).animate(animation),
-            child: RotationTransition(
-              turns: Tween<double>(begin: -0.125, end: 0.0).animate(animation),
-              child: child,
-            ),
-          ),
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (context, inner) {
+            final t = animation.value;
+            final opacity = t.clamp(0.0, 1.0);
+            final scale = 0.4 + 0.6 * t;
+            final turns = -0.125 * (1.0 - t);
+            return Opacity(
+              opacity: opacity,
+              child: Transform.rotate(
+                angle: turns * 2 * math.pi,
+                child: Transform.scale(scale: scale, child: inner),
+              ),
+            );
+          },
+          child: child,
         );
       },
       child: Icon(
