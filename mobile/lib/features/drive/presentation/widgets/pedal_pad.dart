@@ -402,17 +402,13 @@ class _PedalPadState extends State<PedalPad> {
                   ]
                 : null,
           ),
-          child: AnimatedSwitcher(
-            duration: DriveMotion.duration(context, 160),
-            switchInCurve: DriveMotion.springOut,
-            child: Icon(
-              _locked ? Icons.lock : Icons.lock_open_outlined,
-              key: ValueKey<bool>(_locked),
-              size: size * 0.5,
-              color: _locked
-                  ? DrivePalette.cautionAmber
-                  : DrivePalette.slateMuted,
-            ),
+          child: ElasticMorphIcon(
+            icon: _locked ? Icons.lock : Icons.lock_open_outlined,
+            morphKey: _locked,
+            size: size * 0.5,
+            color: _locked
+                ? DrivePalette.cautionAmber
+                : DrivePalette.slateMuted,
           ),
         ),
       ),

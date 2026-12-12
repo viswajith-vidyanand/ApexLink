@@ -2,6 +2,8 @@ package com.simracing.sim_racing_controller
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -9,6 +11,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -74,10 +77,43 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 }
                 result.success(null)
+            } else if (call.method == "isVpnActive") {
+                result.success(isVpnTransportActive())
+            } else if (call.method == "openVpnSettings") {
+                val vpnIntent = Intent(Settings.ACTION_VPN_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    startActivity(vpnIntent)
+                } catch (_: Exception) {
+                    startActivity(
+                        Intent(Settings.ACTION_WIRELESS_SETTINGS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
+                }
+                result.success(null)
             } else {
                 result.notImplemented()
             }
         }
+    }
+
+    private fun isVpnTransportActive(): Boolean {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val activeCaps = manager.activeNetwork?.let { manager.getNetworkCapabilities(it) }
+        if (activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+            return true
+        }
+        @Suppress("DEPRECATION")
+        for (network in manager.allNetworks) {
+            val caps = manager.getNetworkCapabilities(network)
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun setVibrationAmplitude(amplitude: Int) {

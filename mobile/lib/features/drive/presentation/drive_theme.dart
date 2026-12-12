@@ -209,8 +209,8 @@ PageRoute<T> buildFluidPageRoute<T>(
 }
 
 /// Shared segmented control with a luminous capsule pill that glides smoothly
-/// between options when switching steering modes or connection tabs.
-final class SlidingPillRail extends StatelessWidget {
+/// between options with a subtle elastic stretch when switching modes or tabs.
+final class SlidingPillRail extends StatefulWidget {
   const SlidingPillRail({
     required this.labels,
     required this.selectedIndex,
@@ -237,18 +237,51 @@ final class SlidingPillRail extends StatelessWidget {
   final Color? trackColor;
 
   @override
+  State<SlidingPillRail> createState() => _SlidingPillRailState();
+}
+
+class _SlidingPillRailState extends State<SlidingPillRail>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glideController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void didUpdateWidget(SlidingPillRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      final duration = DriveMotion.duration(context, 340);
+      _glideController.duration = duration;
+      if (duration > Duration.zero) {
+        _glideController.forward(from: 0);
+      } else {
+        _glideController.value = 0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _glideController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final count = labels.length;
-    final clampedIndex = count > 0 ? selectedIndex.clamp(0, count - 1) : 0;
+    final count = widget.labels.length;
+    final clampedIndex = count > 0 ? widget.selectedIndex.clamp(0, count - 1) : 0;
     final xAlign = count > 1 ? -1.0 + (2.0 * clampedIndex) / (count - 1) : 0.0;
-    final rail = Container(
-      width: width,
-      height: height,
+    final reduced = DriveMotion.reducedMotion(context);
+    return Container(
+      width: widget.width,
+      height: widget.height,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: trackColor ?? DrivePalette.trackWell,
+        color: widget.trackColor ?? DrivePalette.trackWell,
         border: Border.all(
-          color: locked
+          color: widget.locked
               ? DrivePalette.gunmetal.withValues(alpha: 0.7)
               : DrivePalette.gunmetal,
         ),
@@ -259,24 +292,37 @@ final class SlidingPillRail extends StatelessWidget {
           if (count > 0)
             AnimatedAlign(
               alignment: Alignment(xAlign, 0),
-              duration: DriveMotion.duration(context, 280),
-              curve: DriveMotion.springOut,
+              duration: DriveMotion.duration(context, 340),
+              curve: Curves.fastOutSlowIn,
               child: FractionallySizedBox(
                 widthFactor: 1 / count,
                 heightFactor: 1,
-                child: AnimatedContainer(
-                  duration: DriveMotion.duration(context, 220),
-                  curve: DriveMotion.springOut,
-                  decoration: BoxDecoration(
-                    color: DrivePalette.pitWhite,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: DrivePalette.pitWhite.withValues(alpha: 0.24),
-                        blurRadius: 10,
-                        spreadRadius: 0.5,
-                      ),
-                    ],
+                child: AnimatedBuilder(
+                  animation: _glideController,
+                  builder: (context, child) {
+                    final impulse = (!reduced && _glideController.isAnimating)
+                        ? math.sin(_glideController.value * math.pi)
+                        : 0.0;
+                    return Transform.scale(
+                      scaleX: 1.0 + 0.12 * impulse,
+                      scaleY: 1.0 - 0.08 * impulse,
+                      child: child,
+                    );
+                  },
+                  child: AnimatedContainer(
+                    duration: DriveMotion.duration(context, 280),
+                    curve: Curves.fastOutSlowIn,
+                    decoration: BoxDecoration(
+                      color: DrivePalette.pitWhite,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: DrivePalette.pitWhite.withValues(alpha: 0.24),
+                          blurRadius: 10,
+                          spreadRadius: 0.5,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -288,11 +334,13 @@ final class SlidingPillRail extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     selected: i == clampedIndex,
-                    label: semanticLabels != null && i < semanticLabels!.length
-                        ? semanticLabels![i]
-                        : labels[i],
+                    label:
+                        widget.semanticLabels != null &&
+                            i < widget.semanticLabels!.length
+                        ? widget.semanticLabels![i]
+                        : widget.labels[i],
                     child: InkWell(
-                      onTap: () => onSelected(i),
+                      onTap: () => widget.onSelected(i),
                       borderRadius: BorderRadius.circular(999),
                       child: Center(
                         child: FittedBox(
@@ -303,16 +351,16 @@ final class SlidingPillRail extends StatelessWidget {
                             style: DefaultTextStyle.of(context).style.copyWith(
                               color: i == clampedIndex
                                   ? DrivePalette.carbon
-                                  : locked
+                                  : widget.locked
                                   ? DrivePalette.slateMuted.withValues(
                                       alpha: 0.6,
                                     )
                                   : DrivePalette.slateMuted,
-                              fontSize: fontSize,
+                              fontSize: widget.fontSize,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: letterSpacing,
+                              letterSpacing: widget.letterSpacing,
                             ),
-                            child: Text(labels[i], maxLines: 1),
+                            child: Text(widget.labels[i], maxLines: 1),
                           ),
                         ),
                       ),
@@ -324,51 +372,138 @@ final class SlidingPillRail extends StatelessWidget {
         ],
       ),
     );
-    return rail;
   }
 }
 
-/// Reusable panel switcher matching the mock panel-enter: incoming panel
-/// fades/slides/scales in over 260ms (hub) or 280ms (settings) while the
-/// outgoing panel is hidden instantly.
-final class SlidingFadeSwitcher extends StatelessWidget {
+/// Direction-aware panel carousel switcher for connection tabs and settings
+/// pages: outgoing content slides & fades cleanly opposite the navigation
+/// direction while incoming content glides smoothly into place.
+final class SlidingFadeSwitcher extends StatefulWidget {
   const SlidingFadeSwitcher({
     required this.switchKey,
     required this.child,
-    this.durationMs = 260,
+    this.index,
+    this.durationMs = 360,
+    this.reverseDurationMs = 300,
+    this.alignment = Alignment.topCenter,
+    this.clip = true,
+    this.boundedHeight = false,
     super.key,
   });
 
   final Object switchKey;
   final Widget child;
+  final int? index;
   final int durationMs;
+  final int reverseDurationMs;
+  final AlignmentGeometry alignment;
+  final bool clip;
+  final bool boundedHeight;
+
+  @override
+  State<SlidingFadeSwitcher> createState() => _SlidingFadeSwitcherState();
+}
+
+class _SlidingFadeSwitcherState extends State<SlidingFadeSwitcher> {
+  int _direction = 1;
+
+  static int? _orderOf(SlidingFadeSwitcher w) {
+    if (w.index != null) return w.index;
+    final k = w.switchKey;
+    if (k is int) return k;
+    if (k is bool) return k ? 1 : 0;
+    return null;
+  }
+
+  @override
+  void didUpdateWidget(SlidingFadeSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.switchKey != oldWidget.switchKey) {
+      final next = _orderOf(widget);
+      final prev = _orderOf(oldWidget);
+      if (next != null && prev != null && next != prev) {
+        _direction = next > prev ? 1 : -1;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final duration = DriveMotion.duration(context, durationMs);
-    return AnimatedSwitcher(
+    final duration = DriveMotion.duration(context, widget.durationMs);
+    final reverseDuration = DriveMotion.duration(
+      context,
+      widget.reverseDurationMs,
+    );
+    final currentKey = ValueKey<Object>(widget.switchKey);
+    final dir = _direction;
+
+    Widget switcher = AnimatedSwitcher(
       duration: duration,
-      reverseDuration: DriveMotion.duration(context, 1),
-      switchInCurve: DriveMotion.springOut,
-      switchOutCurve: DriveMotion.easeOut,
-      transitionBuilder: (tabChild, animation) {
-        if (duration == Duration.zero) return tabChild;
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.03),
-              end: Offset.zero,
-            ).animate(animation),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
-              child: tabChild,
-            ),
-          ),
+      reverseDuration: reverseDuration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          alignment: widget.alignment,
+          children: <Widget>[
+            // Position departing panels so Stack height immediately tracks
+            // currentChild for AnimatedSize, while keeping bounded height
+            // when hosted inside Expanded (e.g. GridView inside Deck/Settings).
+            for (final previous in previousChildren)
+              if (widget.boundedHeight)
+                Positioned.fill(child: previous)
+              else
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: previous,
+                ),
+            ?currentChild,
+          ],
         );
       },
-      child: KeyedSubtree(key: ValueKey<Object>(switchKey), child: child),
+      transitionBuilder: (tabChild, animation) {
+        if (duration == Duration.zero) return tabChild;
+        final isIncoming = tabChild.key == currentKey;
+        final offset = Tween<Offset>(
+          begin: isIncoming
+              ? Offset(dir * 0.28, 0)
+              : Offset(-dir * 0.28, 0),
+          end: Offset.zero,
+        ).animate(animation);
+        final opacity = isIncoming
+            ? CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+              )
+            : CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.25, 1.0, curve: Curves.easeOut),
+              );
+        final scale = Tween<double>(
+          begin: isIncoming ? 0.94 : 0.94,
+          end: 1.0,
+        ).animate(animation);
+        Widget content = FadeTransition(
+          opacity: opacity,
+          child: SlideTransition(
+            position: offset,
+            child: ScaleTransition(scale: scale, child: tabChild),
+          ),
+        );
+        if (!isIncoming) {
+          content = IgnorePointer(child: ExcludeSemantics(child: content));
+        }
+        return content;
+      },
+      child: KeyedSubtree(key: currentKey, child: widget.child),
     );
+
+    if (widget.clip) {
+      switcher = ClipRect(child: switcher);
+    }
+    return switcher;
   }
 }
 
@@ -446,6 +581,7 @@ class _SpinningSettingsButtonState extends State<SpinningSettingsButton>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 380),
+    animationBehavior: AnimationBehavior.preserve,
   );
   bool _pressing = false;
 

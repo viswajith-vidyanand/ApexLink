@@ -62,6 +62,11 @@ public sealed record UpdateManifest(
         string currentBuild,
         string currentVersion)
     {
+        if (CompareVersions(manifest.Version, currentVersion) < 0)
+        {
+            return false;
+        }
+
         var manifestBuild = manifest.Build.Trim();
         var build = currentBuild.Trim();
         if (manifestBuild.Length > 0 && build.Length > 0)

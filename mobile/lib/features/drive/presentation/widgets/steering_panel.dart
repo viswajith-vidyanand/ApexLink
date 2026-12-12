@@ -14,7 +14,9 @@ final class SteeringPanel extends StatefulWidget {
     this.onRecenter,
     this.sensorError,
     this.enabled = true,
+    this.includeKeys = true,
     this.resetGeneration = 0,
+    this.wheelLockDegrees = 90.0,
     super.key,
   });
 
@@ -24,7 +26,9 @@ final class SteeringPanel extends StatefulWidget {
   final VoidCallback? onRecenter;
   final Object? sensorError;
   final bool enabled;
+  final bool includeKeys;
   final int resetGeneration;
+  final double wheelLockDegrees;
 
   @override
   State<SteeringPanel> createState() => _SteeringPanelState();
@@ -41,6 +45,7 @@ class _SteeringPanelState extends State<SteeringPanel>
     vsync: this,
     value: 1,
     duration: const Duration(milliseconds: 280),
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   late final CurvedAnimation _modeCurve = CurvedAnimation(
@@ -52,6 +57,7 @@ class _SteeringPanelState extends State<SteeringPanel>
       AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 200),
+        animationBehavior: AnimationBehavior.preserve,
       )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() => _recenterActive = false);
@@ -164,14 +170,17 @@ class _SteeringPanelState extends State<SteeringPanel>
                                 rightPressed: _rightPressed,
                                 onChanged: _setButton,
                                 enabled: widget.enabled,
+                                includeKeys: widget.includeKeys,
                                 resetGeneration: widget.resetGeneration,
                               ),
                               SteeringMode.wheel => _TouchWheel(
                                 displaySteering: animatedSteering,
                                 controlSteering: widget.steering,
+                                wheelLockDegrees: widget.wheelLockDegrees,
                                 onChanged: widget.onSteeringChanged,
                                 onDragChanged: _setWheelDragging,
                                 enabled: widget.enabled,
+                                includeKeys: widget.includeKeys,
                                 resetGeneration: widget.resetGeneration,
                               ),
                               SteeringMode.gyro => _WheelGraphic(
@@ -247,7 +256,7 @@ class _SteeringPanelState extends State<SteeringPanel>
                     child: Text(
                       widget.sensorError != null
                           ? '—'
-                          : '${(animatedSteering * 90).round()}°',
+                          : '${(animatedSteering * widget.wheelLockDegrees).round()}°',
                       maxLines: 1,
                       style: const TextStyle(
                         color: DrivePalette.slateMuted,
@@ -275,6 +284,7 @@ final class _ButtonSteering extends StatelessWidget {
     required this.rightPressed,
     required this.onChanged,
     required this.enabled,
+    this.includeKeys = true,
     required this.resetGeneration,
   });
 
@@ -282,6 +292,7 @@ final class _ButtonSteering extends StatelessWidget {
   final bool rightPressed;
   final void Function({required bool left, required bool pressed}) onChanged;
   final bool enabled;
+  final bool includeKeys;
   final int resetGeneration;
 
   @override
@@ -291,7 +302,9 @@ final class _ButtonSteering extends StatelessWidget {
       children: <Widget>[
         Expanded(
           child: SteerPadButton(
-            key: const ValueKey<String>('left-steer-button'),
+            key: includeKeys
+                ? const ValueKey<String>('left-steer-button')
+                : null,
             label: 'HOLD LEFT',
             icon: Icons.arrow_back,
             pressed: leftPressed,
@@ -303,7 +316,9 @@ final class _ButtonSteering extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: SteerPadButton(
-            key: const ValueKey<String>('right-steer-button'),
+            key: includeKeys
+                ? const ValueKey<String>('right-steer-button')
+                : null,
             label: 'HOLD RIGHT',
             icon: Icons.arrow_forward,
             pressed: rightPressed,
@@ -450,7 +465,9 @@ final class _TouchWheel extends StatefulWidget {
     required this.onChanged,
     required this.onDragChanged,
     required this.enabled,
+    this.includeKeys = true,
     required this.resetGeneration,
+    this.wheelLockDegrees = 90.0,
   });
 
   /// Animated value painted by the wheel graphic.
@@ -462,7 +479,9 @@ final class _TouchWheel extends StatefulWidget {
   final ValueChanged<double> onChanged;
   final ValueChanged<bool> onDragChanged;
   final bool enabled;
+  final bool includeKeys;
   final int resetGeneration;
+  final double wheelLockDegrees;
 
   @override
   State<_TouchWheel> createState() => _TouchWheelState();
@@ -504,7 +523,7 @@ class _TouchWheelState extends State<_TouchWheel> {
   void _begin(PointerEvent event, double width, double height) {
     if (!widget.enabled || _activePointer != null) return;
     _activePointer = event.pointer;
-    _startSteerDeg = widget.controlSteering * 90;
+    _startSteerDeg = widget.controlSteering * widget.wheelLockDegrees;
     _startPointerDeg = _angleDeg(event.localPosition, width, height);
     widget.onDragChanged(true);
   }
@@ -521,8 +540,9 @@ class _TouchWheelState extends State<_TouchWheel> {
     final delta = _normalizeDeg(
       _angleDeg(event.localPosition, width, height) - _startPointerDeg,
     );
-    final targetDeg = (_startSteerDeg + delta).clamp(-90.0, 90.0);
-    widget.onChanged(targetDeg / 90);
+    final limit = widget.wheelLockDegrees;
+    final targetDeg = (_startSteerDeg + delta).clamp(-limit, limit);
+    widget.onChanged(targetDeg / limit);
   }
 
   void _release(PointerEvent event) {
@@ -559,7 +579,9 @@ class _TouchWheelState extends State<_TouchWheel> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return Listener(
-                    key: const ValueKey<String>('touch-wheel'),
+                    key: widget.includeKeys
+                        ? const ValueKey<String>('touch-wheel')
+                        : null,
                     behavior: HitTestBehavior.opaque,
                     onPointerDown: (event) => _begin(
                       event,
@@ -591,7 +613,8 @@ class _TouchWheelState extends State<_TouchWheel> {
                   enabled: widget.enabled,
                   chevronNudgeDirection: -1,
                   onTap: () => widget.onChanged(
-                    (widget.controlSteering - 15 / 90).clamp(-1.0, 1.0),
+                    (widget.controlSteering - 15 / widget.wheelLockDegrees)
+                        .clamp(-1.0, 1.0),
                   ),
                 ),
               ),
@@ -615,7 +638,8 @@ class _TouchWheelState extends State<_TouchWheel> {
                   enabled: widget.enabled,
                   chevronNudgeDirection: 1,
                   onTap: () => widget.onChanged(
-                    (widget.controlSteering + 15 / 90).clamp(-1.0, 1.0),
+                    (widget.controlSteering + 15 / widget.wheelLockDegrees)
+                        .clamp(-1.0, 1.0),
                   ),
                 ),
               ),

@@ -19,6 +19,13 @@ public static class DriveSessionRunner
     public const int PhoneTelemetryPort = 20129;
     public const int PhoneMapCapturePort = 20130;
 
+    /// <summary>
+    /// If control traffic stops for at least this duration (e.g., phone app
+    /// closed and relaunched with reset sequence/DHCP IP), the next valid
+    /// session frame can re-bind source IP and reset sequence tracking.
+    /// </summary>
+    internal static readonly TimeSpan RePairSilenceThreshold = TimeSpan.FromSeconds(2);
+
     private static int _testPatternRequested;
     private static int _paused;
 
@@ -40,14 +47,39 @@ public static class DriveSessionRunner
         Interlocked.Exchange(ref _testPatternRequested, 1);
 
     /// <summary>
+    /// Binds the FH6 telemetry UDP socket with dual-stack IPv4/IPv6 when
+    /// available so packets targeted at 127.0.0.1, ::1, or LAN IPv4/IPv6
+    /// all arrive on the same listener.
+    /// </summary>
+    internal static UdpClient CreateTelemetrySocket(int port)
+    {
+        try
+        {
+            var socket = new UdpClient(AddressFamily.InterNetworkV6);
+            socket.Client.DualMode = true;
+            socket.Client.Bind(new IPEndPoint(IPAddress.IPv6Any, port));
+            return socket;
+        }
+        catch (SocketException)
+        {
+            return new UdpClient(new IPEndPoint(IPAddress.Any, port));
+        }
+    }
+
+    /// <summary>
     /// FH6 Data Out runs on this same PC, but users commonly point it at the
-    /// PC's LAN IP instead of 127.0.0.1. Accept telemetry from loopback or
-    /// any local interface address; reject everything else.
+    /// PC's LAN IP instead of 127.0.0.1 (or IPv6/loopback). Accept telemetry
+    /// from loopback or any local interface address; reject everything else.
     /// </summary>
     internal static bool IsLocalTelemetrySource(
         IPAddress address,
-        IReadOnlySet<IPAddress> localAddresses) =>
-        localAddresses.Contains(address);
+        IReadOnlySet<IPAddress> localAddresses)
+    {
+        var normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        return IPAddress.IsLoopback(normalized) ||
+               localAddresses.Contains(normalized) ||
+               localAddresses.Contains(address);
+    }
 
     public static Task RunAsync(
         IPAddress phoneIp,
@@ -60,7 +92,8 @@ public static class DriveSessionRunner
             cancellationToken,
             report,
             onStatus: null,
-            captureMapPacket: null);
+            captureMapPacket: null,
+            onLeftThumbPressed: null);
 
     public static async Task RunAsync(
         IPAddress phoneIp,
@@ -68,7 +101,8 @@ public static class DriveSessionRunner
         CancellationToken cancellationToken,
         Action<string>? report,
         Action<DriveSessionSnapshot>? onStatus,
-        Func<uint, uint, byte[]?>? captureMapPacket = null)
+        Func<uint, uint, byte[]?>? captureMapPacket = null,
+        Action? onLeftThumbPressed = null)
     {
         ArgumentNullException.ThrowIfNull(phoneIp);
 
@@ -77,7 +111,7 @@ public static class DriveSessionRunner
         // this slice; RunCoreAsync's configured-phone source filter is the
         // control. Binding it to the selected laptop LAN IP is future work.
         using var controlSocket = new UdpClient(ControlListenPort);
-        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Any, TelemetryListenPort));
+        using var telemetrySocket = CreateTelemetrySocket(TelemetryListenPort);
         using var phoneSocket = new UdpClient();
         var phoneTelemetryEndpoint = new IPEndPoint(phoneIp, PhoneTelemetryPort);
         var phoneMapEndpoint = new IPEndPoint(phoneIp, PhoneMapCapturePort);
@@ -88,10 +122,12 @@ public static class DriveSessionRunner
             discoverySocket = new UdpClient(
                 new IPEndPoint(IPAddress.Any, DiscoveryResponder.DiscoveryPort));
         }
-        catch (SocketException)
+        catch (SocketException ex)
         {
             // Another bridge instance already owns discovery; pairing by
             // QR/manual IP still works.
+            report?.Invoke(
+                $"LAN discovery disabled (UDP {DiscoveryResponder.DiscoveryPort} busy: {ex.SocketErrorCode}); QR & Manual IP still work.");
         }
 
         using var discoveryCts =
@@ -122,7 +158,8 @@ public static class DriveSessionRunner
                 cancellationToken,
                 report,
                 onStatus,
-                captureMapPacket).ConfigureAwait(false);
+                captureMapPacket,
+                onLeftThumbPressed).ConfigureAwait(false);
         }
         finally
         {
@@ -150,16 +187,17 @@ public static class DriveSessionRunner
         CancellationToken cancellationToken,
         Action<string>? report = null,
         Action<DriveSessionSnapshot>? onStatus = null,
-        Func<uint, uint, byte[]?>? captureMapPacket = null)
+        Func<uint, uint, byte[]?>? captureMapPacket = null,
+        Action? onLeftThumbPressed = null)
     {
         var input = new DriveInputProcessor(sessionId, TimeSpan.FromMilliseconds(250));
         var freshness = new Fh6TelemetryFreshnessEvaluator(TimeSpan.FromSeconds(1));
-        var localAddresses = new HashSet<IPAddress> { IPAddress.Loopback };
+        var localAddresses = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
         foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
         {
             foreach (var unicast in adapter.GetIPProperties().UnicastAddresses)
             {
-                if (unicast.Address.AddressFamily == AddressFamily.InterNetwork)
+                if (unicast.Address.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6)
                 {
                     localAddresses.Add(unicast.Address);
                 }
@@ -180,6 +218,13 @@ public static class DriveSessionRunner
         ulong acceptedPackets = 0;
         ulong ignoredPackets = 0;
         ulong telemetryPacketsReceived = 0;
+        ulong telemetryPacketsRejected = 0;
+        string? lastTelemetryDiagnostic = null;
+        var rateWindowStart = TimeSpan.Zero;
+        var controlWindowPackets = 0;
+        var telemetryWindowPackets = 0;
+        double controlRate = 0;
+        double telemetryRate = 0;
         var firstTelemetryReported = false;
         var noTelemetryWarned = false;
         var testPatternEnd = TimeSpan.Zero;
@@ -189,6 +234,7 @@ public static class DriveSessionRunner
         double lastThrottle = 0;
         double lastBrake = 0;
         uint lastButtons = 0;
+        uint previousSubmittedButtons = 0;
         SetPaused(false);
 
         Report("Virtual Xbox 360 controller ready.");
@@ -249,29 +295,78 @@ public static class DriveSessionRunner
             {
                 var result = await controlReceive.ConfigureAwait(false);
                 var sourceAddress = result.RemoteEndPoint.Address;
-                var sourceAllowed =
-                    pairedPhoneAddress is null || sourceAddress.Equals(pairedPhoneAddress);
-                if (sourceAllowed &&
-                    ControlFrameV1Codec.TryDecode(result.Buffer, out var frame, out _) &&
-                    input.TryAccept(frame!))
+                var streamWasSilent =
+                    lastControlTimestamp > 0 &&
+                    Stopwatch.GetElapsedTime(lastControlTimestamp) >= RePairSilenceThreshold;
+
+                var accepted = false;
+                if (ControlFrameV1Codec.TryDecode(result.Buffer, out var frame, out _) &&
+                    frame!.SessionId == sessionId)
                 {
-                    if (pairedPhoneAddress is null)
+                    var sourceAllowed =
+                        pairedPhoneAddress is null ||
+                        sourceAddress.Equals(pairedPhoneAddress) ||
+                        streamWasSilent;
+
+                    if (sourceAllowed)
+                    {
+                        if (streamWasSilent && !sourceAddress.Equals(pairedPhoneAddress))
+                        {
+                            pairedPhoneAddress = null;
+                            input = new DriveInputProcessor(sessionId, TimeSpan.FromMilliseconds(250));
+                        }
+
+                        accepted = input.TryAccept(frame);
+                        if (!accepted && streamWasSilent)
+                        {
+                            // Phone restarted its session clock after >=2s of silence,
+                            // so allow its fresh sequence stream to resume immediately.
+                            input = new DriveInputProcessor(sessionId, TimeSpan.FromMilliseconds(250));
+                            accepted = input.TryAccept(frame);
+                        }
+                    }
+                }
+
+                if (accepted && frame is not null)
+                {
+                    var previousPhone = pairedPhoneAddress;
+                    if (previousPhone is null || !sourceAddress.Equals(previousPhone))
                     {
                         pairedPhoneAddress = sourceAddress;
                         phoneTelemetryEndpoint =
                             new IPEndPoint(sourceAddress, phoneTelemetryEndpoint.Port);
                         phoneMapEndpoint =
                             new IPEndPoint(sourceAddress, phoneMapEndpoint.Port);
-                        Report($"Paired phone {sourceAddress} (telemetry will be sent here).");
+                        Report(
+                            previousPhone is null
+                                ? $"Paired phone {sourceAddress} (telemetry will be sent here)."
+                                : $"Re-paired phone {sourceAddress} (telemetry will be sent here).");
                     }
 
                     if (!IsPaused)
                     {
                         var submitNow = Stopwatch.GetElapsedTime(startTimestamp);
-                        var submitFrame = ApplyTestPatternIfActive(frame!, submitNow, ref testPatternEnd);
+                        var submitFrame = ApplyTestPatternIfActive(frame, submitNow, ref testPatternEnd);
 
                         gamepad.Submit(submitFrame);
                         acceptedPackets++;
+                        controlWindowPackets++;
+                        var leftThumbPressedNow =
+                            (submitFrame.Buttons & (uint)ControlButtons.LeftThumb) != 0 &&
+                            (previousSubmittedButtons & (uint)ControlButtons.LeftThumb) == 0;
+                        previousSubmittedButtons = submitFrame.Buttons;
+                        if (leftThumbPressedNow && onLeftThumbPressed is not null)
+                        {
+                            try
+                            {
+                                onLeftThumbPressed();
+                            }
+                            catch
+                            {
+                                // Optional keystroke helper must never disrupt control packets.
+                            }
+                        }
+
                         lastSteering = submitFrame.Steering;
                         lastThrottle = submitFrame.Throttle;
                         lastBrake = submitFrame.Brake;
@@ -282,6 +377,7 @@ public static class DriveSessionRunner
                     {
                         gamepad.Neutralize();
                         controlsNeutral = true;
+                        previousSubmittedButtons = 0;
                         lastSteering = 0;
                         lastThrottle = 0;
                         lastBrake = 0;
@@ -306,6 +402,8 @@ public static class DriveSessionRunner
                         latestTelemetry = telemetry;
                         lastTelemetryTimestamp = Stopwatch.GetTimestamp();
                         telemetryPacketsReceived++;
+                        telemetryWindowPackets++;
+                        lastTelemetryDiagnostic = null;
                         if (!firstTelemetryReported)
                         {
                             firstTelemetryReported = true;
@@ -314,12 +412,25 @@ public static class DriveSessionRunner
                     }
                     else
                     {
+                        telemetryPacketsRejected++;
+                        lastTelemetryDiagnostic = $"{result.Buffer.Length}B rejected ({parseError})";
                         var elapsedNow = Stopwatch.GetElapsedTime(startTimestamp);
                         if (elapsedNow >= nextParseWarning)
                         {
                             nextParseWarning = elapsedNow + TimeSpan.FromSeconds(5);
-                            Report($"FH6 packet from {result.RemoteEndPoint} rejected: {parseError}");
+                            Report($"FH6 packet from {result.RemoteEndPoint} rejected ({result.Buffer.Length} B): {parseError}");
                         }
+                    }
+                }
+                else
+                {
+                    telemetryPacketsRejected++;
+                    lastTelemetryDiagnostic = $"Ignored UDP 20127 packet from {result.RemoteEndPoint.Address}";
+                    var elapsedNow = Stopwatch.GetElapsedTime(startTimestamp);
+                    if (elapsedNow >= nextParseWarning)
+                    {
+                        nextParseWarning = elapsedNow + TimeSpan.FromSeconds(5);
+                        Report($"Ignored non-local UDP 20127 telemetry packet from {result.RemoteEndPoint} ({result.Buffer.Length} B).");
                     }
                 }
 
@@ -390,7 +501,7 @@ public static class DriveSessionRunner
                     now >= TimeSpan.FromSeconds(10))
                 {
                     noTelemetryWarned = true;
-                    Report("No FH6 Data Out packets yet. In game: Settings > HUD and Gameplay > Data Out ON, IP 127.0.0.1 or this PC's IP, port 20127.");
+                    Report("No FH6 Data Out packets yet. In game: Settings > HUD and Gameplay > Data Out ON, IP <this PC's LAN IP> or 127.0.0.1, port 20127, save & drive un-paused.");
                 }
 
                 var bytes = Encoding.UTF8.GetBytes(
@@ -504,6 +615,29 @@ public static class DriveSessionRunner
 
             if (onStatus is not null && now >= nextStatusPublish)
             {
+                var rateElapsed = (now - rateWindowStart).TotalSeconds;
+                if (rateElapsed >= 1.0)
+                {
+                    controlRate = controlWindowPackets / rateElapsed;
+                    telemetryRate = telemetryWindowPackets / rateElapsed;
+                    controlWindowPackets = 0;
+                    telemetryWindowPackets = 0;
+                    rateWindowStart = now;
+                }
+
+                var controlAgeSeconds = lastControlTimestamp == 0
+                    ? (double?)null
+                    : Stopwatch.GetElapsedTime(lastControlTimestamp).TotalSeconds;
+                var telemetryAgeSeconds = latestTelemetry is null
+                    ? (double?)null
+                    : Stopwatch.GetElapsedTime(lastTelemetryTimestamp).TotalSeconds;
+                var effectiveControlRate = controlAgeSeconds is > 1.5
+                    ? 0
+                    : controlRate > 0 ? controlRate : controlWindowPackets;
+                var effectiveTelemetryRate = telemetryAgeSeconds is null or > 1.5
+                    ? 0
+                    : telemetryRate > 0 ? telemetryRate : telemetryWindowPackets;
+
                 var live = state == Fh6TelemetryFreshness.Live && latestTelemetry is not null;
                 onStatus(new DriveSessionSnapshot(
                     ControlPacketsAccepted: acceptedPackets,
@@ -519,13 +653,13 @@ public static class DriveSessionRunner
                     SpeedKph: live ? latestTelemetry!.SpeedMetersPerSecond * 3.6f : null,
                     MapFramesSent: mapFramesSent,
                     PairedPhoneAddress: pairedPhoneAddress?.ToString(),
-                    ControlAgeSeconds: lastControlTimestamp == 0
-                        ? null
-                        : Stopwatch.GetElapsedTime(lastControlTimestamp).TotalSeconds,
-                    TelemetryAgeSeconds: latestTelemetry is null
-                        ? null
-                        : Stopwatch.GetElapsedTime(lastTelemetryTimestamp).TotalSeconds,
-                    TelemetryPacketsReceived: telemetryPacketsReceived));
+                    ControlAgeSeconds: controlAgeSeconds,
+                    TelemetryAgeSeconds: telemetryAgeSeconds,
+                    TelemetryPacketsReceived: telemetryPacketsReceived,
+                    TelemetryPacketsRejected: telemetryPacketsRejected,
+                    TelemetryDiagnostic: telemetryPacketsReceived > 0 ? null : lastTelemetryDiagnostic,
+                    ControlPacketsPerSecond: effectiveControlRate,
+                    TelemetryPacketsPerSecond: effectiveTelemetryRate));
                 nextStatusPublish = now + TimeSpan.FromMilliseconds(100);
             }
         }

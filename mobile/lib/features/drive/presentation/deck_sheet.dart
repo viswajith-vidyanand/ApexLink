@@ -238,6 +238,10 @@ class _ControlDeckPageState extends State<ControlDeckPage> {
             Expanded(
               child: SlidingFadeSwitcher(
                 switchKey: _editMode,
+                index: _editMode ? 1 : 0,
+                durationMs: 320,
+                reverseDurationMs: 250,
+                boundedHeight: true,
                 child: _editMode
                     ? _CustomizeView(
                         slots: _slots,

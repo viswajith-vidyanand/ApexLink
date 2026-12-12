@@ -27,6 +27,7 @@ class _QrScannerPageState extends State<QrScannerPage>
   late final AnimationController _laser = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -55,7 +56,7 @@ class _QrScannerPageState extends State<QrScannerPage>
       } on Object {
         // Haptics are best-effort on unsupported devices.
       }
-      _popTimer = Timer(DriveMotion.duration(context, 400), () {
+      _popTimer = Timer(DriveMotion.duration(context, 150), () {
         if (mounted) Navigator.of(context).pop(raw);
       });
       return;

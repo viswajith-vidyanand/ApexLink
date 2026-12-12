@@ -34,6 +34,7 @@ class _WipeTransitionState extends State<WipeTransition>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _safetyTimer;
 
@@ -158,6 +159,7 @@ class _ScreenTransitionState extends State<ScreenTransition>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _safetyTimer;
 
@@ -258,6 +260,7 @@ class _StaggeredEnterState extends State<StaggeredEnter>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _delayTimer;
   Timer? _safetyTimer;
@@ -347,6 +350,7 @@ class _AnimatedNumberState extends State<AnimatedNumber>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   late num _currentValue = widget.value;
   num? _previousValue;
@@ -426,6 +430,7 @@ class _AnimatedTextCrossFadeState extends State<AnimatedTextCrossFade>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   String _currentText = '';
 
@@ -511,6 +516,7 @@ class _AnimatedIconPopState extends State<AnimatedIconPop>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -581,6 +587,7 @@ class _AnimatedValuePopState extends State<AnimatedValuePop>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -649,6 +656,7 @@ class _PressRippleState extends State<PressRipple> with TickerProviderStateMixin
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   void _handlePointerDown(PointerDownEvent _) {
@@ -751,6 +759,7 @@ class _ChevronNudgeState extends State<ChevronNudge>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -819,6 +828,7 @@ class _TogglePopState extends State<TogglePop>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -885,6 +895,7 @@ class _RpmLedSweepState extends State<RpmLedSweep>
     (i) => AnimationController(
       vsync: this,
       duration: widget.duration,
+      animationBehavior: AnimationBehavior.preserve,
     ),
   );
 
@@ -991,6 +1002,7 @@ class _SpringSliderState extends State<SpringSlider>
   late final AnimationController _springController = AnimationController(
     vsync: this,
     duration: widget.springDuration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   late final CurvedAnimation _springCurve;
   double _dragValue = 0;
@@ -1200,6 +1212,7 @@ class _HudModeTransitionState extends State<HudModeTransition>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
 
   @override
@@ -1274,6 +1287,7 @@ class _AnimatedGearIndicatorState extends State<AnimatedGearIndicator>
     vsync: this,
     duration: const Duration(milliseconds: _totalMs),
     value: 1,
+    animationBehavior: AnimationBehavior.preserve,
   );
   int _direction = 1;
   String? _outgoingGear;
@@ -1461,6 +1475,7 @@ class _StaggeredItemState extends State<_StaggeredItem>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _delayTimer;
 

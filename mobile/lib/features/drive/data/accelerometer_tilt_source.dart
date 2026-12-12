@@ -13,7 +13,7 @@ Stream<TiltSample> motionTiltSamples() async* {
   var gyroZ = 0.0;
   final gyroSubscription =
       gyroscopeEventStream(
-        samplingPeriod: const Duration(microseconds: 16667),
+        samplingPeriod: const Duration(microseconds: 10000),
       ).listen(
         (event) {
           gyroX = event.x;
@@ -28,7 +28,7 @@ Stream<TiltSample> motionTiltSamples() async* {
   final clock = Stopwatch()..start();
   try {
     await for (final event in accelerometerEventStream(
-      samplingPeriod: const Duration(microseconds: 16667),
+      samplingPeriod: const Duration(microseconds: 10000),
     )) {
       yield TiltSample(
         x: event.x,

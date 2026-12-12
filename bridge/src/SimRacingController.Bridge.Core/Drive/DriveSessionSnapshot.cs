@@ -18,4 +18,8 @@ public sealed record DriveSessionSnapshot(
     string? PairedPhoneAddress = null,
     double? ControlAgeSeconds = null,
     double? TelemetryAgeSeconds = null,
-    ulong TelemetryPacketsReceived = 0);
+    ulong TelemetryPacketsReceived = 0,
+    ulong TelemetryPacketsRejected = 0,
+    string? TelemetryDiagnostic = null,
+    double ControlPacketsPerSecond = 0,
+    double TelemetryPacketsPerSecond = 0);

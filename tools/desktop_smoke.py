@@ -69,7 +69,33 @@ with tempfile.TemporaryDirectory(prefix="src-desktop-smoke-") as sandbox_dir:
         except Exception:
             pass
 
+        status = window.child_window(auto_id="StatusText")
+        stop = window.child_window(auto_id="StopButton")
+        wait_until(
+            lambda: status.window_text() in ("STOPPED", "Listening", "RUNNING")
+            or status.window_text().startswith("Connected"),
+            timeout=10,
+            error_message="Bridge did not reach an initial ready/listening state.",
+        )
+
+        # If the bridge auto-started listening on launch, stop it before testing idle edit + validation.
+        if stop.is_enabled():
+            press_button(stop)
+            wait_until(
+                lambda: status.window_text() == "STOPPED",
+                timeout=15,
+                error_message="Bridge did not stop before validation check.",
+            )
+
         cap_mode = capture_window(window, ARTIFACTS / "desktop-bridge-stopped.png")
+
+        # Verify telemetry setup help (?) opens and returns on OKAY.
+        help_btn = window.child_window(auto_id="TelemetryHelpButton")
+        press_button(help_btn)
+        help_ok = window.child_window(auto_id="TelemetryHelpOkButton")
+        wait_until(lambda: help_ok.exists(), timeout=5, error_message="Telemetry help overlay did not open.")
+        press_button(help_ok)
+        wait_until(lambda: not help_ok.is_visible(), timeout=5, error_message="Telemetry help overlay did not close on OKAY.")
 
         # Open slide-over Calibration & Settings drawer (PhoneIpBox, HUD capture, LogBox).
         capture_toggle = window.child_window(auto_id="CaptureToggleButton")

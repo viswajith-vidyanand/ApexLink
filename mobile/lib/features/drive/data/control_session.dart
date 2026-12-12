@@ -12,7 +12,7 @@ final class ControlSession {
     required ControlFrameSink sink,
     required int sessionId,
     int initialSequence = 0,
-    Duration updateInterval = const Duration(microseconds: 16667),
+    Duration updateInterval = const Duration(microseconds: 10000),
   }) {
     if (sessionId <= 0 || sessionId > 0xFFFFFFFF) {
       throw ArgumentError.value(sessionId, 'sessionId', 'Must be a nonzero uint32.');

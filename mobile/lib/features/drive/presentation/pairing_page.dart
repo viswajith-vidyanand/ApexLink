@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
 import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
@@ -25,6 +26,8 @@ final class PairingPage extends StatefulWidget {
     this.onOpenSettings,
     this.onCheckUpdates,
     this.profileHint = '',
+    this.checkVpnActive,
+    this.onOpenVpnSettings,
     super.key,
   });
 
@@ -36,6 +39,8 @@ final class PairingPage extends StatefulWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onCheckUpdates;
   final String profileHint;
+  final Future<bool> Function()? checkVpnActive;
+  final VoidCallback? onOpenVpnSettings;
 
   /// Attempts a connection; true keeps the banner flow moving to
   /// [onEnter], false shows the failure state.
@@ -46,7 +51,10 @@ final class PairingPage extends StatefulWidget {
 }
 
 class _PairingPageState extends State<PairingPage>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  static const services.MethodChannel _deviceChannel = services.MethodChannel(
+    'com.simracing.apexlink/device',
+  );
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _host = TextEditingController(
     text: widget.initialHost,
@@ -58,16 +66,19 @@ class _PairingPageState extends State<PairingPage>
   late final AnimationController _laser = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
+    animationBehavior: AnimationBehavior.preserve,
   );
   // Mock cam-breathe: 6s full cycle ease-in-out (3s each way).
   late final AnimationController _breathe = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3000),
+    animationBehavior: AnimationBehavior.preserve,
   );
   // Mock LIVE dot pulse: 2s full cycle ease-in-out (1s each way).
   late final AnimationController _liveDot = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1000),
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _enterTimer;
 
@@ -80,13 +91,54 @@ class _PairingPageState extends State<PairingPage>
   List<DiscoveredHost> _hosts = const <DiscoveredHost>[];
   bool _connectionSuccess = false;
   bool _connectionFailure = false;
+  bool _vpnActive = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _laser.repeat(reverse: true);
     _breathe.repeat(reverse: true);
     _liveDot.repeat(reverse: true);
+    unawaited(_refreshVpnState());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshVpnState(rescanOnClear: true));
+    }
+  }
+
+  Future<void> _refreshVpnState({bool rescanOnClear = false}) async {
+    var active = false;
+    try {
+      if (widget.checkVpnActive != null) {
+        active = await widget.checkVpnActive!();
+      } else {
+        active = (await _deviceChannel.invokeMethod<bool>('isVpnActive')) ?? false;
+      }
+    } on Object {
+      active = false;
+    }
+    if (!mounted) return;
+    final wasActive = _vpnActive;
+    if (active != _vpnActive) {
+      setState(() => _vpnActive = active);
+    }
+    if (rescanOnClear && wasActive && !active && _tab == 1 && !_scanning) {
+      unawaited(_scanLan());
+    }
+  }
+
+  void _openVpnSettings() {
+    if (widget.onOpenVpnSettings != null) {
+      widget.onOpenVpnSettings!();
+      return;
+    }
+    unawaited(
+      _deviceChannel.invokeMethod<void>('openVpnSettings').catchError((Object _) {}),
+    );
   }
 
   @override
@@ -106,6 +158,7 @@ class _PairingPageState extends State<PairingPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _laser.dispose();
     _breathe.dispose();
     _liveDot.dispose();
@@ -129,7 +182,10 @@ class _PairingPageState extends State<PairingPage>
     }
   }
 
-  Future<void> _submit(ConnectionSettings settings) async {
+  Future<void> _submit(
+    ConnectionSettings settings, {
+    bool quickEnter = false,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -157,9 +213,13 @@ class _PairingPageState extends State<PairingPage>
       _connectionSuccess = true;
     });
     _syncLaser();
-    _enterTimer = Timer(const Duration(milliseconds: 800), () {
-      if (mounted) widget.onEnter?.call();
-    });
+    _enterTimer?.cancel();
+    _enterTimer = Timer(
+      Duration(milliseconds: quickEnter ? 180 : 800),
+      () {
+        if (mounted) widget.onEnter?.call();
+      },
+    );
   }
 
   void _connectManual() {
@@ -191,7 +251,9 @@ class _PairingPageState extends State<PairingPage>
       );
       return;
     }
-    _submit(parsed);
+    _host.text = parsed.host;
+    _session.text = parsed.sessionId.toString();
+    await _submit(parsed, quickEnter: true);
   }
 
   Future<void> _scanLan() async {
@@ -212,7 +274,7 @@ class _PairingPageState extends State<PairingPage>
   void _selectTab(int index) {
     setState(() => _tab = index);
     _syncLaser();
-    if (index == 1 && !_scanDone) {
+    if (index == 1 && !_scanning && (!_scanDone || _hosts.isEmpty)) {
       _scanLan();
     }
   }
@@ -235,7 +297,7 @@ class _PairingPageState extends State<PairingPage>
       widget.onEnter?.call();
       return;
     }
-    setState(() => _tab = 0);
+    _selectTab(0);
     _scanQr();
   }
 
@@ -273,17 +335,25 @@ class _PairingPageState extends State<PairingPage>
                         index: 1,
                         child: _heroBanner(landscapeShort),
                       ),
+                      if (_vpnActive) ...<Widget>[
+                        SizedBox(height: gap * 0.75),
+                        _vpnWarningCard(landscapeShort),
+                      ],
                       SizedBox(height: gap),
                       StaggeredEnter(index: 2, child: _tabs()),
                       SizedBox(height: gap),
                       StaggeredEnter(
                         index: 3,
                         child: AnimatedSize(
-                          duration: DriveMotion.duration(context, 240),
-                          curve: DriveMotion.springOut,
+                          duration: DriveMotion.duration(context, 360),
+                          curve: Curves.fastOutSlowIn,
                           alignment: Alignment.topCenter,
                           child: SlidingFadeSwitcher(
                             switchKey: _tab,
+                            index: _tab,
+                            durationMs: 380,
+                            reverseDurationMs: 320,
+                            alignment: Alignment.topCenter,
                             child: switch (_tab) {
                               1 => _lanPanel(),
                               2 => _manualPanel(),
@@ -595,8 +665,12 @@ class _PairingPageState extends State<PairingPage>
                           )
                         : ElasticMorphIcon(
                             key: const ValueKey<String>('qr-icon'),
-                            icon: Icons.qr_code_scanner,
-                            morphKey: false,
+                            icon: switch (_tab) {
+                              1 => Icons.radar,
+                              2 => Icons.lan_outlined,
+                              _ => Icons.qr_code_scanner,
+                            },
+                            morphKey: 'tab-$_tab',
                             color: DrivePalette.slateMuted,
                             size: 22,
                           ),
@@ -616,6 +690,77 @@ class _PairingPageState extends State<PairingPage>
                   },
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _vpnWarningCard(bool landscapeShort) {
+    return Container(
+      key: const ValueKey<String>('vpn-warning-card'),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: landscapeShort ? 8 : 12,
+      ),
+      decoration: BoxDecoration(
+        color: DrivePalette.amberContainer,
+        border: Border.all(color: DrivePalette.accentAmber),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(
+            Icons.vpn_lock,
+            color: DrivePalette.accentAmber,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'VPN BLOCKING LOCAL WI-FI',
+                  style: TextStyle(
+                    color: DrivePalette.onAmberContainer,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'Space Mono',
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Active VPN (e.g. 1.1.1.1 WARP) routes LAN packets away from your PC. Pause VPN or exclude ApexLink.',
+                  style: TextStyle(
+                    color: DrivePalette.pitWhite,
+                    fontSize: 11.5,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const ValueKey<String>('vpn-settings-button'),
+            onPressed: _openVpnSettings,
+            style: TextButton.styleFrom(
+              foregroundColor: DrivePalette.onAmberContainer,
+              backgroundColor: DrivePalette.accentAmber.withValues(alpha: 0.2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'VPN',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFamily: 'Space Mono',
+              ),
+            ),
           ),
         ],
       ),
@@ -923,64 +1068,91 @@ class _PairingPageState extends State<PairingPage>
               ),
             ),
             const Spacer(),
-            Text(
-              _scanning
-                  ? 'SCANNING…'
-                  : _scanDone
-                  ? '${_hosts.length} FOUND'
-                  : 'NOT SCANNED',
-              style: const TextStyle(
-                color: DrivePalette.throttleBright,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Space Mono',
-                letterSpacing: 0.8,
+            AnimatedSwitcher(
+              duration: DriveMotion.duration(context, 200),
+              child: Text(
+                _scanning
+                    ? 'SCANNING…'
+                    : _scanDone
+                    ? '${_hosts.length} FOUND'
+                    : 'NOT SCANNED',
+                key: ValueKey<String>(
+                  _scanning
+                      ? 'scanning'
+                      : _scanDone
+                      ? 'found-${_hosts.length}'
+                      : 'not-scanned',
+                ),
+                style: const TextStyle(
+                  color: DrivePalette.throttleBright,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Space Mono',
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        if (_scanning)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Center(
-              child: DriveMotion.reducedMotion(context)
-                  ? const Text(
-                      'Scanning LAN…',
+        AnimatedSize(
+          duration: DriveMotion.duration(context, 260),
+          curve: DriveMotion.springOut,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: DriveMotion.duration(context, 240),
+            switchInCurve: DriveMotion.springOut,
+            switchOutCurve: DriveMotion.easeOut,
+            child: _scanning
+                ? Padding(
+                    key: const ValueKey<String>('lan-scanning'),
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Center(
+                      child: DriveMotion.reducedMotion(context)
+                          ? const Text(
+                              'Scanning LAN…',
+                              style: TextStyle(
+                                color: DrivePalette.slateMuted,
+                                fontSize: 12,
+                              ),
+                            )
+                          : const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: DrivePalette.throttleGreen,
+                              ),
+                            ),
+                    ),
+                  )
+                : _hosts.isEmpty
+                ? const Padding(
+                    key: ValueKey<String>('lan-empty'),
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Text(
+                      'No bridge found on this network yet.\n'
+                      'Make sure ApexLink Bridge is running, then rescan.',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         color: DrivePalette.slateMuted,
                         fontSize: 12,
-                      ),
-                    )
-                  : const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: DrivePalette.throttleGreen,
+                        height: 1.4,
                       ),
                     ),
-            ),
-          )
-        else if (_hosts.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'No bridge found on this network yet.\n'
-              'Make sure ApexLink Bridge is running, then rescan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: DrivePalette.slateMuted,
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-          )
-        else
-          for (final host in _hosts) ...<Widget>[
-            _hostRow(host),
-            const SizedBox(height: 10),
-          ],
+                  )
+                : Column(
+                    key: ValueKey<String>('lan-hosts-${_hosts.length}'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final host in _hosts) ...<Widget>[
+                        _hostRow(host),
+                        const SizedBox(height: 10),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
         _PairingButton(
           label: _scanDone ? 'Rescan' : 'Scan LAN',
           icon: Icons.radar,
@@ -996,60 +1168,64 @@ class _PairingPageState extends State<PairingPage>
     return Semantics(
       button: true,
       label: 'Connect to ${host.name} at ${host.host}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _busy
-            ? null
-            : () => _submit(
-                ConnectionSettings(host: host.host, sessionId: host.sessionId),
+      child: PressScale(
+        child: PressRipple(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _busy
+                ? null
+                : () => _submit(
+                    ConnectionSettings(host: host.host, sessionId: host.sessionId),
+                  ),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: DrivePalette.trackWell,
+                border: Border.all(color: DrivePalette.gunmetal),
+                borderRadius: BorderRadius.circular(12),
               ),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: DrivePalette.trackWell,
-            border: Border.all(color: DrivePalette.gunmetal),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      host.name.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: DrivePalette.pitWhite,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          host.name.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: DrivePalette.pitWhite,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${host.host} · ${host.latencyMs} ms',
+                          style: const TextStyle(
+                            color: DrivePalette.slateMuted,
+                            fontSize: 11,
+                            fontFamily: 'Space Mono',
+                            fontFeatures: <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${host.host} · ${host.latencyMs} ms',
-                      style: const TextStyle(
-                        color: DrivePalette.slateMuted,
-                        fontSize: 11,
-                        fontFamily: 'Space Mono',
-                        fontFeatures: <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
+                  ),
+                  const Text(
+                    'CONNECT',
+                    style: TextStyle(
+                      color: DrivePalette.throttleBright,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const Text(
-                'CONNECT',
-                style: TextStyle(
-                  color: DrivePalette.throttleBright,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1468,6 +1644,7 @@ class _SuccessPopOverlayState extends State<_SuccessPopOverlay>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         widget.onComplete();
@@ -1535,6 +1712,7 @@ class _FailureShakeOverlayState extends State<_FailureShakeOverlay>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 500),
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         widget.onComplete();

@@ -8,6 +8,7 @@ import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/pairing_page.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 Future<void> pumpDriveScreen(
@@ -528,6 +529,200 @@ void main() {
     );
     expect(wipeRect.width, greaterThan(0));
     await tester.pumpAndSettle();
-    expect(currentAppVersion, '1.1.0');
+    expect(currentAppVersion, '1.2.0');
   });
+
+  testWidgets(
+    'connection tabs slide directionally with overlapping enter/exit and morph hero icon',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DriveScreen(
+            telemetry: DashboardTelemetry.unavailable(),
+            startWithPairing: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      // Let ScreenTransition and StaggeredEnter settle before measuring rests.
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byIcon(Icons.qr_code_scanner), findsOneWidget);
+
+      final qrRestX = tester.getTopLeft(find.text('CAMERA VIEWFINDER')).dx;
+
+      await tester.tap(find.text('MANUAL IP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+
+      // Both outgoing QR panel and incoming Manual panel overlap mid-glide:
+      // forward navigation slides outgoing left (< qrRestX) and incoming in from right.
+      expect(find.text('CAMERA VIEWFINDER'), findsOneWidget);
+      expect(find.text('PC IP ADDRESS'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('CAMERA VIEWFINDER')).dx,
+        lessThan(qrRestX),
+      );
+
+      final align = tester.widget<AnimatedAlign>(
+        find.descendant(
+          of: find.byType(SlidingPillRail),
+          matching: find.byType(AnimatedAlign),
+        ),
+      );
+      expect((align.alignment as Alignment).x, closeTo(1.0, 0.001));
+
+      await tester.pump(const Duration(milliseconds: 420));
+      expect(find.text('CAMERA VIEWFINDER'), findsNothing);
+      expect(find.byIcon(Icons.lan_outlined), findsOneWidget);
+      final manualRestX = tester.getTopLeft(find.text('PC IP ADDRESS')).dx;
+
+      // Navigating backward (MANUAL IP -> SCAN QR) reverses slide direction.
+      await tester.tap(find.text('SCAN QR'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(find.text('PC IP ADDRESS'), findsOneWidget);
+      expect(find.text('CAMERA VIEWFINDER'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('PC IP ADDRESS')).dx,
+        greaterThan(manualRestX),
+      );
+
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'HUD mode changes smoothly glide pedals and animate entering/exiting steering controls',
+    (tester) async {
+      await pumpDriveScreen(tester, telemetry: DashboardTelemetry.demo());
+
+      final gyroBrakeX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('brake-pedal')))
+          .dx;
+
+      // GYRO -> WHEEL: persistent BRAKE glides horizontally across screen
+      // via AnimatedPositioned while touch-wheel springs in.
+      await tester.tap(find.text('WHEEL'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+
+      final midBrakeX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('brake-pedal')))
+          .dx;
+      expect(midBrakeX, greaterThan(gyroBrakeX));
+      expect(find.byKey(const ValueKey<String>('touch-wheel')), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      final settledWheelBrakeX = tester
+          .getTopLeft(find.byKey(const ValueKey<String>('brake-pedal')))
+          .dx;
+      expect(settledWheelBrakeX, greaterThan(midBrakeX));
+
+      // WHEEL -> BUTTONS: departing wheel animates out behind ExcludeSemantics
+      // without colliding keys while HOLD LEFT/RIGHT spring in.
+      await tester.tap(find.text('BUTTONS'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+
+      expect(
+        find.byKey(const ValueKey<String>('left-steer-button')),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.arrow_back), findsWidgets);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey<String>('touch-wheel')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'pairing screen warns cleanly when an active phone VPN intercepts LAN traffic',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      DriveMotion.motionEnabled = false;
+      addTearDown(() => DriveMotion.motionEnabled = true);
+
+      var openedVpn = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PairingPage(
+            initialHost: '10.176.118.25',
+            initialSessionId: 42,
+            onConnect: (_) async => false,
+            checkVpnActive: () async => true,
+            onOpenVpnSettings: () => openedVpn = true,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey<String>('vpn-warning-card')), findsOneWidget);
+      expect(find.text('VPN BLOCKING LOCAL WI-FI'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('vpn-settings-button')));
+      await tester.pump();
+      expect(openedVpn, isTrue);
+    },
+  );
+
+  testWidgets(
+    'telemetry help badge appears when FH6 signal is missing, opens instructions, returns on OKAY, and hides once live',
+    (tester) async {
+      final stream = StreamController<DashboardTelemetry>();
+      addTearDown(stream.close);
+      await tester.binding.setSurfaceSize(const Size(844, 390));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DriveScreen(
+            telemetry: DashboardTelemetry.unavailable(),
+            initialMode: SteeringMode.wheel,
+            telemetryStream: stream.stream,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('NO FH6 SIGNAL'), findsOneWidget);
+      final helpBtn = find.byKey(const ValueKey<String>('telemetry-help-button'));
+      expect(helpBtn, findsOneWidget);
+
+      await tester.tap(helpBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('ENABLE FH6 TELEMETRY'), findsOneWidget);
+      expect(find.textContaining('20127'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('telemetry-help-okay-button')),
+      );
+      await tester.pumpAndSettle();
+
+      // Dismissing returns straight to the active WHEEL HUD.
+      expect(find.text('ENABLE FH6 TELEMETRY'), findsNothing);
+      expect(find.byKey(const ValueKey<String>('touch-wheel')), findsOneWidget);
+
+      // Once live telemetry arrives, the help badge hides automatically.
+      stream.add(
+        DashboardTelemetry(
+          rpm: 5400,
+          maxRpm: 8000,
+          gear: '4',
+          speedKph: 148,
+          isLive: true,
+          isDemo: false,
+          miniMap: MiniMapState.unavailable(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('TELEMETRY LIVE'), findsOneWidget);
+      expect(helpBtn, findsNothing);
+    },
+  );
 }

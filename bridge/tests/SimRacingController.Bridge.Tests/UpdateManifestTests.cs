@@ -43,6 +43,7 @@ public sealed class UpdateManifestTests
         var manifest = UpdateManifest.Parse(ManifestJson)!;
 
         Assert.True(UpdateManifest.IsNewer(manifest, "def5678", "1.2.0"));
+        Assert.False(UpdateManifest.IsNewer(manifest, "def5678", "1.3.0"));
         Assert.False(UpdateManifest.IsNewer(manifest, "abc1234deadbeef", "1.0.0"));
         Assert.False(UpdateManifest.IsNewer(manifest, "ABC1234", "1.0.0"));
     }

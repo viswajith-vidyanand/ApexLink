@@ -1,10 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/app.dart';
+import 'package:sim_racing_controller/app_binding.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  ApexLinkWidgetsBinding.ensureInitialized();
   try {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   } on PlatformException {

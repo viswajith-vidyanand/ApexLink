@@ -64,6 +64,9 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   late bool _invertSteering = widget.current.invertSteering;
   late double _fullLockDegrees = widget.current.fullLockDegrees;
   late double _deadZoneDegrees = widget.current.deadZoneDegrees;
+  late double _wheelLockDegrees = widget.current.wheelLockDegrees;
+  late double _steeringSensitivity = widget.current.steeringSensitivity;
+  late double _steeringAntiDeadzone = widget.current.steeringAntiDeadzone;
   late bool _motionEnabled = widget.current.motionEnabled;
   late bool _hapticsEnabled = widget.current.hapticsEnabled;
   late bool _hapticGearShift = widget.current.hapticGearShift;
@@ -112,6 +115,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
       AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 600),
+        animationBehavior: AnimationBehavior.preserve,
       )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted && _savedFlash) {
           _popResult();
@@ -132,6 +136,9 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     invertSteering: _invertSteering,
     fullLockDegrees: _fullLockDegrees,
     deadZoneDegrees: _deadZoneDegrees,
+    wheelLockDegrees: _wheelLockDegrees,
+    steeringSensitivity: _steeringSensitivity,
+    steeringAntiDeadzone: _steeringAntiDeadzone,
     motionEnabled: _motionEnabled,
     hapticsEnabled: _hapticsEnabled,
     hapticGearShift: _hapticGearShift,
@@ -327,7 +334,10 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
               Expanded(
                 child: SlidingFadeSwitcher(
                   switchKey: _tab,
-                  durationMs: 280,
+                  index: _tab,
+                  durationMs: 340,
+                  reverseDurationMs: 260,
+                  boundedHeight: true,
                   child: switch (_tab) {
                     1 => _gyroTab(),
                     2 => _lanTab(),
@@ -443,7 +453,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                     tag: 'steering-mode-tabs',
                     duration: const Duration(milliseconds: 280),
                     child: _segmented(
-                      labels: const <String>['Wheel', 'Gyro', 'Buttons'],
+                      labels: const <String>['Gyro', 'Wheel', 'Buttons'],
                       selected: _hudMode.index,
                       width: 216,
                       height: 32,
@@ -1079,14 +1089,41 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                 label: 'Max Lock Angle',
                 valueText: '${_fullLockDegrees.round()}°',
                 value: _fullLockDegrees,
-                min: 25,
+                min: 15,
                 max: 90,
-                divisions: 13,
+                divisions: 15,
                 onChanged: (v) => setState(() => _fullLockDegrees = v),
               ),
               _sliderRow(
+                label: 'Wheel Lock Angle',
+                valueText: '${_wheelLockDegrees.round()}°',
+                value: _wheelLockDegrees,
+                min: 25,
+                max: 90,
+                divisions: 13,
+                onChanged: (v) => setState(() => _wheelLockDegrees = v),
+              ),
+              _sliderRow(
+                label: 'Steering Sensitivity',
+                valueText: '${_steeringSensitivity.toStringAsFixed(2)}x',
+                value: _steeringSensitivity,
+                min: 0.8,
+                max: 2.5,
+                divisions: 17,
+                onChanged: (v) => setState(() => _steeringSensitivity = v),
+              ),
+              _sliderRow(
+                label: 'Stick Anti-Deadzone',
+                valueText: '${(_steeringAntiDeadzone * 100).round()}%',
+                value: _steeringAntiDeadzone,
+                min: 0.0,
+                max: 0.28,
+                divisions: 14,
+                onChanged: (v) => setState(() => _steeringAntiDeadzone = v),
+              ),
+              _sliderRow(
                 label: 'Center Deadzone',
-                valueText: '$_deadZoneDegrees°',
+                valueText: '${_deadZoneDegrees.toStringAsFixed(1)}°',
                 value: _deadZoneDegrees,
                 min: 0,
                 max: 3,

@@ -15,8 +15,11 @@ final class DriveSettings {
     this.swapSides = false,
     this.tiltAxis = TiltAxis.wheelXY,
     this.invertSteering = false,
-    this.fullLockDegrees = 45,
-    this.deadZoneDegrees = 1.5,
+    this.fullLockDegrees = 30,
+    this.deadZoneDegrees = 1.0,
+    this.wheelLockDegrees = 50,
+    this.steeringSensitivity = 1.45,
+    this.steeringAntiDeadzone = 0.14,
     this.nextSequence = 0,
     this.motionEnabled = true,
     this.hapticsEnabled = true,
@@ -73,6 +76,9 @@ final class DriveSettings {
   final bool invertSteering;
   final double fullLockDegrees;
   final double deadZoneDegrees;
+  final double wheelLockDegrees;
+  final double steeringSensitivity;
+  final double steeringAntiDeadzone;
   final int nextSequence;
 
   /// Master switch for UI motion (slider springs, tab morphs, HUD gear
@@ -104,6 +110,9 @@ final class DriveSettings {
     bool? invertSteering,
     double? fullLockDegrees,
     double? deadZoneDegrees,
+    double? wheelLockDegrees,
+    double? steeringSensitivity,
+    double? steeringAntiDeadzone,
     int? nextSequence,
     bool? motionEnabled,
     bool? hapticsEnabled,
@@ -125,6 +134,9 @@ final class DriveSettings {
       invertSteering: invertSteering ?? this.invertSteering,
       fullLockDegrees: fullLockDegrees ?? this.fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees ?? this.deadZoneDegrees,
+      wheelLockDegrees: wheelLockDegrees ?? this.wheelLockDegrees,
+      steeringSensitivity: steeringSensitivity ?? this.steeringSensitivity,
+      steeringAntiDeadzone: steeringAntiDeadzone ?? this.steeringAntiDeadzone,
       nextSequence: nextSequence ?? this.nextSequence,
       motionEnabled: motionEnabled ?? this.motionEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
@@ -148,6 +160,9 @@ final class DriveSettings {
     'invertSteering': invertSteering,
     'fullLockDegrees': fullLockDegrees,
     'deadZoneDegrees': deadZoneDegrees,
+    'wheelLockDegrees': wheelLockDegrees,
+    'steeringSensitivity': steeringSensitivity,
+    'steeringAntiDeadzone': steeringAntiDeadzone,
     'nextSequence': nextSequence,
     'motionEnabled': motionEnabled,
     'hapticsEnabled': hapticsEnabled,
@@ -191,10 +206,10 @@ final class DriveSettings {
     final fullLockDegrees =
         fullLockRaw is num &&
             fullLockRaw.isFinite &&
-            fullLockRaw >= 20 &&
+            fullLockRaw >= 15 &&
             fullLockRaw <= 90
         ? fullLockRaw.toDouble()
-        : 45.0;
+        : 30.0;
 
     final deadZoneRaw = raw['deadZoneDegrees'];
     // Values below 1° came from the old jitter-prone default; migrate them
@@ -205,7 +220,28 @@ final class DriveSettings {
             deadZoneRaw >= 0 &&
             deadZoneRaw <= 10
         ? (deadZoneRaw.toDouble() < 1.0 ? 1.5 : deadZoneRaw.toDouble())
-        : 1.5;
+        : 1.0;
+
+    final wheelLockRaw = raw['wheelLockDegrees'];
+    final wheelLockDegrees =
+        wheelLockRaw is num &&
+            wheelLockRaw.isFinite &&
+            wheelLockRaw >= 25 &&
+            wheelLockRaw <= 90
+        ? wheelLockRaw.toDouble()
+        : 50.0;
+
+    final sensitivityRaw = raw['steeringSensitivity'];
+    final steeringSensitivity =
+        sensitivityRaw is num && sensitivityRaw.isFinite
+        ? sensitivityRaw.toDouble().clamp(0.8, 2.5)
+        : 1.45;
+
+    final antiDeadzoneRaw = raw['steeringAntiDeadzone'];
+    final steeringAntiDeadzone =
+        antiDeadzoneRaw is num && antiDeadzoneRaw.isFinite
+        ? antiDeadzoneRaw.toDouble().clamp(0.0, 0.30)
+        : 0.14;
 
     final seqRaw = raw['nextSequence'];
     final nextSequence = seqRaw is int && seqRaw >= 0 && seqRaw <= 0xFFFFFFFF
@@ -257,6 +293,9 @@ final class DriveSettings {
       invertSteering: raw['invertSteering'] == true,
       fullLockDegrees: fullLockDegrees,
       deadZoneDegrees: deadZoneDegrees,
+      wheelLockDegrees: wheelLockDegrees,
+      steeringSensitivity: steeringSensitivity,
+      steeringAntiDeadzone: steeringAntiDeadzone,
       nextSequence: nextSequence,
       motionEnabled: raw['motionEnabled'] != false,
       hapticsEnabled: raw['hapticsEnabled'] != false,

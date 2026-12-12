@@ -33,6 +33,14 @@ void main() {
     expect(parseUpdateManifest('{"version":"1.2.0"}'), isNull);
   });
 
+  test('ignores manifest when running a newer version than manifest', () {
+    final info = parseUpdateManifest(_manifest)!;
+    expect(
+      isUpdateAvailable(info, currentBuild: 'def5678', currentVersion: '1.3.0'),
+      isFalse,
+    );
+  });
+
   test('update available when build differs (short vs full sha)', () {
     final info = parseUpdateManifest(_manifest)!;
     expect(

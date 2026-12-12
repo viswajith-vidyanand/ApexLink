@@ -33,7 +33,11 @@ ConnectionSettings? parseApexLinkPairingPayload(String rawValue) {
       final decodedHost = decoded['host'];
       if (decodedHost is String) host = decodedHost;
       final decodedSession = decoded['session'];
-      if (decodedSession is num) sessionId = decodedSession.toInt();
+      if (decodedSession is num) {
+        sessionId = decodedSession.toInt();
+      } else if (decodedSession is String) {
+        sessionId = int.tryParse(decodedSession.trim());
+      }
     }
   } on FormatException {
     // Not JSON; fall through to the other formats.

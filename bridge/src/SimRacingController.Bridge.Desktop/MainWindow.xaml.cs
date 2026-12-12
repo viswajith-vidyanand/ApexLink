@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private const string ViGEmBusReleaseUrl = "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0";
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaCaptionColor = 35;
+    private const long MaxSessionLogBytes = 512 * 1024;
 
     private static readonly Duration FastEaseDuration = TimeSpan.FromMilliseconds(300);
     private static readonly Duration ProfileEaseDuration = TimeSpan.FromMilliseconds(200);
@@ -39,12 +40,15 @@ public partial class MainWindow : Window
     private int selectedIpIndex;
     private bool captureDrawerOpen;
     private bool closingAfterStop;
-    private bool useUniversalProfile;
+    private volatile bool useUniversalProfile;
+    private string? detectedGameName;
+    private DriveSessionSnapshot? lastLiveSnapshot;
     private bool wasPaired;
     private string lastDisplayedTitle = string.Empty;
     private DispatcherTimer? copyResetTimer;
     private DispatcherTimer? qrRefreshTimer;
     private DispatcherTimer? calibrateFlashTimer;
+    private DispatcherTimer? gameMonitorTimer;
     private Storyboard? qrPulseStoryboard;
     private Storyboard? statusPulseStoryboard;
     private Storyboard? statusDotPulseStoryboard;
@@ -67,9 +71,22 @@ public partial class MainWindow : Window
 
     private void MainWindow_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && captureDrawerOpen)
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
+        if (TelemetryHelpOverlay.Visibility == Visibility.Visible)
+        {
+            HideTelemetryHelpOverlay();
+        }
+        else if (captureDrawerOpen)
         {
             SetCaptureDrawer(false);
+        }
+        else if (PairOverlay.Visibility == Visibility.Visible)
+        {
+            HidePairOverlay();
         }
     }
 
@@ -81,22 +98,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        laptopAddresses = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up)
-            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
-            .Select(unicast => unicast.Address)
-            .Where(address => address.AddressFamily == AddressFamily.InterNetwork)
-            .Select(address => address.ToString())
-            .Where(address => !address.StartsWith("169.254.", StringComparison.Ordinal))
-            .Append("127.0.0.1")
-            .Distinct()
-            .OrderBy(address => address == "127.0.0.1" ? 1 : 0)
-            .ThenBy(address => address, StringComparer.Ordinal)
-            .ToList();
-
-        selectedIpIndex = 0;
-        UpdateLaptopIpPill();
-        CycleIpButton.Visibility = laptopAddresses.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshLaptopAddresses();
 
         var saved = DesktopBridgeSettings.LoadOrDefault();
         PhoneIpBox.Text = saved.PhoneIp;
@@ -112,7 +114,8 @@ public partial class MainWindow : Window
         RefreshPairQrThumb();
         RenderDeviceTitle("No Device Linked", animate: false);
 
-        if (!IsViGEmBusInstalled())
+        var vigemInstalled = IsViGEmBusInstalled();
+        if (!vigemInstalled)
         {
             HeaderSubText.Text = "WIN · VIGEMBUS MISSING";
             VirtualOutputDetail.Text = "MISSING";
@@ -130,15 +133,58 @@ public partial class MainWindow : Window
             VirtualOutputDetail.Text = "READY";
             VirtualOutputDetail.Foreground = (Brush)FindResource("Route");
             VirtualOutputDot.Fill = (Brush)FindResource("Route");
-            Log("Ready. Scan the QR card with ApexLink mobile or press Connect.");
+            Log("Ready. Starting listener so phone QR & LAN Scan connect immediately.");
         }
 
         ApplyProfileSelection();
+        UpdateGamePill(null);
+        StartGameMonitorTimer();
         TrySaveDiagnosticSnapshot("desktop-bridge-stopped.png");
         _ = CheckForUpdatesAsync();
 
+        // Automatically open UDP 20128 + 20131 on launch when ready so QR Scan
+        // and LAN Scan on the phone find this PC immediately without an extra click.
+        if (vigemInstalled &&
+            DriveConnectionSettings.TryCreate(PhoneIpBox.Text, SessionBox.Text, out _, out _))
+        {
+            StartSession();
+        }
+
         // Screen enter animation: fade + slide + scale + wipe (matches JS spec: 420ms enter, 440ms wipe)
         PlayScreenEnterAnimation();
+    }
+
+    private void RefreshLaptopAddresses()
+    {
+        var previousSelection = laptopAddresses.Count > 0 && selectedIpIndex < laptopAddresses.Count
+            ? laptopAddresses[selectedIpIndex]
+            : null;
+
+        laptopAddresses = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+            .Select(unicast => unicast.Address)
+            .Where(address => address.AddressFamily == AddressFamily.InterNetwork)
+            .Select(address => address.ToString())
+            .Where(address => !address.StartsWith("169.254.", StringComparison.Ordinal))
+            .Append("127.0.0.1")
+            .Distinct()
+            .OrderBy(address => address == "127.0.0.1" ? 1 : 0)
+            .ThenBy(address => address, StringComparer.Ordinal)
+            .ToList();
+
+        if (!string.IsNullOrEmpty(previousSelection))
+        {
+            var idx = laptopAddresses.IndexOf(previousSelection);
+            selectedIpIndex = idx >= 0 ? idx : 0;
+        }
+        else
+        {
+            selectedIpIndex = 0;
+        }
+
+        UpdateLaptopIpPill();
+        CycleIpButton.Visibility = laptopAddresses.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void PlayScreenEnterAnimation()
@@ -628,14 +674,14 @@ public partial class MainWindow : Window
     {
         useUniversalProfile = false;
         ApplyProfileSelection();
-        Log("Active profile: Forza Horizon 6 (UDP 20127 telemetry + Xbox 360 #1).");
+        Log("Active profile: Forza Horizon 6 (UDP 20127 telemetry + Xbox 360 #1; headlights auto, LS = Horn).");
     }
 
     private void ProfileUniversal_Click(object sender, RoutedEventArgs e)
     {
         useUniversalProfile = true;
         ApplyProfileSelection();
-        Log("Active profile: PC & Browser (standard Xbox 360 XInput).");
+        Log("Active profile: PC & Browser (standard Xbox 360 XInput + L key on Lights button).");
     }
 
     private void ApplyProfileSelection()
@@ -677,24 +723,49 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowPairOverlay()
+    private void ShowPairOverlay() => FadeOverlay(PairOverlay, show: true);
+
+    private void HidePairOverlay() => FadeOverlay(PairOverlay, show: false);
+
+    private void OpenTelemetryHelp_Click(object sender, RoutedEventArgs e) =>
+        ShowTelemetryHelpOverlay();
+
+    private void CloseTelemetryHelp_Click(object sender, RoutedEventArgs e) =>
+        HideTelemetryHelpOverlay();
+
+    private void TelemetryHelpBackdrop_MouseDown(object sender, MouseButtonEventArgs e) =>
+        HideTelemetryHelpOverlay();
+
+    private void ShowTelemetryHelpOverlay()
     {
-        PairOverlay.Visibility = Visibility.Visible;
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        PairOverlay.BeginAnimation(OpacityProperty, fade);
+        var lanIp = laptopAddresses.Count > 0 ? laptopAddresses[selectedIpIndex] : "127.0.0.1";
+        TelemetryHelpIpLine.Text = lanIp == "127.0.0.1"
+            ? "3. Set Data Out IP Address to 127.0.0.1 (or your PC's LAN IPv4)"
+            : $"3. Set Data Out IP Address to {lanIp} (recommended) or 127.0.0.1";
+        FadeOverlay(TelemetryHelpOverlay, show: true);
     }
 
-    private void HidePairOverlay()
+    private void HideTelemetryHelpOverlay() => FadeOverlay(TelemetryHelpOverlay, show: false);
+
+    private static void FadeOverlay(UIElement overlay, bool show)
     {
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150))
+        if (show)
+        {
+            overlay.Visibility = Visibility.Visible;
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            overlay.BeginAnimation(OpacityProperty, fade);
+            return;
+        }
+
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         };
-        fade.Completed += (_, _) => PairOverlay.Visibility = Visibility.Collapsed;
-        PairOverlay.BeginAnimation(OpacityProperty, fade);
+        fadeOut.Completed += (_, _) => overlay.Visibility = Visibility.Collapsed;
+        overlay.BeginAnimation(OpacityProperty, fadeOut);
     }
 
     private void SessionBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -841,7 +912,7 @@ public partial class MainWindow : Window
             HeroEyebrowText.Foreground = (Brush)FindResource(wasPaired ? "Route" : "Amber");
             DeviceDetailText.Text = wasPaired
                 ? "Streaming steering and pedal axes directly to Virtual Xbox 360 #1."
-                : "Verifying LAN endpoint and initializing ViGEmBus controller.";
+                : "Listening on UDP 20128 · Scan QR or open LAN Scan on your phone to connect.";
         }
     }
 
@@ -878,6 +949,9 @@ public partial class MainWindow : Window
 
     private void StartSession()
     {
+        RefreshLaptopAddresses();
+        RefreshPairQrThumb();
+
         if (!DriveConnectionSettings.TryCreate(
                 PhoneIpBox.Text,
                 SessionBox.Text,
@@ -913,7 +987,8 @@ public partial class MainWindow : Window
             cancellation.Token,
             Log,
             UpdateLiveSnapshot,
-            captureCallback));
+            captureCallback,
+            OnBridgeLeftThumbPressed));
         _ = ObserveSessionAsync(sessionTask, cancellation);
     }
 
@@ -970,6 +1045,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        lastLiveSnapshot = snapshot;
         var paused = DriveSessionRunner.IsPaused;
         LiveStatsSummary.Text =
             $"Steer {snapshot.Steering * 100:+0;-0;0}% · Brake {snapshot.Brake * 100:0}% · Throttle {snapshot.Throttle * 100:0}% · {snapshot.ControlPacketsAccepted} pkts";
@@ -978,7 +1054,7 @@ public partial class MainWindow : Window
         if (paired)
         {
             RenderDeviceTitle($"Phone · {snapshot.PairedPhoneAddress}", animate: !wasPaired);
-            HeroRateText.Text = $"{snapshot.PairedPhoneAddress} · 60 Hz";
+            HeroRateText.Text = $"{snapshot.PairedPhoneAddress} · {Math.Round(snapshot.ControlPacketsPerSecond)} Hz";
 
             if (!wasPaired)
             {
@@ -1022,22 +1098,177 @@ public partial class MainWindow : Window
                 StatusText.Text = "Listening";
                 HeroEyebrowText.Text = "HANDSHAKING";
                 HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-                DeviceDetailText.Text = "Verifying LAN endpoint and initializing ViGEmBus controller.";
+                DeviceDetailText.Text = "Listening on UDP 20128 · Scan QR or open LAN Scan on your phone to connect.";
             }
         }
 
-        GameNameText.Text = snapshot.TelemetryState switch
+        UpdateGamePill(snapshot);
+    }
+
+    private void UpdateGamePill(DriveSessionSnapshot? snapshot)
+    {
+        var gameLabel = detectedGameName;
+        if (snapshot is not null && snapshot.TelemetryPacketsReceived == 0 && snapshot.TelemetryPacketsRejected > 0)
         {
-            Fh6TelemetryFreshness.Live => "Forza UDP 20127 · LIVE",
-            Fh6TelemetryFreshness.NotRacingOrPaused => "Forza UDP 20127 · PAUSED",
-            Fh6TelemetryFreshness.Stale => "Forza UDP 20127 · STALE",
-            _ => "Forza UDP 20127",
+            GameNameText.Text = gameLabel is not null ? $"{gameLabel} · CHECK PKT" : "Forza UDP 20127 · CHECK PKT";
+            GameDot.Fill = (Brush)FindResource("Amber");
+            GameDetailText.Text = string.IsNullOrWhiteSpace(snapshot.TelemetryDiagnostic)
+                ? $"{snapshot.TelemetryPacketsRejected:N0} rejected"
+                : $"{snapshot.TelemetryPacketsRejected:N0} rejected · {snapshot.TelemetryDiagnostic}";
+        }
+        else if (snapshot is not null && snapshot.TelemetryPacketsReceived > 0)
+        {
+            var titlePrefix = gameLabel ?? "FH6";
+            GameNameText.Text = snapshot.TelemetryState switch
+            {
+                Fh6TelemetryFreshness.Live => $"{titlePrefix} · LIVE",
+                Fh6TelemetryFreshness.NotRacingOrPaused => $"{titlePrefix} · PAUSED",
+                Fh6TelemetryFreshness.Stale => $"{titlePrefix} · STALE",
+                _ => titlePrefix,
+            };
+            GameDot.Fill = (Brush)FindResource(
+                snapshot.TelemetryState == Fh6TelemetryFreshness.Live ? "Route" : "Amber");
+            var rate = snapshot.TelemetryState == Fh6TelemetryFreshness.Stale
+                ? 0
+                : Math.Round(snapshot.TelemetryPacketsPerSecond);
+            GameDetailText.Text = $"{rate:0} pkts/s · {snapshot.TelemetryPacketsReceived:N0} pkts";
+        }
+        else if (!string.IsNullOrWhiteSpace(gameLabel))
+        {
+            GameNameText.Text = $"{gameLabel} · Detected";
+            GameDot.Fill = (Brush)FindResource("Amber");
+            GameDetailText.Text = "0 pkts/s · Waiting for UDP 20127";
+        }
+        else
+        {
+            GameNameText.Text = "Forza UDP 20127";
+            GameDot.Fill = (Brush)FindResource("Muted");
+            GameDetailText.Text = "0 pkts/s · Launch game";
+        }
+
+        TelemetryHelpButton.Visibility =
+            snapshot is null || snapshot.TelemetryState is Fh6TelemetryFreshness.Unavailable or Fh6TelemetryFreshness.Stale
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+    }
+
+    private void StartGameMonitorTimer()
+    {
+        _ = PollDetectedGameAsync();
+        gameMonitorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        gameMonitorTimer.Tick += (_, _) => _ = PollDetectedGameAsync();
+        gameMonitorTimer.Start();
+    }
+
+    private async Task PollDetectedGameAsync()
+    {
+        try
+        {
+            var detected = await Task.Run(DetectRunningForzaGame);
+            if (!Dispatcher.CheckAccess())
+            {
+                await Dispatcher.InvokeAsync(() => ApplyDetectedGame(detected));
+            }
+            else
+            {
+                ApplyDetectedGame(detected);
+            }
+        }
+        catch
+        {
+            // Process enumeration is diagnostic only and must never fail UI updates.
+        }
+    }
+
+    private void ApplyDetectedGame(string? detected)
+    {
+        if (string.Equals(detectedGameName, detected, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        detectedGameName = detected;
+        if (detected is not null)
+        {
+            Log($"Game detected: {detected} running — ready on UDP 20127 for Data Out telemetry.");
+        }
+        else
+        {
+            Log("Game monitor: Forza Horizon process closed.");
+        }
+
+        UpdateGamePill(sessionTask is { IsCompleted: false } ? lastLiveSnapshot : null);
+    }
+
+    private static string? DetectRunningForzaGame()
+    {
+        string? detected = null;
+        foreach (var process in Process.GetProcesses())
+        {
+            try
+            {
+                var name = process.ProcessName;
+                if (name.Contains("forzahorizon6", StringComparison.OrdinalIgnoreCase))
+                {
+                    detected = "Forza Horizon 6";
+                    break;
+                }
+                if (name.Contains("forzahorizon5", StringComparison.OrdinalIgnoreCase))
+                {
+                    detected = "Forza Horizon 5";
+                    break;
+                }
+                if (name.Contains("forzahorizon4", StringComparison.OrdinalIgnoreCase))
+                {
+                    detected = "Forza Horizon 4";
+                    break;
+                }
+                if (name.Contains("forzamotorsport", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("forza_gaming", StringComparison.OrdinalIgnoreCase))
+                {
+                    detected = "Forza Motorsport";
+                    break;
+                }
+            }
+            catch
+            {
+                // Ignore restricted processes.
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        return detected;
+    }
+
+    private void OnBridgeLeftThumbPressed()
+    {
+        if (!useUniversalProfile)
+        {
+            return;
+        }
+
+        SendKeyboardKeyTap(0x4C); // Virtual-Key 'L' (headlights toggle in PC/browser sims)
+    }
+
+    private static void SendKeyboardKeyTap(ushort virtualKey)
+    {
+        var inputs = new INPUT[]
+        {
+            new()
+            {
+                type = 1,
+                U = new InputUnion { ki = new KEYBDINPUT { wVk = virtualKey, dwFlags = 0 } },
+            },
+            new()
+            {
+                type = 1,
+                U = new InputUnion { ki = new KEYBDINPUT { wVk = virtualKey, dwFlags = 2 } },
+            },
         };
-        GameDot.Fill = (Brush)FindResource(
-            snapshot.TelemetryState == Fh6TelemetryFreshness.Live
-                ? "Route"
-                : snapshot.TelemetryPacketsReceived > 0 ? "Amber" : "Muted");
-        GameDetailText.Text = $"{snapshot.TelemetryPacketsReceived:N0} pkts";
+        _ = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     private static string FormatAge(double? ageSeconds) =>
@@ -1149,7 +1380,7 @@ public partial class MainWindow : Window
             RenderDeviceTitle("Waiting for device...", animate: false);
             HeroEyebrowText.Text = "HANDSHAKING";
             HeroEyebrowText.Foreground = (Brush)FindResource("Amber");
-            DeviceDetailText.Text = "Verifying LAN endpoint and initializing ViGEmBus controller.";
+            DeviceDetailText.Text = "Listening on UDP 20128 · Scan QR or open LAN Scan on your phone to connect.";
         }
         else
         {
@@ -1174,7 +1405,9 @@ public partial class MainWindow : Window
             HeroEyebrowText.Text = "AWAITING PHONE";
             HeroEyebrowText.Foreground = (Brush)FindResource("Muted");
             DeviceDetailText.Text = "Scan the QR code on the right or click Connect to pair your phone.";
+            lastLiveSnapshot = null;
             LiveStatsSummary.Text = "Steer 0% · Brake 0% · Throttle 0% · 0 pkts";
+            UpdateGamePill(null);
             UpdateLaptopIpPill();
         }
 
@@ -1192,6 +1425,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        gameMonitorTimer?.Stop();
         StopSpinner();
         StopQrPulse();
         StopStatusPulse();
@@ -1219,12 +1453,40 @@ public partial class MainWindow : Window
             return;
         }
 
+        var now = DateTime.Now;
         if (LogBox.Text.Length > 0) LogBox.AppendText(Environment.NewLine);
-        LogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}");
+        LogBox.AppendText($"[{now:HH:mm:ss}] {message}");
         LogBox.ScrollToEnd();
+        TryAppendPersistentLog($"[{now:yyyy-MM-dd HH:mm:ss}] {message}");
         if (message.Contains("Ctrl+C or Stop ends the session", StringComparison.Ordinal))
         {
             ScheduleSnapshot("desktop-bridge-running.png", 420);
+        }
+    }
+
+    private static void TryAppendPersistentLog(string line)
+    {
+        try
+        {
+            var settingsDir = Path.GetDirectoryName(DesktopBridgeSettings.GetDefaultFilePath());
+            if (string.IsNullOrWhiteSpace(settingsDir))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(settingsDir);
+            var logPath = Path.Combine(settingsDir, "bridge-session.log");
+            if (File.Exists(logPath) && new FileInfo(logPath).Length > MaxSessionLogBytes)
+            {
+                var previousPath = Path.Combine(settingsDir, "bridge-session.prev.log");
+                File.Move(logPath, previousPath, overwrite: true);
+            }
+
+            File.AppendAllText(logPath, line + Environment.NewLine);
+        }
+        catch
+        {
+            // Persistent log output must never interrupt UI or bridge execution.
         }
     }
 
@@ -1306,4 +1568,31 @@ public partial class MainWindow : Window
         int attr,
         ref int attrValue,
         int attrSize);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT
+    {
+        public uint type;
+        public InputUnion U;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion
+    {
+        [FieldOffset(0)]
+        public KEYBDINPUT ki;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public nint dwExtraInfo;
+    }
 }

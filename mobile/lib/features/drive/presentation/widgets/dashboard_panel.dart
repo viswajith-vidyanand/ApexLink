@@ -17,6 +17,7 @@ final class DashboardPanel extends StatelessWidget {
     this.onCycleBeam,
     this.onRecenter,
     this.onTrimSteering,
+    this.onTelemetryHelp,
     super.key,
   });
 
@@ -41,6 +42,9 @@ final class DashboardPanel extends StatelessWidget {
 
   /// Nudges gyro trim by the given degrees (HUD -15°/+15° buttons).
   final ValueChanged<double>? onTrimSteering;
+
+  /// Called when the user taps the `?` badge beside missing/stale telemetry.
+  final VoidCallback? onTelemetryHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +93,11 @@ final class DashboardPanel extends StatelessWidget {
         : telemetry.isStale
         ? 'TELEMETRY STALE'
         : 'WAITING FOR DRIVE';
+    final showTelemetryHelp =
+        onTelemetryHelp != null &&
+        !telemetry.isDemo &&
+        !telemetry.isLive &&
+        (!telemetry.hasSignal || telemetry.isStale);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -164,18 +173,90 @@ final class DashboardPanel extends StatelessWidget {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: AnimatedDefaultTextStyle(
-                                  duration: DriveMotion.duration(context, 150),
-                                  style: DefaultTextStyle.of(context).style
-                                      .copyWith(
-                                        color: telemetry.isLive
-                                            ? DrivePalette.throttleGreen
-                                            : DrivePalette.cautionAmber,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.7,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: showTelemetryHelp
+                                      ? onTelemetryHelp
+                                      : null,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      AnimatedDefaultTextStyle(
+                                        duration: DriveMotion.duration(
+                                          context,
+                                          150,
+                                        ),
+                                        style: DefaultTextStyle.of(context)
+                                            .style
+                                            .copyWith(
+                                              color: telemetry.isLive
+                                                  ? DrivePalette.throttleGreen
+                                                  : DrivePalette.cautionAmber,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.7,
+                                            ),
+                                        child: Text(statusLabel, maxLines: 1),
                                       ),
-                                  child: Text(statusLabel, maxLines: 1),
+                                      AnimatedSwitcher(
+                                        duration: DriveMotion.duration(
+                                          context,
+                                          200,
+                                        ),
+                                        switchInCurve: DriveMotion.springOut,
+                                        switchOutCurve: DriveMotion.easeIn,
+                                        child: showTelemetryHelp
+                                            ? Padding(
+                                                key: const ValueKey<String>(
+                                                  'telemetry-help-visible',
+                                                ),
+                                                padding: const EdgeInsets.only(
+                                                  left: 5,
+                                                ),
+                                                child: Semantics(
+                                                  button: true,
+                                                  label:
+                                                      'How to enable Forza Horizon telemetry',
+                                                  child: Container(
+                                                    key: const ValueKey<String>(
+                                                      'telemetry-help-button',
+                                                    ),
+                                                    width: 16,
+                                                    height: 16,
+                                                    alignment: Alignment.center,
+                                                    decoration: BoxDecoration(
+                                                      color: DrivePalette
+                                                          .amberContainer,
+                                                      border: Border.all(
+                                                        color: DrivePalette
+                                                            .accentAmber,
+                                                      ),
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                    child: const Text(
+                                                      '?',
+                                                      style: TextStyle(
+                                                        color: DrivePalette
+                                                            .onAmberContainer,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                        fontFamily:
+                                                            'Space Mono',
+                                                        height: 1.0,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(
+                                                key: ValueKey<String>(
+                                                  'telemetry-help-hidden',
+                                                ),
+                                              ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -371,30 +452,60 @@ final class DashboardPanel extends StatelessWidget {
                         ),
                       ),
                       AnimatedSize(
-                        duration: DriveMotion.duration(context, 240),
-                        curve: DriveMotion.springOut,
+                        duration: DriveMotion.duration(context, 420),
+                        curve: Curves.fastOutSlowIn,
                         alignment: Alignment.topCenter,
-                        child: showSteeringBar
-                            ? Padding(
-                                padding: EdgeInsets.only(
-                                  top: shortDash ? 4 : 6,
+                        child: AnimatedSwitcher(
+                          duration: DriveMotion.duration(context, 340),
+                          reverseDuration: DriveMotion.duration(context, 240),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            if (DriveMotion.reducedMotion(context)) {
+                              return child;
+                            }
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, -0.22),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.90,
+                                    end: 1.0,
+                                  ).animate(animation),
+                                  child: child,
                                 ),
-                                child: constraints.maxHeight >= 200
-                                    ? _GyroHud(
-                                        steering: steering,
-                                        steeringDegrees: steeringDegrees,
-                                        unavailable: steeringUnavailable,
-                                        compact: shortDash,
-                                        onRecenter: onRecenter,
-                                        onTrimSteering: onTrimSteering,
-                                      )
-                                    : _GyroSteeringBar(
-                                        steering: steering,
-                                        unavailable: steeringUnavailable,
-                                        onRecenter: onRecenter,
-                                      ),
-                              )
-                            : const SizedBox.shrink(),
+                              ),
+                            );
+                          },
+                          child: showSteeringBar
+                              ? Padding(
+                                  key: const ValueKey<String>('gyro-hud-on'),
+                                  padding: EdgeInsets.only(
+                                    top: shortDash ? 4 : 6,
+                                  ),
+                                  child: constraints.maxHeight >= 200
+                                      ? _GyroHud(
+                                          steering: steering,
+                                          steeringDegrees: steeringDegrees,
+                                          unavailable: steeringUnavailable,
+                                          compact: shortDash,
+                                          onRecenter: onRecenter,
+                                          onTrimSteering: onTrimSteering,
+                                        )
+                                      : _GyroSteeringBar(
+                                          steering: steering,
+                                          unavailable: steeringUnavailable,
+                                          onRecenter: onRecenter,
+                                        ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey<String>('gyro-hud-off'),
+                                ),
+                        ),
                       ),
                       SizedBox(height: shortDash ? 4 : 6),
                       if (compact)

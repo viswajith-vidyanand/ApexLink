@@ -49,4 +49,22 @@ void main() {
       expect(pedalTravel(double.nan, height: 200), 0.0);
     });
   });
+
+  group('applySteeringResponse', () {
+    test('returns exact zero inside deadzone and boosts small inputs', () {
+      expect(applySteeringResponse(0.0), 0.0);
+      expect(applySteeringResponse(double.nan), 0.0);
+      final boosted = applySteeringResponse(0.1);
+      expect(boosted, greaterThan(0.25));
+      expect(boosted, lessThan(0.6));
+    });
+
+    test('preserves negative symmetry and clamps at unit bounds', () {
+      final pos = applySteeringResponse(0.25, sensitivity: 1.45, antiDeadzone: 0.14);
+      final neg = applySteeringResponse(-0.25, sensitivity: 1.45, antiDeadzone: 0.14);
+      expect(neg, closeTo(-pos, 1e-9));
+      expect(applySteeringResponse(2.0), 1.0);
+      expect(applySteeringResponse(-2.0), -1.0);
+    });
+  });
 }

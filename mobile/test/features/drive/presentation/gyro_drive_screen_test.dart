@@ -129,8 +129,8 @@ void main() {
         (i) => _poseAtAngle(135, timestampMs: 1200 + i * 17),
         25,
       );
-      expect(values.last, greaterThan(0.2));
-      expect(values.last, lessThan(0.45));
+      expect(values.last, greaterThan(0.35));
+      expect(values.last, lessThanOrEqualTo(1.0));
     },
   );
 

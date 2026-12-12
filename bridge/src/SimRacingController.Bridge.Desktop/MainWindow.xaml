@@ -832,6 +832,36 @@
                                         <Ellipse x:Name="GameDot" Width="7" Height="7" Fill="{StaticResource Amber}" Margin="0,0,8,0"/>
                                         <TextBlock x:Name="GameNameText" Text="Forza UDP 20127" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0"/>
                                         <TextBlock x:Name="GameDetailText" Text="0 pkts/s" FontSize="10" Foreground="{StaticResource Muted}" FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                        <Button x:Name="TelemetryHelpButton"
+                                                Width="20" Height="20"
+                                                Margin="8,0,0,0"
+                                                Cursor="Hand"
+                                                Click="OpenTelemetryHelp_Click"
+                                                ToolTip="How to enable Forza Horizon telemetry"
+                                                AutomationProperties.Name="Forza telemetry setup help">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Badge"
+                                                            Background="{StaticResource AmberContainer}"
+                                                            BorderBrush="{StaticResource Amber}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="10">
+                                                        <TextBlock Text="?"
+                                                                   FontSize="10.5"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="{StaticResource AmberSoftInk}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Badge" Property="Background" Value="#4A3400"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
                                     </StackPanel>
                                 </Border>
 
@@ -957,6 +987,7 @@
                                         Background="{StaticResource Elevated}"
                                         BorderBrush="{StaticResource CriticalBright}"
                                         Click="ProfileFh6_Click"
+                                        ToolTip="Xbox 360 XInput + Forza UDP telemetry (FH6 headlights are automatic)"
                                         AutomationProperties.Name="Forza Horizon 6 profile">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock x:Name="ProfileFh6Mark" Text="✓" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CriticalBright}" Margin="0,0,8,0"/>
@@ -973,6 +1004,7 @@
                                         BorderBrush="#802B2628"
                                         Foreground="{StaticResource Muted}"
                                         Click="ProfileUniversal_Click"
+                                        ToolTip="Universal Xbox 360 XInput + keyboard L key toggle when Lights is pressed"
                                         AutomationProperties.Name="Universal Xbox 360 profile for PC and browser games">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock x:Name="ProfileUniversalMark" Text="○" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,8,0"/>
@@ -1189,6 +1221,51 @@
                                    FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
                         <Button Content="CLOSE" Style="{StaticResource RectButton}" HorizontalAlignment="Center"
                                 MinWidth="120" Click="ClosePair_Click" AutomationProperties.Name="Close pairing QR code"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Forza Horizon Telemetry Setup Help Overlay -->
+            <Grid x:Name="TelemetryHelpOverlay" Visibility="Collapsed" Panel.ZIndex="9">
+                <Border Background="#CC000000" MouseDown="TelemetryHelpBackdrop_MouseDown"/>
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="430"
+                        Background="{StaticResource Raised}" BorderBrush="{StaticResource Hairline}"
+                        BorderThickness="1" CornerRadius="16" Padding="24">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                            <Border Width="28" Height="28" CornerRadius="14"
+                                    Background="{StaticResource AmberContainer}"
+                                    BorderBrush="{StaticResource Amber}"
+                                    BorderThickness="1" Margin="0,0,10,0">
+                                <TextBlock Text="?" FontSize="14" FontWeight="Bold"
+                                           Foreground="{StaticResource AmberSoftInk}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           FontFamily="pack://application:,,,/Assets/Fonts/SpaceMono-Regular.ttf#Space Mono, Consolas, monospace"/>
+                            </Border>
+                            <TextBlock Text="ENABLE IN-GAME TELEMETRY" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="Turn on Data Out in Forza Horizon so live RPM, gear, speed, slip, and trail data flow to your phone:"
+                                   Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                        <Border Background="{StaticResource Asphalt}" BorderBrush="{StaticResource Hairline}"
+                                BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="1. Open Forza Horizon → Settings → HUD and Gameplay" FontSize="12" Margin="0,0,0,6"/>
+                                <TextBlock Text="2. Set Data Out to ON" FontSize="12" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="TelemetryHelpIpLine" Text="3. Set Data Out IP Address to 127.0.0.1" FontSize="12" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                <TextBlock Text="4. Set Data Out IP Port to 20127" FontSize="12" Margin="0,0,0,6"/>
+                                <TextBlock Text="5. Confirm &amp; save HUD settings, then drive un-paused in Free Roam or Race" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="TelemetryHelpOkButton"
+                                Content="OKAY"
+                                Style="{StaticResource RectButton}"
+                                Background="{StaticResource CriticalBright}"
+                                Foreground="{StaticResource OnPrimary}"
+                                BorderThickness="0"
+                                HorizontalAlignment="Right"
+                                MinWidth="120"
+                                Click="CloseTelemetryHelp_Click"
+                                AutomationProperties.Name="Close telemetry setup instructions"/>
                     </StackPanel>
                 </Border>
             </Grid>

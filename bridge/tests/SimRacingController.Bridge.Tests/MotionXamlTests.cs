@@ -221,6 +221,23 @@ public sealed class MotionXamlTests
         Assert.True(int.TryParse(zIndexAttr!.Value, out var z) && z > 0);
     }
 
+    [Fact]
+    public void TelemetryHelp_TriggerAndOkayOverlayExistInMainWindow()
+    {
+        var root = XDocument.Load(RepoMainWindowXaml(), LoadOptions.None);
+        var xName = GetXName();
+
+        var names = root.Descendants()
+            .Select(e => e.Attribute(xName)?.Value)
+            .Where(v => !string.IsNullOrEmpty(v))
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("TelemetryHelpButton", names);
+        Assert.Contains("TelemetryHelpOverlay", names);
+        Assert.Contains("TelemetryHelpOkButton", names);
+        Assert.Contains("TelemetryHelpIpLine", names);
+    }
+
     private static string GetXName() =>
         "{http://schemas.microsoft.com/winfx/2006/xaml}Name";
 

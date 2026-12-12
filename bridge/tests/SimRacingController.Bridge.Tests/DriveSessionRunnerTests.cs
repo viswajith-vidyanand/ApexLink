@@ -235,8 +235,12 @@ public sealed class DriveSessionRunnerTests
         };
 
         Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Loopback, local));
+        Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.IPv6Loopback, local));
+        Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Loopback.MapToIPv6(), local));
         Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("192.168.1.10"), local));
+        Assert.True(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("192.168.1.10").MapToIPv6(), local));
         Assert.False(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("8.8.8.8"), local));
+        Assert.False(DriveSessionRunner.IsLocalTelemetrySource(IPAddress.Parse("2001:4860:4860::8888"), local));
     }
 
     [Fact]
@@ -520,6 +524,263 @@ public sealed class DriveSessionRunnerTests
                 "throwing map capture failure was not reported");
 
             Assert.False(runnerTask.IsCompleted);
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_AllowsRePairingAndSequenceResetAfterSilence()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellation.Token);
+
+        try
+        {
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(
+                    sequence: 500,
+                    sessionId: 42,
+                    timestampMs: 5000,
+                    steering: 0.4,
+                    throttle: 0.2,
+                    brake: 0,
+                    buttons: 0)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "initial control frame was not forwarded");
+
+            // While stream is active (< 2s silence), a lower sequence stays rejected.
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(
+                    sequence: 1,
+                    sessionId: 42,
+                    timestampMs: 10,
+                    steering: -0.9,
+                    throttle: 0,
+                    brake: 0,
+                    buttons: 0)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            await Task.Delay(150);
+            Assert.Single(gamepad.Frames);
+
+            // Wait past the 2s silence threshold (simulating phone app restart / IP re-sync).
+            await Task.Delay(TimeSpan.FromMilliseconds(2100));
+
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(
+                    sequence: 1,
+                    sessionId: 42,
+                    timestampMs: 16,
+                    steering: -0.6,
+                    throttle: 0.8,
+                    brake: 0,
+                    buttons: (uint)ControlButtons.B)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 2,
+                TimeSpan.FromSeconds(3),
+                "restarted phone stream was not accepted after silence");
+
+            Assert.Equal(-0.6, gamepad.Frames[1].Steering, 3);
+            Assert.Equal((uint)ControlButtons.B, gamepad.Frames[1].Buttons);
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_RecordsRejectedTelemetryDiagnosticAndDualModeLoopback()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = DriveSessionRunner.CreateTelemetrySocket(0);
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender4 = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var telemetryPort = ((IPEndPoint)telemetrySocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var snapshots = new List<DriveSessionSnapshot>();
+        var snapshotsLock = new object();
+        var reports = new List<string>();
+        var reportsLock = new object();
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellation.Token,
+            report: msg => { lock (reportsLock) reports.Add(msg); },
+            onStatus: snap => { lock (snapshotsLock) snapshots.Add(snap); });
+
+        try
+        {
+            // Send truncated 232-byte (Sled-only) packet -> rejected with diagnostic
+            await sender4.SendAsync(new byte[232], new IPEndPoint(IPAddress.Loopback, telemetryPort));
+
+            await WaitUntilAsync(
+                () =>
+                {
+                    lock (snapshotsLock)
+                    {
+                        return snapshots.Any(s =>
+                            s.TelemetryPacketsRejected >= 1 &&
+                            s.TelemetryDiagnostic is not null &&
+                            s.TelemetryDiagnostic.Contains("232B rejected", StringComparison.Ordinal));
+                    }
+                },
+                TimeSpan.FromSeconds(3),
+                "rejected packet diagnostic snapshot was not published");
+
+            // Now send valid 324-byte packet via IPv6 loopback if DualMode bound
+            var fh6Bytes = Fh6PacketFactory.CreateValidPacket();
+            if (telemetrySocket.Client.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                using var sender6 = new UdpClient(AddressFamily.InterNetworkV6);
+                await sender6.SendAsync(fh6Bytes, new IPEndPoint(IPAddress.IPv6Loopback, telemetryPort));
+            }
+            else
+            {
+                await sender4.SendAsync(fh6Bytes, new IPEndPoint(IPAddress.Loopback, telemetryPort));
+            }
+
+            await WaitUntilAsync(
+                () =>
+                {
+                    lock (snapshotsLock)
+                    {
+                        return snapshots.Any(s =>
+                            s.TelemetryPacketsReceived >= 1 &&
+                            s.TelemetryState == Fh6TelemetryFreshness.Live &&
+                            s.TelemetryPacketsPerSecond > 0 &&
+                            s.TelemetryDiagnostic is null);
+                    }
+                },
+                TimeSpan.FromSeconds(3),
+                "dual-stack telemetry packet was not accepted");
+
+            lock (reportsLock)
+            {
+                Assert.Contains(reports, r => r.Contains("232 B", StringComparison.Ordinal));
+            }
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
+    public async Task RunCoreAsync_FiresLeftThumbPressedOnRisingEdgeOnlyAndTracksRate()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var phoneTelemetryEndpoint = (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!;
+        var phoneMapEndpoint = (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!;
+
+        var leftThumbEdges = 0;
+        var snapshots = new List<DriveSessionSnapshot>();
+        var snapshotsLock = new object();
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            phoneTelemetryEndpoint,
+            phoneMapEndpoint,
+            sessionId: 42,
+            cancellation.Token,
+            onStatus: s => { lock (snapshotsLock) snapshots.Add(s); },
+            onLeftThumbPressed: () => Interlocked.Increment(ref leftThumbEdges));
+
+        try
+        {
+            // Hold LeftThumb across 2 packets -> only 1 rising edge
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(1, 42, 10, 0, 0, 0, (uint)ControlButtons.LeftThumb)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(2, 42, 20, 0, 0, 0, (uint)ControlButtons.LeftThumb)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            // Release, then press again -> 2nd rising edge
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(3, 42, 30, 0, 0, 0, 0)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(4, 42, 40, 0, 0, 0, (uint)ControlButtons.LeftThumb)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+
+            await WaitUntilAsync(
+                () => Volatile.Read(ref leftThumbEdges) == 2 &&
+                      gamepad.Frames.Count >= 4 &&
+                      SnapshotRatePositive(),
+                TimeSpan.FromSeconds(3),
+                "LeftThumb rising edges and control rate were not recorded");
+
+            Assert.Equal(2, Volatile.Read(ref leftThumbEdges));
+
+            bool SnapshotRatePositive()
+            {
+                lock (snapshotsLock)
+                {
+                    return snapshots.Any(s => s.ControlPacketsPerSecond > 0);
+                }
+            }
         }
         finally
         {

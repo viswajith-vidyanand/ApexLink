@@ -107,7 +107,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   double _calibrationGyroSumY = 0;
   double _calibrationGyroSumZ = 0;
   static const int _gyroCalibrationSamples = 12;
-  final SteeringAngleFilter _steeringFilter = SteeringAngleFilter();
+  final SteeringAngleFilter _steeringFilter = SteeringAngleFilter(
+    correctionGain: 0.02,
+  );
   double _neutralAngleRad = 0;
   double _gyroBiasRate = 0;
   int _lastMotionTimestampMs = 0;
@@ -136,12 +138,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _pairingCanSkip = false;
   bool _shellExiting = false;
   bool _openingSettings = false;
-  final GlobalKey _canvasKey = GlobalKey();
-  final Map<String, GlobalKey> _hudFlipKeys = <String, GlobalKey>{};
-  Map<String, _FlipInverse> _flipInverses = const <String, _FlipInverse>{};
-  int _flipGeneration = 0;
-  double _canvasW = 0;
-  double _canvasH = 0;
+  int _hudTransitionGen = 0;
+  int _hudTransitionDir = 0;
+  Set<String> _enteringHudIds = const <String>{};
+  List<_ExitingHudBlock> _exitingHudBlocks = const <_ExitingHudBlock>[];
+  Timer? _exitingHudTimer;
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
   BeamLightMode? _beamMode;
@@ -247,7 +248,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       final addr = InternetAddress.tryParse(loaded.host);
       if (addr != null) {
         final found = await LanDiscovery.discover(
-          timeout: const Duration(milliseconds: 450),
+          timeout: const Duration(milliseconds: 900),
           broadcastAddress: addr,
         );
         if (!mounted || found.isEmpty) return;
@@ -725,11 +726,16 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       deadZoneDegrees: _settings.deadZoneDegrees,
     );
     if (_settings.invertSteering) raw = -raw;
-    _applyGyroSteering(raw);
+    final curved = applySteeringResponse(
+      raw,
+      sensitivity: _settings.steeringSensitivity,
+      antiDeadzone: _settings.steeringAntiDeadzone,
+    );
+    _applyGyroSteering(curved);
   }
 
-  /// Low-pass + slew-rate limiting for gyro output so hand shake and
-  /// linear-acceleration spikes cannot slam the steering full-lock.
+  /// Responsive low-pass + slew limiting for gyro output so hand shake is
+  /// damped while turn-in and counter-steering remain immediate.
   void _applyGyroSteering(double raw) {
     if (!_controlsEnabled) {
       _smoothedSteering = 0;
@@ -737,8 +743,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       return;
     }
     final target = raw.clamp(-1.0, 1.0);
-    var next = _smoothedSteering + 0.35 * (target - _smoothedSteering);
-    final delta = (next - _smoothedSteering).clamp(-0.08, 0.08);
+    var next = _smoothedSteering + 0.65 * (target - _smoothedSteering);
+    final delta = (next - _smoothedSteering).clamp(-0.26, 0.26);
     next = _smoothedSteering + delta;
     if ((target - next).abs() < 0.001) next = target;
     _smoothedSteering = next;
@@ -824,6 +830,57 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _syncButtons();
   }
 
+  List<HudLayoutItem> _itemsForMode(
+    SteeringMode mode, [
+    DriveSettings? source,
+  ]) {
+    final settings = source ?? _settings;
+    return settings.hudLayouts[mode.name] ?? HudLayoutDefaults.forMode(mode);
+  }
+
+  void _applyHudTransitionLocked(
+    List<HudLayoutItem> before,
+    List<HudLayoutItem> after, {
+    required SteeringMode fromMode,
+    int direction = 0,
+  }) {
+    if (DriveMotion.reducedMotion(context)) {
+      _enteringHudIds = const <String>{};
+      _exitingHudBlocks = const <_ExitingHudBlock>[];
+      _exitingHudTimer?.cancel();
+      return;
+    }
+    final beforeIds = <String>{for (final item in before) item.id};
+    final afterIds = <String>{for (final item in after) item.id};
+    final entering = afterIds.difference(beforeIds);
+    final removed = <HudLayoutItem>[
+      for (final item in before)
+        if (!afterIds.contains(item.id)) item,
+    ];
+    _hudTransitionGen++;
+    _hudTransitionDir = direction;
+    _enteringHudIds = entering;
+    if (removed.isNotEmpty) {
+      _exitingHudBlocks = <_ExitingHudBlock>[
+        for (final item in removed)
+          _ExitingHudBlock(
+            item: item,
+            mode: fromMode,
+            generation: _hudTransitionGen,
+            direction: direction,
+          ),
+      ];
+      _exitingHudTimer?.cancel();
+      _exitingHudTimer = Timer(const Duration(milliseconds: 350), () {
+        if (!mounted) return;
+        setState(() => _exitingHudBlocks = const <_ExitingHudBlock>[]);
+      });
+    } else if (_exitingHudBlocks.isNotEmpty) {
+      _exitingHudTimer?.cancel();
+      _exitingHudBlocks = const <_ExitingHudBlock>[];
+    }
+  }
+
   void _setMode(SteeringMode mode) {
     if (_locked) {
       _showLockedHint();
@@ -834,53 +891,24 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _leftSteerPressed = false;
     _rightSteerPressed = false;
     _pressedDeckSlots.clear();
-    // FLIP: measure current visual rects before the layout swaps so shared
-    // blocks animate via transform instead of reflowing (mock behaviour).
-    final newItems =
-        _settings.hudLayouts[mode.name] ?? HudLayoutDefaults.forMode(mode);
-    final inverses = _captureFlipInverses(newItems);
+    final previousMode = _mode;
+    final before = _itemsForMode(previousMode);
+    final after = _itemsForMode(mode);
+    final direction = mode.index.compareTo(previousMode.index);
     setState(() {
       _mode = mode;
       _resetGeneration++;
-      _flipInverses = inverses;
-      _flipGeneration++;
+      _applyHudTransitionLocked(
+        before,
+        after,
+        fromMode: previousMode,
+        direction: direction,
+      );
     });
     _saveSettings(_settings.copyWith(steeringMode: mode));
     _hapticSelection();
     _smoothedSteering = 0;
     _setSteering(0);
-  }
-
-  Map<String, _FlipInverse> _captureFlipInverses(List<HudLayoutItem> newItems) {
-    final canvasBox = _canvasKey.currentContext?.findRenderObject();
-    if (canvasBox is! RenderBox || _canvasW <= 0 || _canvasH <= 0) {
-      return const <String, _FlipInverse>{};
-    }
-    final canvasOrigin = canvasBox.localToGlobal(Offset.zero);
-    final newById = <String, HudLayoutItem>{
-      for (final item in newItems) item.id: item,
-    };
-    final result = <String, _FlipInverse>{};
-    for (final entry in _hudFlipKeys.entries) {
-      final target = newById[entry.key];
-      if (target == null) continue;
-      final box = entry.value.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) continue;
-      final oldGlobal = box.localToGlobal(Offset.zero);
-      final oldBottomRight = box.localToGlobal(
-        Offset(box.size.width, box.size.height),
-      );
-      final newW = target.w / 100 * _canvasW;
-      final newH = target.h / 100 * _canvasH;
-      if (newW <= 0 || newH <= 0) continue;
-      result[entry.key] = _FlipInverse(
-        dx: oldGlobal.dx - canvasOrigin.dx - target.x / 100 * _canvasW,
-        dy: oldGlobal.dy - canvasOrigin.dy - target.y / 100 * _canvasH,
-        sx: (oldBottomRight.dx - oldGlobal.dx) / newW,
-        sy: (oldBottomRight.dy - oldGlobal.dy) / newH,
-      );
-    }
-    return result;
   }
 
   void _toggleLock() {
@@ -906,13 +934,15 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       canEdit: !_locked,
     );
     if (updated != null && mounted && !_locked) {
+      final before = _itemsForMode(_mode);
+      final next = _settings.copyWith(
+        deckSlots: updated,
+        hudLayouts: _augmentLayoutsForSlots(_settings.hudLayouts, updated),
+      );
+      final after = _itemsForMode(_mode, next);
       setState(() {
-        _saveSettings(
-          _settings.copyWith(
-            deckSlots: updated,
-            hudLayouts: _augmentLayoutsForSlots(_settings.hudLayouts, updated),
-          ),
-        );
+        _saveSettings(next);
+        _applyHudTransitionLocked(before, after, fromMode: _mode);
       });
     }
   }
@@ -1010,9 +1040,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         setState(() => _shellExiting = false);
       }
       if (result == null || !mounted) return;
+      final before = _itemsForMode(_mode);
+      final after = _itemsForMode(_mode, result.settings);
       setState(() {
         _saveSettings(result.settings);
         _rebuildTiltCalculator();
+        _applyHudTransitionLocked(before, after, fromMode: _mode);
       });
       try {
         if (result.settings.keepScreenAwake) {
@@ -1109,6 +1142,82 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (mounted) _resumeControls();
   }
 
+  Future<void> _openTelemetryHelp() async {
+    final lanIp = _settings.host.trim();
+    final ipInstruction = lanIp.isEmpty || lanIp == '127.0.0.1'
+        ? "3. Set Data Out IP Address to your PC's LAN IP (recommended) or 127.0.0.1."
+        : '3. Set Data Out IP Address to $lanIp (recommended) or 127.0.0.1.';
+    await showMotorsportDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: DrivePalette.pitSlate,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: DrivePalette.gunmetal),
+        ),
+        title: Row(
+          children: <Widget>[
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: DrivePalette.amberContainer,
+                border: Border.all(color: DrivePalette.accentAmber),
+                shape: BoxShape.circle,
+              ),
+              child: const Text(
+                '?',
+                style: TextStyle(
+                  color: DrivePalette.onAmberContainer,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  fontFamily: 'Space Mono',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'ENABLE FH6 TELEMETRY',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            'Turn on Forza Horizon Data Out so RPM, gear, speed, slip, and trail data appear on your phone:\n\n'
+            '1. Open Forza Horizon → Settings → HUD and Gameplay.\n'
+            '2. Set Data Out to ON.\n'
+            '$ipInstruction\n'
+            '4. Set Data Out IP Port to 20127.\n'
+            '5. Confirm & save HUD settings, then drive un-paused in Free Roam or Race while ApexLink Bridge is running on your PC.',
+            style: const TextStyle(
+              color: DrivePalette.pitWhite,
+              fontSize: 12.5,
+              height: 1.45,
+            ),
+          ),
+        ),
+        actions: <Widget>[
+          FilledButton(
+            key: const ValueKey<String>('telemetry-help-okay-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: DrivePalette.brakeRedBright,
+              foregroundColor: const Color(0xFF2B0004),
+            ),
+            child: const Text(
+              'OKAY',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -1117,6 +1226,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       if (!_pauseDialogOpen && !_controlsEnabled) _resumeControls();
     } else {
       _suspendControls();
+      final session = _controlSession;
+      if (session != null) {
+        _nextSequence = session.nextSequence + 1;
+        _saveSettings(_settings.copyWith(nextSequence: _nextSequence));
+      }
     }
   }
 
@@ -1131,6 +1245,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _rumbleSubscription?.cancel();
     _applyRumbleAmplitude(0);
     _beamPulseTimer?.cancel();
+    _exitingHudTimer?.cancel();
     _neutralizeOutput();
     final session = _controlSession;
     if (session != null) {
@@ -1142,83 +1257,115 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget _hudBlock(String id, BoxConstraints canvas) {
+  static void _noopDouble(double _) {}
+
+  static void _noopBool(bool _) {}
+
+  Widget _hudBlock(
+    String id,
+    BoxConstraints canvas, {
+    bool interactive = true,
+    SteeringMode? modeOverride,
+  }) {
     final compactBlock = canvas.maxWidth < 700;
+    final activeMode = modeOverride ?? _mode;
     return switch (id) {
       'wheel-ctrl' => SteeringPanel(
-        key: const ValueKey<String>('steering-panel'),
-        mode: _mode,
+        key: interactive ? const ValueKey<String>('steering-panel') : null,
+        mode: activeMode,
         steering: _steering,
-        onSteeringChanged: _setSteering,
-        onRecenter: _recenter,
+        wheelLockDegrees: _settings.wheelLockDegrees,
+        onSteeringChanged: interactive
+            ? (raw) => _setSteering(
+                activeMode == SteeringMode.wheel
+                    ? applySteeringResponse(
+                        raw,
+                        sensitivity: _settings.steeringSensitivity,
+                        antiDeadzone: _settings.steeringAntiDeadzone,
+                      )
+                    : raw,
+              )
+            : _noopDouble,
+        onRecenter: interactive ? _recenter : null,
         sensorError: _sensorError,
-        enabled: _controlsEnabled,
+        enabled: interactive && _controlsEnabled,
+        includeKeys: interactive,
         resetGeneration: _resetGeneration,
       ),
       'steer-left' => SteerPadButton(
-        key: const ValueKey<String>('left-steer-button'),
+        key: interactive ? const ValueKey<String>('left-steer-button') : null,
         label: 'HOLD LEFT',
         icon: Icons.arrow_back,
-        pressed: _leftSteerPressed,
-        enabled: _controlsEnabled,
+        pressed: interactive && _leftSteerPressed,
+        enabled: interactive && _controlsEnabled,
         resetGeneration: _resetGeneration,
-        onChanged: (pressed) => _setSteerPad(left: true, pressed: pressed),
+        onChanged: interactive
+            ? (pressed) => _setSteerPad(left: true, pressed: pressed)
+            : _noopBool,
       ),
       'steer-right' => SteerPadButton(
-        key: const ValueKey<String>('right-steer-button'),
+        key: interactive ? const ValueKey<String>('right-steer-button') : null,
         label: 'HOLD RIGHT',
         icon: Icons.arrow_forward,
-        pressed: _rightSteerPressed,
-        enabled: _controlsEnabled,
+        pressed: interactive && _rightSteerPressed,
+        enabled: interactive && _controlsEnabled,
         resetGeneration: _resetGeneration,
-        onChanged: (pressed) => _setSteerPad(left: false, pressed: pressed),
+        onChanged: interactive
+            ? (pressed) => _setSteerPad(left: false, pressed: pressed)
+            : _noopBool,
       ),
       'telemetry' => DashboardPanel(
-        key: const ValueKey<String>('dashboard-panel'),
+        key: interactive ? const ValueKey<String>('dashboard-panel') : null,
         telemetry: _effectiveTelemetry(),
         steering: _steering,
         steeringDegrees: _steering * _settings.fullLockDegrees,
         shiftRedlineRpm: _settings.shiftRedlineRpm,
-        showSteeringBar: _mode == SteeringMode.gyro,
+        showSteeringBar: activeMode == SteeringMode.gyro,
         steeringUnavailable: _sensorError != null,
         beamMode: _beamMode,
-        onCycleBeam: _controlsEnabled ? _cycleBeamMode : null,
-        onRecenter: _sensorError == null ? _recenter : null,
-        onTrimSteering: _sensorError == null && _controlsEnabled
+        onCycleBeam: interactive && _controlsEnabled ? _cycleBeamMode : null,
+        onRecenter: interactive && _sensorError == null ? _recenter : null,
+        onTrimSteering:
+            interactive && _sensorError == null && _controlsEnabled
             ? _adjustGyroTrim
             : null,
+        onTelemetryHelp: interactive ? _openTelemetryHelp : null,
       ),
       'brake' => PedalPad(
-        key: const ValueKey<String>('brake-pedal'),
+        key: interactive ? const ValueKey<String>('brake-pedal') : null,
         label: 'BRAKE',
         sublabel: 'LT',
         color: DrivePalette.brakeRed,
         restColor: DrivePalette.brakeContainer,
         foreground: DrivePalette.pitWhite,
-        enabled: _controlsEnabled,
+        enabled: interactive && _controlsEnabled,
         resetGeneration: _resetGeneration,
-        hapticsEnabled: _settings.hapticsEnabled,
-        onChanged: _setBrake,
+        hapticsEnabled: interactive && _settings.hapticsEnabled,
+        onChanged: interactive ? _setBrake : _noopDouble,
       ),
       'gas' => PedalPad(
-        key: const ValueKey<String>('throttle-pedal'),
+        key: interactive ? const ValueKey<String>('throttle-pedal') : null,
         label: 'THROTTLE',
         sublabel: 'RT',
         color: DrivePalette.throttleGreen,
         restColor: DrivePalette.throttleContainer,
         foreground: DrivePalette.pitWhite,
-        enabled: _controlsEnabled,
+        enabled: interactive && _controlsEnabled,
         resetGeneration: _resetGeneration,
         exponential: _settings.exponentialThrottle,
-        hapticsEnabled: _settings.hapticsEnabled,
-        onChanged: _setThrottle,
+        hapticsEnabled: interactive && _settings.hapticsEnabled,
+        onChanged: interactive ? _setThrottle : _noopDouble,
       ),
-      'deck' => _deckOpenButton(),
-      _ => _footerBlock(id, compactBlock),
+      'deck' => _deckOpenButton(interactive: interactive),
+      _ => _footerBlock(id, compactBlock, interactive: interactive),
     };
   }
 
-  Widget _footerBlock(String id, bool compact) {
+  Widget _footerBlock(
+    String id,
+    bool compact, {
+    bool interactive = true,
+  }) {
     final button = HudCatalog.footerButtons[id];
     if (button == null) return const SizedBox.shrink();
     DeckSlot? slot;
@@ -1232,26 +1379,28 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     const utilityIds = <String>{'lights', 'map', 'cam', 'menu', 'horn'};
     final utility = utilityIds.contains(id);
     return DeckActionButton(
-      key: ValueKey<String>('deck-slot-${slot.id}'),
+      key: interactive ? ValueKey<String>('deck-slot-${slot.id}') : null,
       slot: slot,
-      pressed: _pressedDeckSlots.containsKey(slot.id),
-      enabled: _controlsEnabled,
+      pressed: interactive && _pressedDeckSlots.containsKey(slot.id),
+      enabled: interactive && _controlsEnabled,
       resetGeneration: _resetGeneration,
       compact: compact,
       utility: utility,
       icon: utility ? deckUtilityIcon(slot) : null,
       beamMode: utility && id == 'lights' ? _beamMode : null,
-      onChanged: (pressed) => _setDeckSlotPressed(slot!, pressed),
+      onChanged: interactive
+          ? (pressed) => _setDeckSlotPressed(slot!, pressed)
+          : _noopBool,
     );
   }
 
-  Widget _deckOpenButton() {
+  Widget _deckOpenButton({bool interactive = true}) {
     return Semantics(
       button: true,
       label: 'Open full control deck and editor',
       child: InkWell(
-        key: const ValueKey<String>('open-deck-button'),
-        onTap: _openDeckSheet,
+        key: interactive ? const ValueKey<String>('open-deck-button') : null,
+        onTap: interactive ? _openDeckSheet : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           alignment: Alignment.center,
@@ -1360,37 +1509,87 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, canvas) {
-                          _canvasW = canvas.maxWidth;
-                          _canvasH = canvas.maxHeight;
-                          return Stack(
-                            key: _canvasKey,
-                            children: <Widget>[
-                              for (final item in layoutItems)
-                                Positioned(
-                                  key: ValueKey<String>('hud-pos-${item.id}'),
-                                  left: item.x / 100 * canvas.maxWidth,
-                                  top: item.y / 100 * canvas.maxHeight,
-                                  width: item.w / 100 * canvas.maxWidth,
-                                  height: item.h / 100 * canvas.maxHeight,
-                                  child: _HudFlip(
-                                    inverse: _flipInverses[item.id],
-                                    generation: _flipGeneration,
-                                    flipKey: _hudFlipKeys.putIfAbsent(
-                                      item.id,
-                                      () => GlobalKey(),
+                          final reduced = DriveMotion.reducedMotion(context);
+                          final moveDuration = DriveMotion.duration(
+                            context,
+                            440,
+                          );
+                          final fadeDuration = DriveMotion.duration(
+                            context,
+                            280,
+                          );
+                          final scaleDuration = DriveMotion.duration(
+                            context,
+                            400,
+                          );
+                          return ClipRect(
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: <Widget>[
+                                for (final exit in _exitingHudBlocks)
+                                  Positioned(
+                                    key: ValueKey<String>(
+                                      'hud-exit-${exit.item.id}-${exit.generation}',
                                     ),
-                                    child: _HudReveal(
-                                      id: item.id,
+                                    left: exit.item.x / 100 * canvas.maxWidth,
+                                    top: exit.item.y / 100 * canvas.maxHeight,
+                                    width: exit.item.w / 100 * canvas.maxWidth,
+                                    height:
+                                        exit.item.h / 100 * canvas.maxHeight,
+                                    child: IgnorePointer(
+                                      child: ExcludeSemantics(
+                                        child: _HudExit(
+                                          exit: exit,
+                                          child: _hudBlock(
+                                            exit.item.id,
+                                            canvas,
+                                            interactive: false,
+                                            modeOverride: exit.mode,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                for (final item in layoutItems)
+                                  AnimatedPositioned(
+                                    key: ValueKey<String>('hud-pos-${item.id}'),
+                                    duration: moveDuration,
+                                    curve: Curves.fastOutSlowIn,
+                                    left: item.x / 100 * canvas.maxWidth,
+                                    top: item.y / 100 * canvas.maxHeight,
+                                    width: item.w / 100 * canvas.maxWidth,
+                                    height: item.h / 100 * canvas.maxHeight,
+                                    child: AnimatedOpacity(
+                                      duration: fadeDuration,
+                                      curve: Curves.easeOutCubic,
                                       opacity: (item.opacity / 100).clamp(
                                         0.0,
                                         1.0,
                                       ),
-                                      scale: item.scale / 100,
-                                      child: _hudBlock(item.id, canvas),
+                                      child: AnimatedScale(
+                                        duration: scaleDuration,
+                                        curve: Curves.fastOutSlowIn,
+                                        scale: item.scale / 100,
+                                        child:
+                                            !reduced &&
+                                                _enteringHudIds.contains(
+                                                  item.id,
+                                                )
+                                            ? _HudEnter(
+                                                generation: _hudTransitionGen,
+                                                id: item.id,
+                                                direction: _hudTransitionDir,
+                                                child: _hudBlock(
+                                                  item.id,
+                                                  canvas,
+                                                ),
+                                              )
+                                            : _hudBlock(item.id, canvas),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           );
                         },
                       ),
@@ -1899,78 +2098,54 @@ final class _UpdateDialog extends StatelessWidget {
   }
 }
 
-/// Inverse-transform data captured before a mode switch for FLIP animation:
-/// translate by (dx, dy) and scale by (sx, sy) from the top-left corner.
-final class _FlipInverse {
-  const _FlipInverse({
-    required this.dx,
-    required this.dy,
-    required this.sx,
-    required this.sy,
+/// Snapshot of a HUD block that is departing after a mode switch or layout edit.
+final class _ExitingHudBlock {
+  const _ExitingHudBlock({
+    required this.item,
+    required this.mode,
+    required this.generation,
+    required this.direction,
   });
 
-  final double dx;
-  final double dy;
-  final double sx;
-  final double sy;
+  final HudLayoutItem item;
+  final SteeringMode mode;
+  final int generation;
+  final int direction;
 }
 
-/// FLIP wrapper for HUD canvas blocks: on mode change, shared blocks start
-/// from their previous visual rect (inverse transform) and settle to their
-/// new layout rect over 340ms springOut — transform-only, no reflow.
-final class _HudFlip extends StatelessWidget {
-  const _HudFlip({
-    required this.inverse,
-    required this.generation,
-    required this.flipKey,
-    required this.child,
-  });
+/// Smoothly animates a departing HUD block (fade, scale down, and
+/// directional slide) before removal so mode transitions never pop abruptly.
+final class _HudExit extends StatelessWidget {
+  const _HudExit({required this.exit, required this.child});
 
-  final _FlipInverse? inverse;
-  final int generation;
-  final GlobalKey flipKey;
+  final _ExitingHudBlock exit;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final inv = inverse;
-    final duration = DriveMotion.duration(context, 340);
-    if (inv == null || duration == Duration.zero) {
-      return Transform(
-        key: flipKey,
-        transform: Matrix4.identity(),
-        child: child,
-      );
-    }
+    final duration = DriveMotion.duration(context, 320);
+    if (duration == Duration.zero) return const SizedBox.shrink();
+    final baseOpacity = (exit.item.opacity / 100).clamp(0.0, 1.0);
+    final baseScale = exit.item.scale / 100;
     return TweenAnimationBuilder<double>(
-      key: ValueKey<String>('hud-flip-$generation'),
+      key: ValueKey<String>(
+        'hud-exit-tween-${exit.item.id}-${exit.generation}',
+      ),
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: duration,
-      curve: DriveMotion.springOut,
+      curve: Curves.easeInCubic,
       builder: (context, t, inner) {
-        final remaining = 1.0 - t;
-        return Transform(
-          key: flipKey,
-          alignment: Alignment.topLeft,
-          transform: Matrix4.fromList(<double>[
-            1 + (inv.sx - 1) * remaining,
-            0,
-            0,
-            0,
-            0,
-            1 + (inv.sy - 1) * remaining,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            inv.dx * remaining,
-            inv.dy * remaining,
-            0,
-            1,
-          ]),
-          child: inner,
+        final dx = exit.direction == 0 ? 0.0 : -exit.direction * 28.0 * t;
+        final dy = exit.direction == 0 ? 18.0 * t : 0.0;
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Opacity(
+            opacity: (baseOpacity * (1.0 - t)).clamp(0.0, 1.0),
+            child: Transform.scale(
+              scale: baseScale * (1.0 - 0.26 * t),
+              child: inner,
+            ),
+          ),
         );
       },
       child: child,
@@ -1978,39 +2153,43 @@ final class _HudFlip extends StatelessWidget {
   }
 }
 
-final class _HudReveal extends StatelessWidget {
-  const _HudReveal({
+/// Smoothly glides a newly introduced HUD block into its layout slot with
+/// directional slide, scale settle, and crisp fade-in.
+final class _HudEnter extends StatelessWidget {
+  const _HudEnter({
+    required this.generation,
     required this.id,
-    required this.opacity,
-    required this.scale,
+    required this.direction,
     required this.child,
   });
 
+  final int generation;
   final String id;
-  final double opacity;
-  final double scale;
+  final int direction;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final duration = DriveMotion.duration(context, 320);
-    if (duration == Duration.zero) {
-      return Opacity(
-        opacity: opacity,
-        child: Transform.scale(scale: scale, child: child),
-      );
-    }
+    final duration = DriveMotion.duration(context, 420);
+    if (duration == Duration.zero) return child;
     return TweenAnimationBuilder<double>(
-      key: ValueKey<String>('reveal-$id'),
+      key: ValueKey<String>('hud-enter-$id-$generation'),
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: duration,
-      curve: DriveMotion.springOut,
+      curve: Curves.easeOutCubic,
       builder: (context, t, inner) {
-        return Opacity(
-          opacity: (opacity * t).clamp(0.0, 1.0),
-          child: Transform.scale(
-            scale: scale * (0.94 + 0.06 * t),
-            child: inner,
+        final remaining = 1.0 - t;
+        final dx = direction == 0 ? 0.0 : direction * 22.0 * remaining;
+        final dy = direction == 0 ? 18.0 * remaining : 0.0;
+        final fade = (t / 0.65).clamp(0.0, 1.0);
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Opacity(
+            opacity: fade,
+            child: Transform.scale(
+              scale: 0.74 + 0.26 * t,
+              child: inner,
+            ),
           ),
         );
       },
