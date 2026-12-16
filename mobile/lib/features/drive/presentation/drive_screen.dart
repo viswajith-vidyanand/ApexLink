@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/services.dart' as services;
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,7 @@ import 'package:sim_racing_controller/features/drive/presentation/pairing_page.d
 import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/settings_sheet.dart';
+import 'package:sim_racing_controller/features/drive/presentation/gamepad_menu_navigation.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
@@ -138,6 +140,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _pairingCanSkip = false;
   bool _shellExiting = false;
   bool _openingSettings = false;
+
+  /// Gamepad menu navigation service.
+  late final GamepadMenuNavigation _gamepadMenuNav = GamepadMenuNavigation.instance;
+
+  bool _menuOpen = false;
+  bool _updateChecked = false;
   int _hudTransitionGen = 0;
   int _hudTransitionDir = 0;
   Set<String> _enteringHudIds = const <String>{};
@@ -146,7 +154,89 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _pauseDialogOpen = false;
   int _resetGeneration = 0;
   BeamLightMode? _beamMode;
-  bool _updateChecked = false;
+  void _handleMenuAction(MenuAction action) {
+    if (!_menuOpen || !_gamepadMenuNav.isActive) return;
+
+    switch (action) {
+      case MenuAction.navigateUp:
+        _navigateFocus(FocusNavigationDirection.up);
+        break;
+      case MenuAction.navigateDown:
+        _navigateFocus(FocusNavigationDirection.down);
+        break;
+      case MenuAction.navigateLeft:
+        _navigateFocus(FocusNavigationDirection.left);
+        break;
+      case MenuAction.navigateRight:
+        _navigateFocus(FocusNavigationDirection.right);
+        break;
+      case MenuAction.select:
+        _triggerSelect();
+        break;
+      case MenuAction.back:
+        _handleBack();
+        break;
+      case MenuAction.toggleMenu:
+        _toggleMenu();
+        break;
+    }
+  }
+
+  void _navigateFocus(FocusNavigationDirection direction) {
+    final focusNode = FocusManager.instance.primaryFocus;
+    if (focusNode == null) return;
+
+    switch (direction) {
+      case FocusNavigationDirection.up:
+        focusNode.requestFocus();
+        break;
+      case FocusNavigationDirection.down:
+        focusNode.requestFocus();
+        break;
+      case FocusNavigationDirection.left:
+        focusNode.requestFocus();
+        break;
+      case FocusNavigationDirection.right:
+        focusNode.requestFocus();
+        break;
+    }
+  }
+
+  void _triggerSelect() {
+    final focusNode = FocusManager.instance.primaryFocus;
+    if (focusNode != null) {
+      // Tap the focused widget if it's a button or similar
+      final gestureBinding = WidgetsBinding.instance;
+      gestureBinding.handlePointerEvent(PointerDownEvent(
+        position: Offset.zero,
+        kind: PointerDeviceKind.mouse,
+      ));
+      gestureBinding.handlePointerEvent(PointerUpEvent(
+        position: Offset.zero,
+        kind: PointerDeviceKind.mouse,
+      ));
+    }
+  }
+
+  void _handleBack() {
+    if (_pairingVisible) {
+      _setPairingVisible(false);
+    } else if (_openingSettings) {
+      Navigator.of(context).pop();
+    } else if (_locked) {
+      setState(() => _locked = false);
+    }
+  }
+
+  void _toggleMenu() {
+    if (_pairingVisible) {
+      _setPairingVisible(false);
+    } else if (_openingSettings) {
+      Navigator.of(context).pop();
+    } else if (!_locked) {
+      _openSettingsSheet();
+    }
+  }
 
   @override
   void initState() {
@@ -158,6 +248,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _subscribeTilt();
     _subscribeTelemetry();
     _subscribeMapCapture();
+
+    // Initialize gamepad menu navigation
+    _gamepadMenuNav.initialize(_settings);
+    _gamepadMenuNav.onMenuAction.listen(_handleMenuAction);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_checkForUpdates());
     });
@@ -222,8 +317,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     setState(() {
       _pairingVisible = visible;
       _pairingCanSkip = canSkip;
+      _menuOpen = visible;
     });
     _applyOrientation();
+    _gamepadMenuNav.onMenuOpened();
   }
 
   Future<void> _loadPersistedSettings() async {
@@ -377,6 +474,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   void _saveSettings(DriveSettings updated) {
     _settings = updated;
     widget.settingsStore?.save(updated);
+    _gamepadMenuNav.updateSettings(updated);
   }
 
   void _applyRumbleAmplitude(int amplitude) {
@@ -1025,6 +1123,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (_openingSettings) return;
     _openingSettings = true;
     try {
+      // Notify gamepad navigation that a menu is opening
+      _menuOpen = true;
+      _gamepadMenuNav.onMenuOpened();
+
       // Trigger subtle shell depth settle immediately while Settings expands
       // and the gear icon completes its clockwise spin.
       if (!DriveMotion.reducedMotion(context)) {
@@ -1064,6 +1166,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       }
     } finally {
       _openingSettings = false;
+      _menuOpen = false;
+      _gamepadMenuNav.onMenuClosed();
     }
   }
 
@@ -1254,6 +1358,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     session?.close();
     _telemetryClient?.close();
     _mapCaptureClient?.close();
+    _gamepadMenuNav.dispose();
     super.dispose();
   }
 

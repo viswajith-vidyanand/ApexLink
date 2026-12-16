@@ -22,6 +22,7 @@ final class DriveSettings {
     this.steeringAntiDeadzone = 0.14,
     this.nextSequence = 0,
     this.motionEnabled = true,
+    this.gamepadMenuNavigation = false,
     this.hapticsEnabled = true,
     this.hapticGearShift = true,
     this.exponentialThrottle = false,
@@ -85,6 +86,11 @@ final class DriveSettings {
   /// pops). On by default; opt-out is explicit, never a device setting.
   final bool motionEnabled;
 
+  /// Master switch for gamepad D-pad/XYAB menu navigation.
+  /// When enabled, D-pad navigates, A selects, B goes back.
+  /// Only active when a menu is open (pairing, settings, etc.).
+  final bool gamepadMenuNavigation;
+
   /// Master switch for all controller haptics (gear shift, button
   /// presses, pedal lock/full-lock clicks, connect/mode feedback).
   final bool hapticsEnabled;
@@ -115,6 +121,7 @@ final class DriveSettings {
     double? steeringAntiDeadzone,
     int? nextSequence,
     bool? motionEnabled,
+    bool? gamepadMenuNavigation,
     bool? hapticsEnabled,
     bool? hapticGearShift,
     bool? exponentialThrottle,
@@ -139,6 +146,7 @@ final class DriveSettings {
       steeringAntiDeadzone: steeringAntiDeadzone ?? this.steeringAntiDeadzone,
       nextSequence: nextSequence ?? this.nextSequence,
       motionEnabled: motionEnabled ?? this.motionEnabled,
+      gamepadMenuNavigation: gamepadMenuNavigation ?? this.gamepadMenuNavigation,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hapticGearShift: hapticGearShift ?? this.hapticGearShift,
       exponentialThrottle: exponentialThrottle ?? this.exponentialThrottle,
@@ -165,6 +173,7 @@ final class DriveSettings {
     'steeringAntiDeadzone': steeringAntiDeadzone,
     'nextSequence': nextSequence,
     'motionEnabled': motionEnabled,
+    'gamepadMenuNavigation': gamepadMenuNavigation,
     'hapticsEnabled': hapticsEnabled,
     'hapticGearShift': hapticGearShift,
     'exponentialThrottle': exponentialThrottle,
@@ -298,6 +307,7 @@ final class DriveSettings {
       steeringAntiDeadzone: steeringAntiDeadzone,
       nextSequence: nextSequence,
       motionEnabled: raw['motionEnabled'] != false,
+      gamepadMenuNavigation: raw['gamepadMenuNavigation'] != false,
       hapticsEnabled: raw['hapticsEnabled'] != false,
       hapticGearShift: raw['hapticGearShift'] != false,
       exponentialThrottle: raw['exponentialThrottle'] == true,

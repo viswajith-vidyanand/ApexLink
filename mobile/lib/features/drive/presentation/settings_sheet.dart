@@ -68,6 +68,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   late double _steeringSensitivity = widget.current.steeringSensitivity;
   late double _steeringAntiDeadzone = widget.current.steeringAntiDeadzone;
   late bool _motionEnabled = widget.current.motionEnabled;
+  late bool _gamepadMenuNavigation = widget.current.gamepadMenuNavigation;
   late bool _hapticsEnabled = widget.current.hapticsEnabled;
   late bool _hapticGearShift = widget.current.hapticGearShift;
   late bool _exponentialThrottle = widget.current.exponentialThrottle;
@@ -140,6 +141,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     steeringSensitivity: _steeringSensitivity,
     steeringAntiDeadzone: _steeringAntiDeadzone,
     motionEnabled: _motionEnabled,
+    gamepadMenuNavigation: _gamepadMenuNavigation,
     hapticsEnabled: _hapticsEnabled,
     hapticGearShift: _hapticGearShift,
     exponentialThrottle: _exponentialThrottle,
@@ -1187,6 +1189,16 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                   setState(() {
                     _motionEnabled = v;
                     DriveMotion.motionEnabled = v;
+                  });
+                },
+              ),
+              _switchRow(
+                key: const ValueKey<String>('gamepad-menu-nav-switch'),
+                label: 'Gamepad Menu Navigation',
+                value: _gamepadMenuNavigation,
+                onChanged: (v) {
+                  setState(() {
+                    _gamepadMenuNavigation = v;
                   });
                 },
               ),
