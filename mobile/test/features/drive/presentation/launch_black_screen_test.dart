@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/app.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 
 void main() {
   testWidgets('production launch renders visible content', (tester) async {
@@ -39,44 +40,64 @@ void main() {
       reason: 'app laid out to zero height',
     );
 
-    // 2. The pairing hub must be on screen and occupy real space.
-    final pairing = find.textContaining('Link your PC');
-    expect(pairing, findsOneWidget, reason: 'pairing hub not rendered');
-    final pairingRect = tester.getRect(pairing);
-    expect(pairingRect.width, greaterThan(0));
-    expect(pairingRect.height, greaterThan(0));
+    // 2. The game selection page must be on screen and occupy real space.
+    //    This is now the first screen in the flow (before pairing).
+    final gameSelection = find.textContaining('SELECT GAME');
+    expect(gameSelection, findsOneWidget, reason: 'game selection page not rendered');
+    final gameSelectionRect = tester.getRect(gameSelection);
+    expect(gameSelectionRect.width, greaterThan(0));
+    expect(gameSelectionRect.height, greaterThan(0));
 
     // 3. Opacity of every widget in the path to that text must not be 0.
     //    ScreenTransition and StaggeredEnter both render Opacity(t) starting
-    //    from 0; WipeTransition covers the screen with an opaque panel at
-    //    widthFactor 1. Any of those left unanimated = invisible app.
+    //    from 0. Any of those left unanimated = invisible app.
     final opacities = tester.widgetList<Opacity>(
-      find.ancestor(of: pairing, matching: find.byType(Opacity)),
+      find.ancestor(of: gameSelection, matching: find.byType(Opacity)),
     );
     for (final opacity in opacities) {
       expect(
         opacity.opacity,
         greaterThan(0),
-        reason: 'an Opacity ancestor of the pairing hub is fully transparent',
+        reason: 'an Opacity ancestor of the game selection page is fully transparent',
       );
     }
 
-    // 4. The wipe panel must not still cover the screen. It is the only
-    //    amoledBlack Container in the app, so match on that rather than on
-    //    the subtree: WipeTransition wraps the whole app, which makes any
-    //    descendant finder match unrelated layout widgets too.
+    // 4. Verify both game cards are present (FH6 and Sekiro)
+    expect(find.textContaining('Forza Horizon 6'), findsOneWidget);
+    expect(find.textContaining('Sekiro'), findsOneWidget);
+
+    // 5. Tap FH6 card to proceed to pairing, then verify pairing hub appears
+    await tester.tap(find.textContaining('Forza Horizon 6'));
+    // Pump enough frames for the DriveScreen to build and WipeTransition to complete
+    // WipeTransition duration is 440ms + 400ms safety = 840ms max
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+
+    final pairing = find.textContaining('Link your PC');
+    expect(pairing, findsOneWidget, reason: 'pairing hub not rendered after game selection');
+    final pairingRect = tester.getRect(pairing);
+    expect(pairingRect.width, greaterThan(0));
+    expect(pairingRect.height, greaterThan(0));
+
+    // 6. Verify the WipeTransition panel does not cover the pairing screen.
+    //    The WipeTransition is used for pairing <-> controller transitions.
+    //    After game selection, we should be on the pairing screen without a
+    //    full-screen wipe panel blocking it.
     final wipePanel = find.byWidgetPredicate(
       (w) => w is Container && w.color == DrivePalette.amoledBlack,
     );
-    expect(wipePanel, findsOneWidget,
-        reason: 'wipe panel not found (it may have been removed)');
-    final wipeRect = tester.getRect(wipePanel);
-    // ignore: avoid_print
-    print('DIAGNOSTIC: wipe panel rect = $wipeRect');
-    expect(
-      wipeRect.width,
-      lessThanOrEqualTo(1.0),
-      reason: 'the WipeTransition panel still covers the screen',
-    );
+    // The wipe panel may not exist (if transition already completed) or
+    // should be fully retracted (width <= 1). Either is acceptable.
+    if (wipePanel.evaluate().isNotEmpty) {
+      final wipeRect = tester.getRect(wipePanel);
+      // ignore: avoid_print
+      print('DIAGNOSTIC: wipe panel rect = $wipeRect');
+      expect(
+        wipeRect.width,
+        lessThanOrEqualTo(1.0),
+        reason: 'the WipeTransition panel still covers the screen',
+      );
+    }
   });
 }

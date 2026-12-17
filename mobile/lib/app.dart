@@ -5,6 +5,7 @@ import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/game_selection_wrapper.dart';
 
 final Stream<TiltSample> _tiltSamples = motionTiltSamples();
 final DriveSettingsStore _settingsStore = FileDriveSettingsStore();
@@ -147,11 +148,9 @@ final class SimRacingApp extends StatelessWidget {
           ),
         ),
       ),
-      home: DriveScreen(
-        telemetry: DashboardTelemetry.demo(),
+      home: GameSelectionWrapper(
         tiltSamples: _tiltSamples,
         settingsStore: _settingsStore,
-        startWithPairing: true,
       ),
     );
   }

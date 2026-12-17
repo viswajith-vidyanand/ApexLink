@@ -79,6 +79,12 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey<String>('settings-button')));
     await tester.pumpAndSettle();
+
+    // Switch to Layout tab (index 1) where Swap Pedals button lives
+    // The segmented control uses uppercase labels: GAME, LAYOUT, STEERING, CONNECTION
+    await tester.tap(find.text('LAYOUT'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey<String>('swap-pedals-button')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey<String>('save-profile-button')));
