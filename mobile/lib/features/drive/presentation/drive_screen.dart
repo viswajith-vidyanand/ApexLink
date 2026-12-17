@@ -636,16 +636,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         initialSequence: _nextSequence,
       );
       // Create the appropriate telemetry client based on the selected game
-      final gameConfig = _settings.game == Game.fh6
-          ? const Fh6TelemetryConfig()
-          : const SekiroTelemetryConfig();
+      // FH6: phone listens on 20129 (PC forwards telemetry from game on 20127)
+      // Sekiro: phone listens on 20128 (direct from external mod)
       client = await TelemetryClientFactory.createClient(
         game: _settings.game,
-        port: gameConfig.bridgeListenPort,
+        port: null, // Use client defaults: FH6=20129, Sekiro=20128
         telemetryController: StreamController<DashboardTelemetry>.broadcast(),
         rumbleController: StreamController<({int large, int small})>.broadcast(),
       );
-      if (widget.enableMapCapture && gameConfig.supportsMapCapture) {
+      // Check game config for map capture support (FH6 only)
+      final supportsMapCapture = _settings.game == Game.fh6;
+      if (widget.enableMapCapture && supportsMapCapture) {
         try {
           mapClient = await MapCaptureClient.bind(
             sessionId: settings.sessionId,

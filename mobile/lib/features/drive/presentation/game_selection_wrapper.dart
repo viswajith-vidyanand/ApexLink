@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:sim_racing_controller/features/drive/data/accelerometer_tilt_source.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/game.dart';
@@ -26,7 +25,6 @@ class GameSelectionWrapper extends StatefulWidget {
 }
 
 class _GameSelectionWrapperState extends State<GameSelectionWrapper> {
-  Game? _selectedGame;
   bool _showGameSelection = true;
 
   @override

@@ -1,13 +1,7 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
 import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
-import 'package:sim_racing_controller/features/drive/presentation/pairing_page.dart';
-import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 /// Game selection screen shown before the pairing page.
 /// Allows the user to select which game they want to control.
@@ -75,9 +69,6 @@ class _GameSelectionPageState extends State<GameSelectionPage>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final reducedMotion = DriveMotion.reducedMotion(context);
-
     return Scaffold(
       backgroundColor: DrivePalette.surface,
       body: SafeArea(
@@ -262,7 +253,6 @@ class _StaggeredGameCardState extends State<_StaggeredGameCard>
   void initState() {
     super.initState();
     final delay = widget.staggerIndex * 150;
-    final duration = 600;
     _staggerAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: widget.staggerController,
@@ -286,16 +276,6 @@ class _StaggeredGameCardState extends State<_StaggeredGameCard>
   }
 
   @override
-  void dispose() {
-    super.dispose();
-  }
-
-  static double _breatheValue(AnimationController controller) {
-    if (!controller.isAnimating) return 0.0;
-    return (math.sin(controller.value * 2 * math.pi) + 1) / 2;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final card = widget.card;
     final config = card.config;
@@ -309,10 +289,6 @@ class _StaggeredGameCardState extends State<_StaggeredGameCard>
       builder: (context, child) {
         final staggerValue = _staggerAnimation.value;
         final scaleValue = _scaleAnimation.value;
-        final breatheValue = _breatheValue(widget.breatheController);
-
-        // Scale down slightly when pressed
-        final pressScale = _isPressed ? 0.98 : 1.0;
 
         if (staggerValue == 0) {
           return const SizedBox.shrink();

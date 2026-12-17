@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/app.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
-import 'package:sim_racing_controller/features/drive/domain/game.dart';
 
 void main() {
   testWidgets('production launch renders visible content', (tester) async {
