@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'mobile/pubspec.yaml'
-      - '.github/workflows/version-bump.yml'
 
 permissions:
   contents: write

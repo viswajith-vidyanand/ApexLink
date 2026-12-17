@@ -229,7 +229,6 @@ class _StaggeredGameCard extends StatefulWidget {
     required this.isSelected,
     required this.onTap,
     required this.breatheController,
-    super.key,
   });
 
   final _GameCardData card;
@@ -313,7 +312,7 @@ class _StaggeredGameCardState extends State<_StaggeredGameCard>
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeOutCubic,
-          transform: Matrix4.identity()..scale(_isPressed ? 0.98 : 1.0),
+          transform: Matrix4.identity()..scaleByDouble(_isPressed ? 0.98 : 1.0, 1.0, 1.0, 1.0),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
@@ -489,7 +488,6 @@ class _FeatureBadge extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.color,
-    super.key,
   });
 
   final IconData icon;
