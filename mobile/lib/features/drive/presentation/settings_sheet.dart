@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/domain/hud_layout.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
@@ -69,6 +70,7 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
   late double _steeringAntiDeadzone = widget.current.steeringAntiDeadzone;
   late bool _motionEnabled = widget.current.motionEnabled;
   late bool _gamepadMenuNavigation = widget.current.gamepadMenuNavigation;
+  late Game _game = widget.current.game;
   late bool _hapticsEnabled = widget.current.hapticsEnabled;
   late bool _hapticGearShift = widget.current.hapticGearShift;
   late bool _exponentialThrottle = widget.current.exponentialThrottle;
@@ -341,9 +343,11 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
                   reverseDurationMs: 260,
                   boundedHeight: true,
                   child: switch (_tab) {
-                    1 => _gyroTab(),
-                    2 => _lanTab(),
-                    _ => _layoutTab(),
+                    0 => _gameTab(),
+                    1 => _layoutTab(),
+                    2 => _gyroTab(),
+                    3 => _lanTab(),
+                    _ => _gameTab(),
                   },
                 ),
               ),
@@ -398,9 +402,9 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
         ),
         const Spacer(),
         _segmented(
-          labels: const <String>['Layout', 'Steering', 'Connection'],
+          labels: const <String>['Game', 'Layout', 'Steering', 'Connection'],
           selected: _tab,
-          width: 256,
+          width: 300,
           height: 36,
           onSelected: (i) => setState(() => _tab = i),
         ),
@@ -434,7 +438,60 @@ class _DriveSettingsPageState extends State<_DriveSettingsPage>
     );
   }
 
-// ---- Layout tab -------------------------------------------------------
+// ---- Game tab ---------------------------------------------------------
+
+  Widget _gameTab() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _switchRow(
+          key: const ValueKey<String>('game-selector-switch'),
+          label: 'Game',
+          value: _game == Game.sekiro,
+          onChanged: (v) {
+            setState(() {
+              _game = v ? Game.sekiro : Game.fh6;
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _game == Game.fh6
+              ? 'Forza Horizon 6 — Native UDP telemetry on port 20127'
+              : 'Sekiro: Shadows Die Twice — Requires external telemetry mod on port 20128',
+          style: TextStyle(
+            color: DrivePalette.slateMuted,
+            fontSize: 12,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'SETUP INSTRUCTIONS',
+          style: TextStyle(
+            color: DrivePalette.slateMuted,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SelectableText(
+          _game == Game.fh6
+              ? const Fh6TelemetryConfig().setupInstructions
+              : const SekiroTelemetryConfig().setupInstructions,
+          style: TextStyle(
+            color: DrivePalette.pitWhite,
+            fontSize: 11,
+            height: 1.5,
+            fontFamily: 'Space Mono',
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---- Layout tab -------------------------------------------------------
 
   Widget _layoutTab() {
     final selected = _selected;

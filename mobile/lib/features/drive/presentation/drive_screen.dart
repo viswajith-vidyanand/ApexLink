@@ -13,6 +13,7 @@ import 'package:sim_racing_controller/features/drive/data/map_capture_client.dar
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
 import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/domain/hud_layout.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_angle_filter.dart';
@@ -94,7 +95,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   DashboardTelemetry? _liveTelemetry;
   MapCaptureFrame? _latestMapCapture;
   ControlSession? _controlSession;
-  Fh6TelemetryClient? _telemetryClient;
+  TelemetryClient? _telemetryClient;
   MapCaptureClient? _mapCaptureClient;
   String _connectionLabel = 'CONTROLLER OFFLINE';
   LandscapeTiltCalculator? _tiltCalculator;
@@ -626,7 +627,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   Future<bool> _connect(ConnectionSettings settings) async {
     setState(() => _connectionLabel = 'CONNECTING…');
     ControlSession? session;
-    Fh6TelemetryClient? client;
+    TelemetryClient? client;
     MapCaptureClient? mapClient;
     try {
       session = await ControlSession.connect(
@@ -634,8 +635,17 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         sessionId: settings.sessionId,
         initialSequence: _nextSequence,
       );
-      client = await Fh6TelemetryClient.bind();
-      if (widget.enableMapCapture) {
+      // Create the appropriate telemetry client based on the selected game
+      final gameConfig = _settings.game == Game.fh6
+          ? const Fh6TelemetryConfig()
+          : const SekiroTelemetryConfig();
+      client = await TelemetryClientFactory.createClient(
+        game: _settings.game,
+        port: gameConfig.bridgeListenPort,
+        telemetryController: StreamController<DashboardTelemetry>.broadcast(),
+        rumbleController: StreamController<({int large, int small})>.broadcast(),
+      );
+      if (widget.enableMapCapture && gameConfig.supportsMapCapture) {
         try {
           mapClient = await MapCaptureClient.bind(
             sessionId: settings.sessionId,
@@ -657,7 +667,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _telemetrySubscription?.cancel();
       _telemetrySubscription = client.telemetry.listen(_handleTelemetry);
       _rumbleSubscription?.cancel();
-      _rumbleSubscription = client.rumble.listen(_handleRumble);
+      if (client is Fh6TelemetryClient) {
+        _rumbleSubscription = client.rumble.listen(_handleRumble);
+      }
       if (mapClient != null) {
         _mapCaptureSubscription?.cancel();
         _mapCaptureSubscription = mapClient.frames.listen(_onMapCaptureFrame);

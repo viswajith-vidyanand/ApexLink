@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:sim_racing_controller/features/drive/domain/deck_config.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/domain/hud_layout.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
@@ -22,6 +23,7 @@ final class DriveSettings {
     this.steeringAntiDeadzone = 0.14,
     this.nextSequence = 0,
     this.motionEnabled = true,
+    this.game = Game.fh6,
     this.gamepadMenuNavigation = false,
     this.hapticsEnabled = true,
     this.hapticGearShift = true,
@@ -86,6 +88,9 @@ final class DriveSettings {
   /// pops). On by default; opt-out is explicit, never a device setting.
   final bool motionEnabled;
 
+  /// Currently selected game for telemetry.
+  final Game game;
+
   /// Master switch for gamepad D-pad/XYAB menu navigation.
   /// When enabled, D-pad navigates, A selects, B goes back.
   /// Only active when a menu is open (pairing, settings, etc.).
@@ -121,6 +126,7 @@ final class DriveSettings {
     double? steeringAntiDeadzone,
     int? nextSequence,
     bool? motionEnabled,
+    Game? game,
     bool? gamepadMenuNavigation,
     bool? hapticsEnabled,
     bool? hapticGearShift,
@@ -146,6 +152,7 @@ final class DriveSettings {
       steeringAntiDeadzone: steeringAntiDeadzone ?? this.steeringAntiDeadzone,
       nextSequence: nextSequence ?? this.nextSequence,
       motionEnabled: motionEnabled ?? this.motionEnabled,
+      game: game ?? this.game,
       gamepadMenuNavigation: gamepadMenuNavigation ?? this.gamepadMenuNavigation,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hapticGearShift: hapticGearShift ?? this.hapticGearShift,
@@ -173,6 +180,7 @@ final class DriveSettings {
     'steeringAntiDeadzone': steeringAntiDeadzone,
     'nextSequence': nextSequence,
     'motionEnabled': motionEnabled,
+    'game': game.name,
     'gamepadMenuNavigation': gamepadMenuNavigation,
     'hapticsEnabled': hapticsEnabled,
     'hapticGearShift': hapticGearShift,
@@ -307,6 +315,12 @@ final class DriveSettings {
       steeringAntiDeadzone: steeringAntiDeadzone,
       nextSequence: nextSequence,
       motionEnabled: raw['motionEnabled'] != false,
+      game: (raw['game'] is String)
+          ? Game.values.firstWhere(
+              (g) => g.name == raw['game'],
+              orElse: () => Game.fh6,
+            )
+          : Game.fh6,
       gamepadMenuNavigation: raw['gamepadMenuNavigation'] != false,
       hapticsEnabled: raw['hapticsEnabled'] != false,
       hapticGearShift: raw['hapticGearShift'] != false,

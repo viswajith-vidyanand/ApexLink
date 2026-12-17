@@ -4,9 +4,10 @@ import 'dart:io';
 
 import 'package:sim_racing_controller/features/drive/data/telemetry_json_parser.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/domain/position_trail_tracker.dart';
 
-final class Fh6TelemetryClient {
+final class Fh6TelemetryClient implements TelemetryClient {
   Fh6TelemetryClient._(this._socket) {
     _subscription = _socket.listen(_handleEvent);
   }
@@ -27,7 +28,10 @@ final class Fh6TelemetryClient {
     return Fh6TelemetryClient._(socket);
   }
 
+  @override
   int get port => _socket.port;
+
+  @override
   Stream<DashboardTelemetry> get telemetry => _controller.stream;
 
   /// Game-requested rumble motors (raw bytes 0–255) forwarded by the bridge.
@@ -68,6 +72,7 @@ final class Fh6TelemetryClient {
     }
   }
 
+  @override
   Future<void> close() async {
     await _subscription?.cancel();
     _socket.close();
