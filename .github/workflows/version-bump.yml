@@ -71,7 +71,15 @@ jobs:
       - name: Create version tag
         if: success()
         run: |
-          git tag -f "v${{ steps.bump_version.outputs.new }}" "${{ github.sha }}"
-          git push --force origin "refs/tags/v${{ steps.bump_version.outputs.new }}"
+          NEW_VERSION="${{ steps.bump_version.outputs.new }}"
+          TAG="v$NEW_VERSION"
+          # Only create tag if it doesn't exist (never force-push release tags)
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists, skipping"
+          else
+            git tag "$TAG" "${{ github.sha }}"
+            git push origin "refs/tags/$TAG"
+            echo "Created and pushed tag $TAG"
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
