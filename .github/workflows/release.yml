@@ -258,6 +258,46 @@ jobs:
           EOF
           cat version.json
 
+      - name: Generate changelog
+        id: changelog
+        run: |
+          # Get previous tag for changelog range
+          PREV_TAG=$(git describe --tags --abbrev=0 "${{ github.ref_name }}^" 2>/dev/null || echo "")
+          if [ -z "$PREV_TAG" ]; then
+            # First release - get all commits
+            RANGE="${{ github.ref_name }}"
+          else
+            RANGE="$PREV_TAG..${{ github.ref_name }}"
+          fi
+          
+          echo "## Changelog" > CHANGELOG.md
+          echo "" >> CHANGELOG.md
+          
+          # Categorize commits
+          FEATURES=$(git log --pretty=format:"- %s" "$RANGE" --grep="^feat" || true)
+          FIXES=$(git log --pretty=format:"- %s" "$RANGE" --grep="^fix" || true)
+          CHORES=$(git log --pretty=format:"- %s" "$RANGE" --grep="^chore\|^ci\|^build\|^docs\|^style\|^refactor\|^perf\|^test" || true)
+          
+          if [ -n "$FEATURES" ]; then
+            echo "### ✨ Features" >> CHANGELOG.md
+            echo "$FEATURES" >> CHANGELOG.md
+            echo "" >> CHANGELOG.md
+          fi
+          
+          if [ -n "$FIXES" ]; then
+            echo "### 🐛 Bug Fixes" >> CHANGELOG.md
+            echo "$FIXES" >> CHANGELOG.md
+            echo "" >> CHANGELOG.md
+          fi
+          
+          if [ -n "$CHORES" ]; then
+            echo "### 🔧 Maintenance" >> CHANGELOG.md
+            echo "$CHORES" >> CHANGELOG.md
+            echo "" >> CHANGELOG.md
+          fi
+          
+          cat CHANGELOG.md
+
       - uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -269,12 +309,15 @@ jobs:
           prerelease: ${{ steps.meta.outputs.prerelease }}
           make_latest: true
           generate_release_notes: true
+          body_path: CHANGELOG.md
           body: |
             ### Quick Download — Install & Play
 
             1. **Windows PC:** Download **`ApexLink-Setup-win-x64.exe`** and run the installer (bundles the app, Windows Firewall UDP rules, and ViGEmBus driver setup) — or grab **`ApexLink-Bridge-win-x64.exe`** to run portable without installing.
             2. **Android Phone:** Download **`ApexLink-android.apk`** on your phone, tap to install, and allow **Install unknown apps** if prompted.
             3. Connect both devices to the same private Wi-Fi, enable **Forza Horizon 6 Data Out** (`127.0.0.1:20127`), match Session IDs, and drive.
+
+            ---
           files: |
             artifacts/ApexLink-Setup-win-x64/ApexLink-Setup-win-x64.exe
             artifacts/ApexLink-Bridge-win-x64/ApexLink-Bridge-win-x64.exe
