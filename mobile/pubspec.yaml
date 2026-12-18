@@ -1,7 +1,7 @@
 name: sim_racing_controller
 description: "ApexLink — turn your phone into a racing wheel, pedal deck, and live Forza Horizon 6 dashboard."
 publish_to: 'none'
-version: 1.2.2+511c21b5a9cf739819f33ebe317ac330ca8035e3.short
+version: 1.2.3+f4701adac276e9d8f4120731179e8aa604022fcd.short
 
 environment:
   sdk: ^3.14.2
