@@ -4,6 +4,7 @@ import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/domain/landscape_tilt_calculator.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/game_selection_wrapper.dart';
+import 'package:sim_racing_controller/features/drive/presentation/splash_screen.dart';
 
 final Stream<TiltSample> _tiltSamples = motionTiltSamples();
 final DriveSettingsStore _settingsStore = FileDriveSettingsStore();
@@ -146,9 +147,76 @@ final class SimRacingApp extends StatelessWidget {
           ),
         ),
       ),
-      home: GameSelectionWrapper(
+      home: _SplashToHomeTransition(
         tiltSamples: _tiltSamples,
         settingsStore: _settingsStore,
+      ),
+    );
+  }
+}
+
+/// Handles the splash screen to home screen transition with a simple fade.
+class _SplashToHomeTransition extends StatefulWidget {
+  const _SplashToHomeTransition({
+    required this.tiltSamples,
+    required this.settingsStore,
+  });
+
+  final Stream<TiltSample> tiltSamples;
+  final DriveSettingsStore settingsStore;
+
+  @override
+  State<_SplashToHomeTransition> createState() => _SplashToHomeTransitionState();
+}
+
+class _SplashToHomeTransitionState extends State<_SplashToHomeTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fadeController;
+  late final Animation<double> _fadeAnimation;
+  bool _showSplash = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _fadeAnimation = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  void _onSplashComplete() {
+    if (!mounted) return;
+    setState(() => _showSplash = false);
+    _fadeController.forward();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showSplash) {
+      return SplashScreen(onComplete: _onSplashComplete);
+    }
+
+    return AnimatedBuilder(
+      animation: _fadeController,
+      builder: (context, child) {
+        // Fade in the home screen as splash fades out
+        return Opacity(
+          opacity: 1.0 - _fadeAnimation.value,
+          child: child,
+        );
+      },
+      child: GameSelectionWrapper(
+        tiltSamples: widget.tiltSamples,
+        settingsStore: widget.settingsStore,
       ),
     );
   }
