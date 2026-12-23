@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/domain/steering_mode.dart';
 import 'package:sim_racing_controller/features/drive/domain/xbox_button.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_screen.dart';
@@ -169,30 +171,96 @@ void main() {
     expect(find.text('Support & Error Log'), findsNothing);
   });
 
+  testWidgets('opens on pairing, asks for a game, then enters that game HUD', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DriveScreen(
+          telemetry: DashboardTelemetry.unavailable(),
+          startWithPairing: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Launch gate: pairing first, no controller controls yet, no offline
+    // skip on the first-run screen.
+    expect(find.text('Link your PC'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('scan-qr-button')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('brake-pedal')), findsNothing);
+    expect(find.text('CONTINUE OFFLINE'), findsNothing);
+
+    await tester.tap(find.text('MANUAL IP'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('host-field')),
+      '127.0.0.1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('session-field')),
+      '42',
+    );
+    await tester.tap(find.text('CONNECT TO HOST'));
+    // Real 1s lets the socket connect and the 650ms connected banner
+    // timer fire before we settle in fake time.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1000)),
+    );
+    await tester.pump();
+    // Fire the 650ms connected-banner timer, then settle.
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
+
+    // A successful connection asks which game HUD to launch.
+    expect(find.text('Choose your game'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('game-option-fh6')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('game-option-sekiro')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('brake-pedal')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey<String>('game-option-fh6')));
+    await tester.pumpAndSettle();
+
+    // Paired and selected: the FH6 controller deck takes over.
+    expect(find.text('Link your PC'), findsNothing);
+    expect(find.text('Choose your game'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('throttle-pedal')),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets(
-    'opens on the scan-to-pair screen and enters the controller after pairing',
+    'game picker and Settings rebind telemetry and persist selection',
     (tester) async {
+      final store = MemoryDriveSettingsStore();
       await tester.binding.setSurfaceSize(const Size(844, 390));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
           home: DriveScreen(
             telemetry: DashboardTelemetry.unavailable(),
+            settingsStore: store,
             startWithPairing: true,
           ),
         ),
       );
       await tester.pump();
-
-      // Launch gate: pairing first, no controller controls yet, no offline
-      // skip on the first-run screen.
-      expect(find.text('Link your PC'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey<String>('scan-qr-button')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsNothing);
-      expect(find.text('CONTINUE OFFLINE'), findsNothing);
 
       await tester.tap(find.text('MANUAL IP'));
       await tester.pump();
@@ -205,23 +273,67 @@ void main() {
         '42',
       );
       await tester.tap(find.text('CONNECT TO HOST'));
-      // Real 1s lets the socket connect and the 650ms connected banner
-      // timer fire before we settle in fake time.
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1000)),
       );
       await tester.pump();
-      // Fire the 650ms connected-banner timer, then settle.
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
 
-      // Paired: the controller deck takes over.
-      expect(find.text('Link your PC'), findsNothing);
-      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey<String>('throttle-pedal')),
-        findsOneWidget,
+      await tester.tap(
+        find.byKey(const ValueKey<String>('game-option-sekiro')),
       );
+      await tester.pump();
+      // Changing games performs real UDP close/bind work before opening the HUD.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Choose your game'), findsNothing);
+      expect((await store.load()).game, Game.sekiro);
+      expect(find.byKey(const ValueKey<String>('brake-pedal')), findsOneWidget);
+      expect(find.text('ApexLink · SEKIRO'), findsOneWidget);
+
+      // Switching back through Settings must rebind telemetry without dropping
+      // the active control session.
+      await tester.tap(find.byKey(const ValueKey<String>('settings-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('game-selector-switch')),
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<Switch>(
+              find.byKey(const ValueKey<String>('game-selector-switch')),
+            )
+            .value,
+        isFalse,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('save-profile-button')),
+      );
+      // Finish the 600ms save animation, which pops Settings and starts the
+      // real UDP rebind, then allow that socket work to complete.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+
+      expect((await store.load()).game, Game.fh6);
+      expect(find.text('ApexLink · FH6'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
@@ -485,52 +597,57 @@ void main() {
     }
   });
 
-  testWidgets('ScreenTransition backward settles centered and WipeTransition replays', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: WipeTransition(
-          visible: true,
-          transitionKey: true,
-          direction: WipeDirection.leftToRight,
-          child: ScreenTransition(
-            isForward: false,
+  testWidgets(
+    'ScreenTransition backward settles centered and WipeTransition replays',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: WipeTransition(
+            visible: true,
             transitionKey: true,
-            child: SizedBox(width: 200, height: 100, child: Text('Pairing')),
+            direction: WipeDirection.leftToRight,
+            child: ScreenTransition(
+              isForward: false,
+              transitionKey: true,
+              child: SizedBox(width: 200, height: 100, child: Text('Pairing')),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final pairingDx = tester.getTopLeft(find.text('Pairing')).dx;
-    expect(pairingDx, closeTo(0.0, 0.5));
+      );
+      await tester.pumpAndSettle();
+      final pairingDx = tester.getTopLeft(find.text('Pairing')).dx;
+      expect(pairingDx, closeTo(0.0, 0.5));
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: WipeTransition(
-          visible: true,
-          transitionKey: false,
-          direction: WipeDirection.rightToLeft,
-          child: ScreenTransition(
-            isForward: true,
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: WipeTransition(
+            visible: true,
             transitionKey: false,
-            child: SizedBox(width: 200, height: 100, child: Text('Controller')),
+            direction: WipeDirection.rightToLeft,
+            child: ScreenTransition(
+              isForward: true,
+              transitionKey: false,
+              child: SizedBox(
+                width: 200,
+                height: 100,
+                child: Text('Controller'),
+              ),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    final wipeRect = tester.getRect(
-      find.byWidgetPredicate(
-        (w) => w is Container && w.color == DrivePalette.amoledBlack,
-      ),
-    );
-    expect(wipeRect.width, greaterThan(0));
-    await tester.pumpAndSettle();
-    expect(currentAppVersion, '1.2.0');
-  });
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final wipeRect = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is Container && w.color == DrivePalette.amoledBlack,
+        ),
+      );
+      expect(wipeRect.width, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(currentAppVersion, '1.2.0');
+    },
+  );
 
   testWidgets(
     'connection tabs slide directionally with overlapping enter/exit and morph hero icon',
@@ -662,10 +779,15 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.byKey(const ValueKey<String>('vpn-warning-card')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('vpn-warning-card')),
+        findsOneWidget,
+      );
       expect(find.text('VPN BLOCKING LOCAL WI-FI'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey<String>('vpn-settings-button')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('vpn-settings-button')),
+      );
       await tester.pump();
       expect(openedVpn, isTrue);
     },
@@ -691,7 +813,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('NO FH6 SIGNAL'), findsOneWidget);
-      final helpBtn = find.byKey(const ValueKey<String>('telemetry-help-button'));
+      final helpBtn = find.byKey(
+        const ValueKey<String>('telemetry-help-button'),
+      );
       expect(helpBtn, findsOneWidget);
 
       await tester.tap(helpBtn);

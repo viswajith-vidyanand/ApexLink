@@ -171,7 +171,8 @@ class SekiroTelemetryConfig implements GameTelemetryConfig {
   bool get supportsRumble => false;
 
   @override
-  ({int large, int small})? Function(DashboardTelemetry) get rumbleMapper => (telemetry) => (large: 0, small: 0);
+  ({int large, int small})? Function(DashboardTelemetry) get rumbleMapper =>
+      (telemetry) => (large: 0, small: 0);
 }
 
 /// Parses Sekiro-specific telemetry JSON format.
@@ -202,7 +203,10 @@ class SekiroTelemetryConfig implements GameTelemetryConfig {
 ///   "positionZ": 200.3,
 ///   "timestamp": 1234567890
 /// }
-DashboardTelemetry? parseSekiroTelemetry(String source, {List<Offset>? trailPoints}) {
+DashboardTelemetry? parseSekiroTelemetry(
+  String source, {
+  List<Offset>? trailPoints,
+}) {
   try {
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, dynamic>) return null;
@@ -287,8 +291,11 @@ abstract class TelemetryClientFactory {
   }) {
     switch (game) {
       case Game.fh6:
-        return Fh6TelemetryClient.bind(port: port ?? 20127);
+        // The Windows bridge forwards dashboard JSON to the phone on 20129.
+        // UDP 20127 is exclusively the game's Data Out input on the PC.
+        return Fh6TelemetryClient.bind(port: port ?? 20129);
       case Game.sekiro:
+        // Sekiro's external telemetry mod sends directly to the phone.
         return SekiroTelemetryClient.bind(port: port ?? 20128);
     }
   }

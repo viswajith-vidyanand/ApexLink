@@ -2,12 +2,14 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 
 final class DashboardPanel extends StatelessWidget {
   const DashboardPanel({
     required this.telemetry,
+    this.game = Game.fh6,
     this.steering = 0,
     this.steeringDegrees = 0,
     this.shiftRedlineRpm = 0,
@@ -22,6 +24,7 @@ final class DashboardPanel extends StatelessWidget {
   });
 
   final DashboardTelemetry telemetry;
+  final Game game;
 
   /// Live gyro steering (-1..1) shown only when [showSteeringBar] is true.
   final double steering;
@@ -89,7 +92,7 @@ final class DashboardPanel extends StatelessWidget {
         : telemetry.isLive
         ? 'TELEMETRY LIVE'
         : !telemetry.hasSignal
-        ? 'NO FH6 SIGNAL'
+        ? (game == Game.sekiro ? 'NO SEKIRO SIGNAL' : 'NO FH6 SIGNAL')
         : telemetry.isStale
         ? 'TELEMETRY STALE'
         : 'WAITING FOR DRIVE';
@@ -215,8 +218,7 @@ final class DashboardPanel extends StatelessWidget {
                                                 ),
                                                 child: Semantics(
                                                   button: true,
-                                                  label:
-                                                      'How to enable Forza Horizon telemetry',
+                                                  label: 'How to enable Forza Horizon telemetry',
                                                   child: Container(
                                                     key: const ValueKey<String>(
                                                       'telemetry-help-button',
@@ -290,8 +292,12 @@ final class DashboardPanel extends StatelessWidget {
                                     ],
                                     AnimatedNumber(
                                       value: hasRpm ? rpm : 0.0,
-                                      duration: const Duration(milliseconds: 110),
-                                      formatter: (v) => v == 0 ? '—' : '${_formatNumber(v)} RPM',
+                                      duration: const Duration(
+                                        milliseconds: 110,
+                                      ),
+                                      formatter: (v) => v == 0
+                                          ? '—'
+                                          : '${_formatNumber(v)} RPM',
                                       style: const TextStyle(
                                         color: DrivePalette.pitWhite,
                                         fontSize: 13,
@@ -425,10 +431,15 @@ final class DashboardPanel extends StatelessWidget {
                                   children: <Widget>[
                                     AnimatedNumber(
                                       value: hasSpeed ? speed : 0.0,
-                                      duration: const Duration(milliseconds: 110),
-                                      formatter: (v) => v == 0 ? 'N/A' : v.round().toString(),
+                                      duration: const Duration(
+                                        milliseconds: 110,
+                                      ),
+                                      formatter: (v) =>
+                                          v == 0 ? 'N/A' : v.round().toString(),
                                       style: TextStyle(
-                                        color: hasSpeed ? DrivePalette.pitWhite : DrivePalette.slateMuted,
+                                        color: hasSpeed
+                                            ? DrivePalette.pitWhite
+                                            : DrivePalette.slateMuted,
                                         fontSize: hasSpeed ? 30 : 20,
                                         fontWeight: FontWeight.w800,
                                         fontFeatures: <FontFeature>[
@@ -1093,9 +1104,15 @@ final class _Indicator extends StatelessWidget {
                       switchInCurve: DriveMotion.springOut,
                       switchOutCurve: DriveMotion.easeIn,
                       transitionBuilder: (child, animation) => ScaleTransition(
-                        scale: Tween<double>(begin: 0.4, end: 1.0).animate(animation),
+                        scale: Tween<double>(
+                          begin: 0.4,
+                          end: 1.0,
+                        ).animate(animation),
                         child: RotationTransition(
-                          turns: Tween<double>(begin: -0.125, end: 0.0).animate(animation),
+                          turns: Tween<double>(
+                            begin: -0.125,
+                            end: 0.0,
+                          ).animate(animation),
                           child: FadeTransition(
                             opacity: animation.drive(
                               Tween<double>(begin: 0.0, end: 1.0),
@@ -1131,7 +1148,9 @@ final class _Indicator extends StatelessWidget {
                                 boxShadow: active && pillGlow != null
                                     ? <BoxShadow>[
                                         BoxShadow(
-                                          color: pillGlow.withValues(alpha: 0.75),
+                                          color: pillGlow.withValues(
+                                            alpha: 0.75,
+                                          ),
                                           blurRadius: 6,
                                         ),
                                       ]
@@ -1178,7 +1197,6 @@ final class _Indicator extends StatelessWidget {
     return pill;
   }
 }
-
 
 final class _MiniMapLayer extends StatelessWidget {
   const _MiniMapLayer({required this.state});

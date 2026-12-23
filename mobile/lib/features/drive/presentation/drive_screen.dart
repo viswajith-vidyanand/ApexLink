@@ -24,6 +24,7 @@ import 'package:sim_racing_controller/features/drive/presentation/deck_sheet.dar
 import 'package:sim_racing_controller/features/drive/presentation/pairing_page.dart';
 import 'package:sim_racing_controller/features/drive/data/update_checker.dart';
 import 'package:sim_racing_controller/features/drive/presentation/drive_theme.dart';
+import 'package:sim_racing_controller/features/drive/presentation/game_selection_page.dart';
 import 'package:sim_racing_controller/features/drive/presentation/settings_sheet.dart';
 import 'package:sim_racing_controller/features/drive/presentation/gamepad_menu_navigation.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
@@ -139,11 +140,14 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   int? _liveBatteryPercent;
   late bool _pairingVisible = widget.startWithPairing;
   bool _pairingCanSkip = false;
+  bool _gameSelectionOpen = false;
+  bool _gameSwitching = false;
   bool _shellExiting = false;
   bool _openingSettings = false;
 
   /// Gamepad menu navigation service.
-  late final GamepadMenuNavigation _gamepadMenuNav = GamepadMenuNavigation.instance;
+  late final GamepadMenuNavigation _gamepadMenuNav =
+      GamepadMenuNavigation.instance;
 
   bool _menuOpen = false;
   bool _updateChecked = false;
@@ -208,14 +212,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     if (focusNode != null) {
       // Tap the focused widget if it's a button or similar
       final gestureBinding = WidgetsBinding.instance;
-      gestureBinding.handlePointerEvent(PointerDownEvent(
-        position: Offset.zero,
-        kind: PointerDeviceKind.mouse,
-      ));
-      gestureBinding.handlePointerEvent(PointerUpEvent(
-        position: Offset.zero,
-        kind: PointerDeviceKind.mouse,
-      ));
+      gestureBinding.handlePointerEvent(
+        PointerDownEvent(position: Offset.zero, kind: PointerDeviceKind.mouse),
+      );
+      gestureBinding.handlePointerEvent(
+        PointerUpEvent(position: Offset.zero, kind: PointerDeviceKind.mouse),
+      );
     }
   }
 
@@ -351,12 +353,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         );
         if (!mounted || found.isEmpty) return;
       }
-      final ok = await _connect(
+      final ok = await _attemptConnect(
         ConnectionSettings(host: loaded.host, sessionId: loaded.sessionId),
       );
       if (ok && mounted) {
-        _recenter();
-        _setPairingVisible(false);
+        await _enterAfterPairing();
       }
     }
   }
@@ -624,6 +625,105 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _enterAfterPairing() async {
+    if (!mounted || _gameSelectionOpen) return;
+    _gameSelectionOpen = true;
+    try {
+      final selectedGame = await showGameSelectionDialog(
+        context,
+        initialGame: _settings.game,
+      );
+      if (!mounted || selectedGame == null) return;
+      final applied = await _applySelectedGame(selectedGame);
+      if (!mounted || !applied) return;
+      _hapticSelection();
+      _setPairingVisible(false);
+    } finally {
+      _gameSelectionOpen = false;
+    }
+  }
+
+  /// Persists the selected game and swaps only the telemetry/map listeners.
+  /// The control session stays connected throughout the transition.
+  Future<bool> _applySelectedGame(Game game) async {
+    if (_gameSwitching) return false;
+    if (game == _settings.game) return true;
+    _gameSwitching = true;
+    TelemetryClient? nextClient;
+    MapCaptureClient? nextMapClient;
+    var adopted = false;
+    try {
+      nextClient = await TelemetryClientFactory.createClient(
+        game: game,
+        telemetryController: StreamController<DashboardTelemetry>.broadcast(),
+        rumbleController:
+            StreamController<({int large, int small})>.broadcast(),
+      );
+      if (!mounted) return false;
+      if (widget.enableMapCapture && game == Game.fh6) {
+        try {
+          nextMapClient = await MapCaptureClient.bind(
+            sessionId: _settings.sessionId,
+          );
+        } on Object {
+          // Mini-map capture remains optional and never blocks game entry.
+        }
+      }
+      if (!mounted) return false;
+
+      final previousClient = _telemetryClient;
+      final previousMapClient = _mapCaptureClient;
+      // Clear ownership before awaiting closure so dispose cannot close the
+      // same sockets a second time while this switch is in progress.
+      _telemetryClient = null;
+      _mapCaptureClient = null;
+      await _telemetrySubscription?.cancel();
+      await _rumbleSubscription?.cancel();
+      await _mapCaptureSubscription?.cancel();
+      _telemetrySubscription = null;
+      _rumbleSubscription = null;
+      _mapCaptureSubscription = null;
+      await previousClient?.close();
+      await previousMapClient?.close();
+      if (!mounted) return false;
+
+      _telemetryClient = nextClient;
+      _mapCaptureClient = nextMapClient;
+      adopted = true;
+      _telemetrySubscription = nextClient.telemetry.listen(_handleTelemetry);
+      if (nextClient is Fh6TelemetryClient) {
+        _rumbleSubscription = nextClient.rumble.listen(_handleRumble);
+      }
+      if (nextMapClient != null) {
+        _mapCaptureSubscription = nextMapClient.frames.listen(
+          _onMapCaptureFrame,
+        );
+      }
+      _saveSettings(_settings.copyWith(game: game));
+      if (!mounted) return true;
+      setState(() {
+        _liveTelemetry = DashboardTelemetry.unavailable();
+        _latestMapCapture = null;
+      });
+      return true;
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not start ${game.name} telemetry: $error'),
+          ),
+        );
+      }
+      return false;
+    } finally {
+      if (!adopted) {
+        await nextClient?.close();
+        await nextMapClient?.close();
+      }
+      _gameSwitching = false;
+    }
+  }
+
   Future<bool> _connect(ConnectionSettings settings) async {
     setState(() => _connectionLabel = 'CONNECTING…');
     ControlSession? session;
@@ -642,7 +742,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         game: _settings.game,
         port: null, // Use client defaults: FH6=20129, Sekiro=20128
         telemetryController: StreamController<DashboardTelemetry>.broadcast(),
-        rumbleController: StreamController<({int large, int small})>.broadcast(),
+        rumbleController:
+            StreamController<({int large, int small})>.broadcast(),
       );
       // Check game config for map capture support (FH6 only)
       final supportsMapCapture = _settings.game == Game.fh6;
@@ -1155,6 +1256,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         setState(() => _shellExiting = false);
       }
       if (result == null || !mounted) return;
+      // Game changes must also swap the active telemetry listener, not just
+      // the saved preference. Keep the control session connected.
+      if (result.settings.game != _settings.game && _controlSession != null) {
+        final applied = await _applySelectedGame(result.settings.game);
+        if (!applied || !mounted) return;
+      }
       final before = _itemsForMode(_mode);
       final after = _itemsForMode(_mode, result.settings);
       setState(() {
@@ -1435,6 +1542,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       'telemetry' => DashboardPanel(
         key: interactive ? const ValueKey<String>('dashboard-panel') : null,
         telemetry: _effectiveTelemetry(),
+        game: _settings.game,
         steering: _steering,
         steeringDegrees: _steering * _settings.fullLockDegrees,
         shiftRedlineRpm: _settings.shiftRedlineRpm,
@@ -1443,11 +1551,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         beamMode: _beamMode,
         onCycleBeam: interactive && _controlsEnabled ? _cycleBeamMode : null,
         onRecenter: interactive && _sensorError == null ? _recenter : null,
-        onTrimSteering:
-            interactive && _sensorError == null && _controlsEnabled
+        onTrimSteering: interactive && _sensorError == null && _controlsEnabled
             ? _adjustGyroTrim
             : null,
-        onTelemetryHelp: interactive ? _openTelemetryHelp : null,
+        onTelemetryHelp: interactive && _settings.game == Game.fh6
+            ? _openTelemetryHelp
+            : null,
       ),
       'brake' => PedalPad(
         key: interactive ? const ValueKey<String>('brake-pedal') : null,
@@ -1479,11 +1588,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     };
   }
 
-  Widget _footerBlock(
-    String id,
-    bool compact, {
-    bool interactive = true,
-  }) {
+  Widget _footerBlock(String id, bool compact, {bool interactive = true}) {
     final button = HudCatalog.footerButtons[id];
     if (button == null) return const SizedBox.shrink();
     DeckSlot? slot;
@@ -1572,7 +1677,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         allowSkip: _pairingCanSkip,
         onSkip: _pairingCanSkip ? () => _setPairingVisible(false) : null,
         onConnect: _attemptConnect,
-        onEnter: () => _setPairingVisible(false),
+        onEnter: () => unawaited(_enterAfterPairing()),
         onOpenSettings: _openSettingsSheet,
         onCheckUpdates: () => unawaited(_checkForUpdates(manual: true)),
         profileHint: _mode == SteeringMode.gyro
@@ -1608,6 +1713,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                   children: <Widget>[
                     _TopBar(
                       mode: _mode,
+                      game: _settings.game,
                       onModeChanged: _setMode,
                       onPause: _pause,
                       paused: _pauseDialogOpen || !_controlsEnabled,
@@ -1733,7 +1839,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         child: WipeTransition(
           visible: true,
           transitionKey: _pairingVisible,
-          direction: isForward ? WipeDirection.rightToLeft : WipeDirection.leftToRight,
+          direction: isForward
+              ? WipeDirection.rightToLeft
+              : WipeDirection.leftToRight,
           child: ScreenTransition(
             isForward: isForward,
             transitionKey: _pairingVisible,
@@ -1748,6 +1856,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
 final class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.mode,
+    required this.game,
     required this.onModeChanged,
     required this.onPause,
     this.paused = false,
@@ -1764,6 +1873,7 @@ final class _TopBar extends StatelessWidget {
   });
 
   final SteeringMode mode;
+  final Game game;
   final ValueChanged<SteeringMode> onModeChanged;
   final VoidCallback onPause;
   final bool paused;
@@ -1996,11 +2106,11 @@ final class _TopBar extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      const Text(
-                        'ApexLink · FH6',
+                      Text(
+                        'ApexLink · ${game == Game.sekiro ? 'SEKIRO' : 'FH6'}',
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: DrivePalette.pitWhite,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -2304,10 +2414,7 @@ final class _HudEnter extends StatelessWidget {
           offset: Offset(dx, dy),
           child: Opacity(
             opacity: fade,
-            child: Transform.scale(
-              scale: 0.74 + 0.26 * t,
-              child: inner,
-            ),
+            child: Transform.scale(scale: 0.74 + 0.26 * t, child: inner),
           ),
         );
       },

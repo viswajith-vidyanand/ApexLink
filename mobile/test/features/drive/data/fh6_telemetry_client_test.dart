@@ -1,10 +1,33 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.dart';
+import 'package:sim_racing_controller/features/drive/domain/dashboard_telemetry.dart';
+import 'package:sim_racing_controller/features/drive/domain/game.dart';
 
 void main() {
+  test('factory listens for FH6 dashboard packets on UDP 20129', () async {
+    final telemetryController =
+        StreamController<DashboardTelemetry>.broadcast();
+    final rumbleController =
+        StreamController<({int large, int small})>.broadcast();
+    final client = await TelemetryClientFactory.createClient(
+      game: Game.fh6,
+      telemetryController: telemetryController,
+      rumbleController: rumbleController,
+    );
+    addTearDown(() async {
+      await client.close();
+      await telemetryController.close();
+      await rumbleController.close();
+    });
+
+    // 20127 is PC game input. The bridge forwards phone telemetry to 20129.
+    expect(client.port, 20129);
+  });
+
   test(
     'receives UDP telemetry and builds a trail from live positions',
     () async {
