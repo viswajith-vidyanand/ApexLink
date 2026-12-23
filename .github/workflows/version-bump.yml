@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: version-bump-${{ github.ref }}
@@ -70,13 +71,26 @@ jobs:
         run: |
           NEW_VERSION="${{ steps.bump_version.outputs.new }}"
           TAG="v$NEW_VERSION"
-          # Only create tag if it doesn't exist (never force-push release tags)
+          # Only create tag if it doesn't exist (never force-push release tags).
+          # Tag the version-bump commit itself so the release is built from the
+          # exact pubspec version that the tag advertises.
           if git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "Tag $TAG already exists, skipping"
           else
-            git tag "$TAG" "${{ github.sha }}"
+            git tag "$TAG" HEAD
             git push origin "refs/tags/$TAG"
             echo "Created and pushed tag $TAG"
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pushes made with GITHUB_TOKEN do not trigger tag-push workflows, so
+      # explicitly dispatch the release workflow at the new tag ref.
+      - name: Trigger release build
+        if: success()
+        run: |
+          TAG="v${{ steps.bump_version.outputs.new }}"
+          gh workflow run release.yml --ref "$TAG"
+          echo "Dispatched Release Builds for $TAG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
