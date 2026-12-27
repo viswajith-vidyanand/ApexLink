@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sim_racing_controller/features/drive/data/control_session.dart';
 import 'package:sim_racing_controller/features/drive/data/drive_settings.dart';
 import 'package:sim_racing_controller/features/drive/data/fh6_telemetry_client.dart';
+import 'package:sim_racing_controller/features/drive/data/game_state_client.dart';
 import 'package:sim_racing_controller/features/drive/data/lan_discovery.dart';
 import 'package:sim_racing_controller/features/drive/data/map_capture_client.dart';
 import 'package:sim_racing_controller/features/drive/domain/control_math.dart';
@@ -29,10 +30,19 @@ import 'package:sim_racing_controller/features/drive/presentation/settings_sheet
 import 'package:sim_racing_controller/features/drive/presentation/gamepad_menu_navigation.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/action_deck_bar.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/dashboard_panel.dart';
+import 'package:sim_racing_controller/features/drive/presentation/widgets/game_switch_overlay.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/motion_widgets.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/pedal_pad.dart';
 import 'package:sim_racing_controller/features/drive/presentation/widgets/steering_panel.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
+/// Opens the phone → PC control socket. Overridable in tests so the control
+/// session's lifetime can be verified without real UDP traffic.
+typedef ControlSessionConnector = Future<ControlSession> Function({
+  required String host,
+  required int sessionId,
+  required int initialSequence,
+});
 
 final class DriveScreen extends StatefulWidget {
   const DriveScreen({
@@ -45,6 +55,8 @@ final class DriveScreen extends StatefulWidget {
     this.tiltSamples,
     this.telemetryStream,
     this.mapCaptureStream,
+    this.gameStateStream,
+    this.controlSessionConnector,
     this.settingsStore,
     this.enableMapCapture = true,
     this.defaultHost = '127.0.0.1',
@@ -62,6 +74,11 @@ final class DriveScreen extends StatefulWidget {
   final Stream<TiltSample>? tiltSamples;
   final Stream<DashboardTelemetry>? telemetryStream;
   final Stream<MapCaptureFrame>? mapCaptureStream;
+
+  /// Optional game-state feed replacing the bridge's UDP 20132 listener
+  /// (used by tests and previews to drive auto-detection deterministically).
+  final Stream<GameStateMessage>? gameStateStream;
+  final ControlSessionConnector? controlSessionConnector;
   final DriveSettingsStore? settingsStore;
   final bool enableMapCapture;
   final String defaultHost;
@@ -144,6 +161,23 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   bool _gameSwitching = false;
   bool _shellExiting = false;
   bool _openingSettings = false;
+
+  // Live game detection / HUD auto-switch state.
+  static const Duration _gameDetectTimeout = Duration(milliseconds: 1000);
+  GameStateClient? _gameStateClient;
+  StreamSubscription<GameStateMessage>? _gameStateSubscription;
+  bool _hasReceivedGameState = false;
+  Game? _reportedGame;
+  Game? _followedGame;
+  bool _detectingEntry = false;
+  bool _enteringHud = false;
+  int _entryGeneration = 0;
+  Game? _pendingAutoSelectedGame;
+  Game? _pendingAutoSwitch;
+  bool _autoSwitchRunning = false;
+  Completer<void>? _gameSwitchDone;
+  int _gameTransitionGeneration = 0;
+  _ActiveGameTransition? _activeGameTransition;
 
   /// Gamepad menu navigation service.
   late final GamepadMenuNavigation _gamepadMenuNav =
@@ -321,6 +355,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _pairingVisible = visible;
       _pairingCanSkip = canSkip;
       _menuOpen = visible;
+      if (!visible) {
+        _detectingEntry = false;
+        if (_controlSession != null) {
+          _followedGame ??= _settings.game;
+        }
+      }
     });
     _applyOrientation();
     _gamepadMenuNav.onMenuOpened();
@@ -626,29 +666,262 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _enterAfterPairing() async {
-    if (!mounted || _gameSelectionOpen) return;
-    _gameSelectionOpen = true;
+    if (!mounted ||
+        _controlSession == null ||
+        _gameSelectionOpen ||
+        _detectingEntry ||
+        _enteringHud) {
+      return;
+    }
+    // The bridge may have reported the running game while the connected
+    // banner was still playing: go straight into that game's HUD.
+    if (_hasReceivedGameState) {
+      final reported = _reportedGame;
+      if (reported != null) {
+        await _enterDetectedGame(reported);
+      } else {
+        await _enterWithManualPicker();
+      }
+      return;
+    }
+    setState(() {
+      _entryGeneration++;
+      _detectingEntry = true;
+    });
+  }
+
+  void _handleGameDetectTimeout() {
+    if (!mounted || _controlSession == null || !_detectingEntry) return;
+    unawaited(_enterWithManualPicker());
+  }
+
+  Future<void> _enterDetectedGame(Game game) async {
+    if (!mounted || _controlSession == null || _enteringHud) return;
+    _enteringHud = true;
+    if (_detectingEntry && mounted) {
+      setState(() => _detectingEntry = false);
+    }
     try {
-      final selectedGame = await showGameSelectionDialog(
-        context,
-        initialGame: _settings.game,
-      );
-      if (!mounted || selectedGame == null) return;
-      final applied = await _applySelectedGame(selectedGame);
-      if (!mounted || !applied) return;
+      if (game != _settings.game) {
+        final applied = await _applySelectedGame(game);
+        if (!mounted || _controlSession == null) return;
+        if (!applied) {
+          _enteringHud = false;
+          await _enterWithManualPicker();
+          return;
+        }
+      }
+      if (!mounted || _controlSession == null) return;
+      _followedGame = game;
       _hapticSelection();
       _setPairingVisible(false);
+      _playGameTransition(game);
+    } finally {
+      _enteringHud = false;
+    }
+  }
+
+  Future<void> _enterWithManualPicker() async {
+    if (!mounted ||
+        _controlSession == null ||
+        _gameSelectionOpen ||
+        _enteringHud) {
+      return;
+    }
+    _enteringHud = true;
+    if (_detectingEntry && mounted) {
+      setState(() => _detectingEntry = false);
+    }
+    try {
+      Game? picked;
+      _gameSelectionOpen = true;
+      _pendingAutoSelectedGame = null;
+      try {
+        picked = await showGameSelectionDialog(
+          context,
+          initialGame: _settings.game,
+        );
+      } finally {
+        _gameSelectionOpen = false;
+      }
+      if (!mounted) return;
+      final resolvedGame = _pendingAutoSelectedGame ?? picked;
+      _pendingAutoSelectedGame = null;
+      if (resolvedGame == null) return;
+      final applied = await _applySelectedGame(resolvedGame);
+      if (!mounted || _controlSession == null || !applied) return;
+      _followedGame = resolvedGame;
+      _hapticSelection();
+      _setPairingVisible(false);
+      _playGameTransition(resolvedGame);
     } finally {
       _gameSelectionOpen = false;
+      _pendingAutoSelectedGame = null;
+      _enteringHud = false;
     }
+  }
+
+  void _handleGameStateMessage(GameStateMessage message) {
+    if (!mounted || _controlSession == null) return;
+    // Ignore stale payloads from another paired session.
+    if (message.sessionId != null && message.sessionId != _settings.sessionId) {
+      return;
+    }
+    _hasReceivedGameState = true;
+    _reportedGame = message.game;
+
+    if (message.hasUnknownGame) {
+      // A newer bridge reported a game this build does not know yet. Keep the
+      // current HUD/controls alive; the manual picker still covers fallback.
+      return;
+    }
+
+    final game = message.game;
+    if (game == null) {
+      // No supported game running right now. During post-pairing detection we
+      // keep waiting for the grace timeout so a game that is still launching
+      // can still auto-open its HUD; once in the HUD we simply stay put.
+      _followedGame = null;
+      return;
+    }
+
+    if (_detectingEntry) {
+      unawaited(_enterDetectedGame(game));
+      return;
+    }
+
+    if (_gameSelectionOpen) {
+      // A game started while the fallback picker was open: auto-pick it.
+      // Only dismiss the dialog once; later updates just replace the choice.
+      final shouldDismiss = _pendingAutoSelectedGame == null;
+      _pendingAutoSelectedGame = game;
+      if (shouldDismiss) {
+        final navigator = Navigator.of(context, rootNavigator: true);
+        if (navigator.canPop()) navigator.pop();
+      }
+      return;
+    }
+
+    if (_pairingVisible || _controlSession == null) return;
+
+    if (game == _followedGame) return;
+    _followedGame = game;
+    unawaited(_autoSwitchToGame(game));
+  }
+
+  /// Live HUD switch: rebinds only the telemetry/map listeners for [game] and
+  /// plays that game's transition while the control session stays untouched.
+  Future<void> _autoSwitchToGame(Game game) async {
+    if (!mounted) return;
+    if (_autoSwitchRunning) {
+      _pendingAutoSwitch = game;
+      return;
+    }
+    _autoSwitchRunning = true;
+    try {
+      Game? next = game;
+      while (mounted && next != null && _controlSession != null) {
+        _pendingAutoSwitch = null;
+        var changed = false;
+        if (next != _settings.game) {
+          final applied = await _applySelectedGame(next);
+          if (!mounted || _controlSession == null) return;
+          if (!applied) {
+            // Re-arm on the next game-state heartbeat if the swap failed.
+            _followedGame = _settings.game;
+            return;
+          }
+          changed = true;
+        }
+        // A transient "no game" blip followed by the same game must not replay
+        // the transition for a HUD that never changed.
+        if (changed) _playGameTransition(next);
+        next = _pendingAutoSwitch;
+      }
+    } finally {
+      _autoSwitchRunning = false;
+    }
+  }
+
+  void _playGameTransition(Game game) {
+    if (!mounted) return;
+    if (DriveMotion.reducedMotion(context)) {
+      if (_activeGameTransition != null) {
+        setState(() => _activeGameTransition = null);
+      }
+      return;
+    }
+    setState(() {
+      _gameTransitionGeneration++;
+      _activeGameTransition = _ActiveGameTransition(
+        game: game,
+        generation: _gameTransitionGeneration,
+      );
+    });
+  }
+
+  void _handleGameTransitionCompleted() {
+    if (!mounted || _activeGameTransition == null) return;
+    setState(() => _activeGameTransition = null);
+  }
+
+  void _resetGameStateTracking() {
+    _hasReceivedGameState = false;
+    _reportedGame = null;
+    _followedGame = null;
+    _pendingAutoSwitch = null;
+    _pendingAutoSelectedGame = null;
+  }
+
+  Future<void> _startGameStateListener(int sessionId) async {
+    await _stopGameStateListener();
+    final injected = widget.gameStateStream;
+    if (injected != null) {
+      _gameStateSubscription = injected.listen(
+        _handleGameStateMessage,
+        onError: (Object _) {},
+      );
+      return;
+    }
+    try {
+      final client = await GameStateClient.bind(sessionId: sessionId);
+      _gameStateClient = client;
+      _gameStateSubscription = client.messages.listen(
+        _handleGameStateMessage,
+        onError: (Object _) {},
+      );
+    } on Object {
+      // Live detection is optional; the manual picker remains available.
+    }
+  }
+
+  Future<void> _stopGameStateListener() async {
+    await _gameStateSubscription?.cancel();
+    _gameStateSubscription = null;
+    final client = _gameStateClient;
+    _gameStateClient = null;
+    await client?.close();
+    _resetGameStateTracking();
   }
 
   /// Persists the selected game and swaps only the telemetry/map listeners.
   /// The control session stays connected throughout the transition.
   Future<bool> _applySelectedGame(Game game) async {
-    if (_gameSwitching) return false;
+    // Serialize concurrent switch requests (e.g. a settings change racing a
+    // live game-state update) instead of failing the later caller outright.
+    while (_gameSwitching) {
+      final inFlight = _gameSwitchDone;
+      if (inFlight == null) return false;
+      await inFlight.future;
+      if (!mounted || _controlSession == null) return false;
+      if (game == _settings.game) return true;
+    }
     if (game == _settings.game) return true;
+    final activeSession = _controlSession;
+    if (activeSession == null) return false;
     _gameSwitching = true;
+    final switchDone = Completer<void>();
+    _gameSwitchDone = switchDone;
     TelemetryClient? nextClient;
     MapCaptureClient? nextMapClient;
     var adopted = false;
@@ -659,7 +932,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         rumbleController:
             StreamController<({int large, int small})>.broadcast(),
       );
-      if (!mounted) return false;
+      if (!mounted || _controlSession != activeSession) return false;
       if (widget.enableMapCapture && game == Game.fh6) {
         try {
           nextMapClient = await MapCaptureClient.bind(
@@ -669,7 +942,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           // Mini-map capture remains optional and never blocks game entry.
         }
       }
-      if (!mounted) return false;
+      if (!mounted || _controlSession != activeSession) return false;
 
       final previousClient = _telemetryClient;
       final previousMapClient = _mapCaptureClient;
@@ -685,7 +958,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       _mapCaptureSubscription = null;
       await previousClient?.close();
       await previousMapClient?.close();
-      if (!mounted) return false;
+      if (!mounted || _controlSession != activeSession) return false;
 
       _telemetryClient = nextClient;
       _mapCaptureClient = nextMapClient;
@@ -721,20 +994,30 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         await nextMapClient?.close();
       }
       _gameSwitching = false;
+      if (identical(_gameSwitchDone, switchDone)) _gameSwitchDone = null;
+      switchDone.complete();
     }
   }
 
   Future<bool> _connect(ConnectionSettings settings) async {
+    await _stopGameStateListener();
     setState(() => _connectionLabel = 'CONNECTING…');
     ControlSession? session;
     TelemetryClient? client;
     MapCaptureClient? mapClient;
     try {
-      session = await ControlSession.connect(
-        host: settings.host,
-        sessionId: settings.sessionId,
-        initialSequence: _nextSequence,
-      );
+      final connector = widget.controlSessionConnector;
+      session = connector != null
+          ? await connector(
+              host: settings.host,
+              sessionId: settings.sessionId,
+              initialSequence: _nextSequence,
+            )
+          : await ControlSession.connect(
+              host: settings.host,
+              sessionId: settings.sessionId,
+              initialSequence: _nextSequence,
+            );
       // Create the appropriate telemetry client based on the selected game
       // FH6: phone listens on 20129 (PC forwards telemetry from game on 20127)
       // Sekiro: phone listens on 20128 (direct from external mod)
@@ -789,9 +1072,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         _latestMapCapture = null;
         _connectionLabel = 'UDP OPEN · SESSION ${settings.sessionId}';
       });
+      await _startGameStateListener(settings.sessionId);
       _hapticMedium();
       return true;
     } on Object catch (error) {
+      await _stopGameStateListener();
       await session?.close();
       await client?.close();
       await mapClient?.close();
@@ -811,6 +1096,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _controlSession = null;
     _telemetryClient = null;
     _mapCaptureClient = null;
+    _detectingEntry = false;
+    _pendingAutoSwitch = null;
     _mapCaptureExpiryTimer?.cancel();
     if (session != null) {
       _nextSequence = session.nextSequence + 1;
@@ -827,11 +1114,15 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     await session?.close();
     await client?.close();
     await mapClient?.close();
+    await _stopGameStateListener();
     if (mounted) {
       setState(() {
         _liveTelemetry = null;
         _latestMapCapture = null;
         _connectionLabel = 'CONTROLLER OFFLINE';
+        _detectingEntry = false;
+        _activeGameTransition = null;
+        _pendingAutoSwitch = null;
       });
     }
   }
@@ -1261,6 +1552,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       if (result.settings.game != _settings.game && _controlSession != null) {
         final applied = await _applySelectedGame(result.settings.game);
         if (!applied || !mounted) return;
+        _followedGame = result.settings.game;
+        _playGameTransition(result.settings.game);
       }
       final before = _itemsForMode(_mode);
       final after = _itemsForMode(_mode, result.settings);
@@ -1470,6 +1763,10 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     _applyRumbleAmplitude(0);
     _beamPulseTimer?.cancel();
     _exitingHudTimer?.cancel();
+    final stateSubscription = _gameStateSubscription;
+    if (stateSubscription != null) unawaited(stateSubscription.cancel());
+    final stateClient = _gameStateClient;
+    if (stateClient != null) unawaited(stateClient.close());
     _neutralizeOutput();
     final session = _controlSession;
     if (session != null) {
@@ -1828,7 +2125,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     }
     // Direction-aware screen transition with wipe overlay (pairing ↔ controller)
     final isForward = !_pairingVisible; // pairing → controller = forward
-    return AnimatedOpacity(
+    final shell = AnimatedOpacity(
       opacity: _shellExiting ? 0 : 1,
       duration: DriveMotion.duration(context, 240),
       curve: DriveMotion.easeOut,
@@ -1850,7 +2147,38 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        shell,
+        if (_detectingEntry)
+          Positioned.fill(
+            child: GameDetectOverlay(
+              key: ValueKey<String>('game-detect-overlay-$_entryGeneration'),
+              duration: _gameDetectTimeout,
+              onTimeout: _handleGameDetectTimeout,
+            ),
+          ),
+        if (_activeGameTransition != null)
+          Positioned.fill(
+            child: GameTransitionOverlay(
+              key: ValueKey<String>(
+                'game-transition-${_activeGameTransition!.game.name}-${_activeGameTransition!.generation}',
+              ),
+              game: _activeGameTransition!.game,
+              onCompleted: _handleGameTransitionCompleted,
+            ),
+          ),
+      ],
+    );
   }
+}
+
+final class _ActiveGameTransition {
+  const _ActiveGameTransition({required this.game, required this.generation});
+
+  final Game game;
+  final int generation;
 }
 
 final class _TopBar extends StatelessWidget {

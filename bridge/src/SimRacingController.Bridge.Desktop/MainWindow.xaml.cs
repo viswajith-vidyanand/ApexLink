@@ -41,7 +41,7 @@ public partial class MainWindow : Window
     private bool captureDrawerOpen;
     private bool closingAfterStop;
     private volatile bool useUniversalProfile;
-    private string? detectedGameName;
+    private DetectedGame? detectedGame;
     private DriveSessionSnapshot? lastLiveSnapshot;
     private bool wasPaired;
     private string lastDisplayedTitle = string.Empty;
@@ -1107,8 +1107,18 @@ public partial class MainWindow : Window
 
     private void UpdateGamePill(DriveSessionSnapshot? snapshot)
     {
-        var gameLabel = detectedGameName;
-        if (snapshot is not null && snapshot.TelemetryPacketsReceived == 0 && snapshot.TelemetryPacketsRejected > 0)
+        var gameId = detectedGame?.Id ?? snapshot?.ActiveGameId;
+        var gameLabel = detectedGame?.DisplayName ?? snapshot?.ActiveGameName;
+        var isSekiro = string.Equals(gameId, DetectedGames.SekiroId, StringComparison.OrdinalIgnoreCase);
+        if (isSekiro)
+        {
+            // Sekiro telemetry is delivered by the external mod straight to
+            // the phone on UDP 20128; the bridge only mirrors game identity.
+            GameNameText.Text = $"{gameLabel ?? "Sekiro"} · Detected";
+            GameDot.Fill = (Brush)FindResource("Route");
+            GameDetailText.Text = "External mod → phone UDP 20128";
+        }
+        else if (snapshot is not null && snapshot.TelemetryPacketsReceived == 0 && snapshot.TelemetryPacketsRejected > 0)
         {
             GameNameText.Text = gameLabel is not null ? $"{gameLabel} · CHECK PKT" : "Forza UDP 20127 · CHECK PKT";
             GameDot.Fill = (Brush)FindResource("Amber");
@@ -1164,7 +1174,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var detected = await Task.Run(DetectRunningForzaGame);
+            var detected = await Task.Run(RunningGameDetector.DetectRunning);
             if (!Dispatcher.CheckAccess())
             {
                 await Dispatcher.InvokeAsync(() => ApplyDetectedGame(detected));
@@ -1180,67 +1190,27 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplyDetectedGame(string? detected)
+    private void ApplyDetectedGame(DetectedGame? detected)
     {
-        if (string.Equals(detectedGameName, detected, StringComparison.Ordinal))
+        if (detectedGame == detected)
         {
             return;
         }
 
-        detectedGameName = detected;
+        var previous = detectedGame;
+        detectedGame = detected;
         if (detected is not null)
         {
-            Log($"Game detected: {detected} running — ready on UDP 20127 for Data Out telemetry.");
+            Log(detected.Id == DetectedGames.SekiroId
+                ? $"Game detected: {detected.DisplayName} running — phone HUD follows; Sekiro mod telemetry targets phone UDP 20128."
+                : $"Game detected: {detected.DisplayName} running — ready on UDP 20127 for Data Out telemetry.");
         }
-        else
+        else if (previous is not null)
         {
-            Log("Game monitor: Forza Horizon process closed.");
+            Log($"Game monitor: {previous.DisplayName} closed.");
         }
 
         UpdateGamePill(sessionTask is { IsCompleted: false } ? lastLiveSnapshot : null);
-    }
-
-    private static string? DetectRunningForzaGame()
-    {
-        string? detected = null;
-        foreach (var process in Process.GetProcesses())
-        {
-            try
-            {
-                var name = process.ProcessName;
-                if (name.Contains("forzahorizon6", StringComparison.OrdinalIgnoreCase))
-                {
-                    detected = "Forza Horizon 6";
-                    break;
-                }
-                if (name.Contains("forzahorizon5", StringComparison.OrdinalIgnoreCase))
-                {
-                    detected = "Forza Horizon 5";
-                    break;
-                }
-                if (name.Contains("forzahorizon4", StringComparison.OrdinalIgnoreCase))
-                {
-                    detected = "Forza Horizon 4";
-                    break;
-                }
-                if (name.Contains("forzamotorsport", StringComparison.OrdinalIgnoreCase) ||
-                    name.StartsWith("forza_gaming", StringComparison.OrdinalIgnoreCase))
-                {
-                    detected = "Forza Motorsport";
-                    break;
-                }
-            }
-            catch
-            {
-                // Ignore restricted processes.
-            }
-            finally
-            {
-                process.Dispose();
-            }
-        }
-
-        return detected;
     }
 
     private void OnBridgeLeftThumbPressed()

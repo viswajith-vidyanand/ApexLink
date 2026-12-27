@@ -22,4 +22,6 @@ public sealed record DriveSessionSnapshot(
     ulong TelemetryPacketsRejected = 0,
     string? TelemetryDiagnostic = null,
     double ControlPacketsPerSecond = 0,
-    double TelemetryPacketsPerSecond = 0);
+    double TelemetryPacketsPerSecond = 0,
+    string? ActiveGameId = null,
+    string? ActiveGameName = null);

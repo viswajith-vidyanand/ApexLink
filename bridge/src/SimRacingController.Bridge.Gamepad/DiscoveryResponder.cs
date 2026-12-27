@@ -18,7 +18,8 @@ public static class DiscoveryResponder
         UdpClient socket,
         uint sessionId,
         string bridgeName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<string?>? activeGameIdProvider = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         while (!cancellationToken.IsCancellationRequested)
@@ -48,12 +49,23 @@ public static class DiscoveryResponder
                 continue;
             }
 
+            string? activeGameId;
+            try
+            {
+                activeGameId = activeGameIdProvider?.Invoke();
+            }
+            catch
+            {
+                activeGameId = null;
+            }
+
             var payload = JsonSerializer.Serialize(new
             {
                 app = "ApexLink",
                 v = 1,
                 name = bridgeName,
                 session = sessionId,
+                game = activeGameId,
             });
             try
             {

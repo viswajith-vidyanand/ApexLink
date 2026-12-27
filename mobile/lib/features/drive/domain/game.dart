@@ -18,6 +18,45 @@ enum Game {
   sekiro,
 }
 
+extension GameTelemetryX on Game {
+  /// Configuration bundle for this game's telemetry + HUD metadata.
+  GameTelemetryConfig get config => switch (this) {
+    Game.fh6 => const Fh6TelemetryConfig(),
+    Game.sekiro => const SekiroTelemetryConfig(),
+  };
+
+  String get displayName => config.displayName;
+
+  String get shortCode => config.shortCode;
+}
+
+/// Maps canonical bridge game ids to supported [Game] values.
+///
+/// Unknown ids are tolerated and returned as null so a newer bridge can run
+/// against an older phone build without breaking auto-detection.
+abstract final class GameRegistry {
+  static const String fh6BridgeId = 'fh6';
+  static const String sekiroBridgeId = 'sekiro';
+
+  static Game? fromBridgeId(String? bridgeId) {
+    final normalized = bridgeId?.trim().toLowerCase();
+    if (normalized == null || normalized.isEmpty) return null;
+    for (final game in Game.values) {
+      if (game.name == normalized) return game;
+    }
+    return null;
+  }
+
+  static String bridgeIdFor(Game game) => game.name;
+
+  static String? displayNameForBridgeId(String? bridgeId) {
+    final game = fromBridgeId(bridgeId);
+    if (game != null) return game.displayName;
+    final trimmed = bridgeId?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+}
+
 /// Configuration for a specific game's telemetry integration.
 abstract class GameTelemetryConfig {
   const GameTelemetryConfig();

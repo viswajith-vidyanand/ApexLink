@@ -18,6 +18,10 @@ public static class DriveSessionRunner
     public const int ControlListenPort = 20128;
     public const int PhoneTelemetryPort = 20129;
     public const int PhoneMapCapturePort = 20130;
+    public const int PhoneGameStatePort = 20132;
+
+    internal static readonly TimeSpan GamePollInterval = TimeSpan.FromMilliseconds(1000);
+    internal static readonly TimeSpan GameStateHeartbeatInterval = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
     /// If control traffic stops for at least this duration (e.g., phone app
@@ -93,7 +97,8 @@ public static class DriveSessionRunner
             report,
             onStatus: null,
             captureMapPacket: null,
-            onLeftThumbPressed: null);
+            onLeftThumbPressed: null,
+            detectGame: null);
 
     public static async Task RunAsync(
         IPAddress phoneIp,
@@ -102,7 +107,8 @@ public static class DriveSessionRunner
         Action<string>? report,
         Action<DriveSessionSnapshot>? onStatus,
         Func<uint, uint, byte[]?>? captureMapPacket = null,
-        Action? onLeftThumbPressed = null)
+        Action? onLeftThumbPressed = null,
+        Func<DetectedGame?>? detectGame = null)
     {
         ArgumentNullException.ThrowIfNull(phoneIp);
 
@@ -115,6 +121,17 @@ public static class DriveSessionRunner
         using var phoneSocket = new UdpClient();
         var phoneTelemetryEndpoint = new IPEndPoint(phoneIp, PhoneTelemetryPort);
         var phoneMapEndpoint = new IPEndPoint(phoneIp, PhoneMapCapturePort);
+        var phoneGameStateEndpoint = new IPEndPoint(phoneIp, PhoneGameStatePort);
+        var detect = detectGame ?? RunningGameDetector.DetectRunning;
+        DetectedGame? activeGame = null;
+        var activeGameLock = new object();
+        string? ActiveGameId()
+        {
+            lock (activeGameLock)
+            {
+                return activeGame?.Id;
+            }
+        }
 
         UdpClient? discoverySocket = null;
         try
@@ -138,7 +155,8 @@ public static class DriveSessionRunner
                 discoverySocket,
                 sessionId,
                 Environment.MachineName,
-                discoveryCts.Token);
+                discoveryCts.Token,
+                ActiveGameId);
         if (discoverySocket is not null)
         {
             report?.Invoke(
@@ -159,7 +177,16 @@ public static class DriveSessionRunner
                 report,
                 onStatus,
                 captureMapPacket,
-                onLeftThumbPressed).ConfigureAwait(false);
+                onLeftThumbPressed,
+                phoneGameStateEndpoint,
+                detect,
+                game =>
+                {
+                    lock (activeGameLock)
+                    {
+                        activeGame = game;
+                    }
+                }).ConfigureAwait(false);
         }
         finally
         {
@@ -188,8 +215,21 @@ public static class DriveSessionRunner
         Action<string>? report = null,
         Action<DriveSessionSnapshot>? onStatus = null,
         Func<uint, uint, byte[]?>? captureMapPacket = null,
-        Action? onLeftThumbPressed = null)
+        Action? onLeftThumbPressed = null,
+        IPEndPoint? phoneGameStateEndpoint = null,
+        Func<DetectedGame?>? detectGame = null,
+        Action<DetectedGame?>? onActiveGameChanged = null)
     {
+        phoneGameStateEndpoint ??=
+            new IPEndPoint(phoneTelemetryEndpoint.Address, PhoneGameStatePort);
+        var detect = detectGame ?? (() => null);
+        Task<DetectedGame?>? gameDetectTask = null;
+        DetectedGame? activeGame = null;
+        var hasDetectedGame = false;
+        var gameStateDirty = false;
+        var nextGamePoll = TimeSpan.Zero;
+        var nextGameStateBroadcast = TimeSpan.Zero;
+        var nextGameStateWarning = TimeSpan.Zero;
         var input = new DriveInputProcessor(sessionId, TimeSpan.FromMilliseconds(250));
         var freshness = new Fh6TelemetryFreshnessEvaluator(TimeSpan.FromSeconds(1));
         var localAddresses = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
@@ -337,6 +377,8 @@ public static class DriveSessionRunner
                             new IPEndPoint(sourceAddress, phoneTelemetryEndpoint.Port);
                         phoneMapEndpoint =
                             new IPEndPoint(sourceAddress, phoneMapEndpoint.Port);
+                        phoneGameStateEndpoint =
+                            new IPEndPoint(sourceAddress, phoneGameStateEndpoint.Port);
                         Report(
                             previousPhone is null
                                 ? $"Paired phone {sourceAddress} (telemetry will be sent here)."
@@ -494,6 +536,78 @@ public static class DriveSessionRunner
                 ? TimeSpan.Zero
                 : Stopwatch.GetElapsedTime(lastTelemetryTimestamp);
             var state = freshness.Evaluate(latestTelemetry, telemetryAge);
+
+            if (now >= nextGamePoll && gameDetectTask is null)
+            {
+                nextGamePoll = now + GamePollInterval;
+                gameDetectTask = Task.Run(() =>
+                {
+                    try
+                    {
+                        return detect();
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                });
+            }
+
+            if (gameDetectTask is { IsCompleted: true })
+            {
+                var detected = await gameDetectTask.ConfigureAwait(false);
+                gameDetectTask = null;
+                var changed =
+                    !string.Equals(activeGame?.Id, detected?.Id, StringComparison.Ordinal) ||
+                    !string.Equals(activeGame?.DisplayName, detected?.DisplayName, StringComparison.Ordinal);
+                if (!hasDetectedGame || changed)
+                {
+                    var previous = activeGame;
+                    hasDetectedGame = true;
+                    activeGame = detected;
+                    gameStateDirty = true;
+                    if (detected is not null)
+                    {
+                        Report($"Game detected: {detected.DisplayName} running — phone HUD follows automatically.");
+                    }
+                    else if (previous is not null)
+                    {
+                        Report($"Game monitor: no supported game running ({previous.DisplayName} closed).");
+                    }
+
+                    try
+                    {
+                        onActiveGameChanged?.Invoke(detected);
+                    }
+                    catch
+                    {
+                        // Optional observer must never disrupt the session loop.
+                    }
+                }
+            }
+
+            if (hasDetectedGame && (gameStateDirty || now >= nextGameStateBroadcast))
+            {
+                gameStateDirty = false;
+                nextGameStateBroadcast = now + GameStateHeartbeatInterval;
+                var gameStateBytes = Encoding.UTF8.GetBytes(
+                    GameStateJson.Serialize(sessionId, activeGame));
+                try
+                {
+                    await phoneSocket.SendAsync(
+                        gameStateBytes,
+                        phoneGameStateEndpoint,
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (SocketException ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    if (now >= nextGameStateWarning)
+                    {
+                        Report($"Game-state send failed ({ex.SocketErrorCode}); controller remains active.");
+                        nextGameStateWarning = now + TimeSpan.FromSeconds(5);
+                    }
+                }
+            }
 
             if (now >= nextBroadcast)
             {
@@ -659,7 +773,9 @@ public static class DriveSessionRunner
                     TelemetryPacketsRejected: telemetryPacketsRejected,
                     TelemetryDiagnostic: telemetryPacketsReceived > 0 ? null : lastTelemetryDiagnostic,
                     ControlPacketsPerSecond: effectiveControlRate,
-                    TelemetryPacketsPerSecond: effectiveTelemetryRate));
+                    TelemetryPacketsPerSecond: effectiveTelemetryRate,
+                    ActiveGameId: activeGame?.Id,
+                    ActiveGameName: activeGame?.DisplayName));
                 nextStatusPublish = now + TimeSpan.FromMilliseconds(100);
             }
         }

@@ -791,6 +791,122 @@ public sealed class DriveSessionRunnerTests
             () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
     }
 
+    [Fact]
+    public async Task RunCoreAsync_BroadcastsDetectedGameAndKeepsControlAliveAcrossSwitch()
+    {
+        var gamepad = new RecordingVirtualGamepad();
+        using var controlSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var telemetrySocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneSocket = new UdpClient();
+        using var phoneTelemetryReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var phoneMapReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var gameStateReceiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var sender = new UdpClient();
+        using var cancellation = new CancellationTokenSource();
+
+        var controlPort = ((IPEndPoint)controlSocket.Client.LocalEndPoint!).Port;
+        var snapshots = new List<DriveSessionSnapshot>();
+        var snapshotsLock = new object();
+        var gameLock = new object();
+        DetectedGame? activeGame = DetectedGames.Fh6;
+        DetectedGame? Detect()
+        {
+            lock (gameLock)
+            {
+                return activeGame;
+            }
+        }
+
+        var runnerTask = DriveSessionRunner.RunCoreAsync(
+            gamepad,
+            controlSocket,
+            telemetrySocket,
+            phoneSocket,
+            (IPEndPoint)phoneTelemetryReceiver.Client.LocalEndPoint!,
+            (IPEndPoint)phoneMapReceiver.Client.LocalEndPoint!,
+            sessionId: 42,
+            cancellation.Token,
+            onStatus: snapshot =>
+            {
+                lock (snapshotsLock)
+                {
+                    snapshots.Add(snapshot);
+                }
+            },
+            phoneGameStateEndpoint: (IPEndPoint)gameStateReceiver.Client.LocalEndPoint!,
+            detectGame: Detect);
+
+        bool HasSnapshot(string id) =>
+            SnapshotCopy().Any(s => s.ActiveGameId == id && s.ActiveGameName is not null);
+
+        List<DriveSessionSnapshot> SnapshotCopy()
+        {
+            lock (snapshotsLock)
+            {
+                return [.. snapshots];
+            }
+        }
+
+        try
+        {
+            using (var initial = await ReceiveGameStateAsync(
+                       gameStateReceiver,
+                       TimeSpan.FromSeconds(4),
+                       requiredGame: DetectedGames.Fh6Id))
+            {
+                Assert.Equal(42u, initial.RootElement.GetProperty("session").GetUInt32());
+                Assert.Equal("Forza Horizon 6", initial.RootElement.GetProperty("name").GetString());
+            }
+
+            await WaitUntilAsync(
+                () => HasSnapshot(DetectedGames.Fh6Id),
+                TimeSpan.FromSeconds(3),
+                "initial detected game reached status snapshots");
+
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(1, 42, 10, 0.25, 0.5, 0, 0)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 1,
+                TimeSpan.FromSeconds(3),
+                "control frame before game switch was not forwarded");
+
+            lock (gameLock)
+            {
+                activeGame = DetectedGames.Sekiro;
+            }
+
+            using (var switched = await ReceiveGameStateAsync(
+                       gameStateReceiver,
+                       TimeSpan.FromSeconds(5),
+                       requiredGame: DetectedGames.SekiroId))
+            {
+                Assert.Equal("Sekiro: Shadows Die Twice", switched.RootElement.GetProperty("name").GetString());
+            }
+
+            await WaitUntilAsync(
+                () => HasSnapshot(DetectedGames.SekiroId),
+                TimeSpan.FromSeconds(3),
+                "switched game reached status snapshots");
+
+            await sender.SendAsync(
+                ControlFrameV1Codec.Encode(new ControlFrame(2, 42, 20, -0.4, 0, 0, 0)),
+                new IPEndPoint(IPAddress.Loopback, controlPort));
+            await WaitUntilAsync(
+                () => gamepad.Frames.Count == 2,
+                TimeSpan.FromSeconds(3),
+                "control frame after game switch was not forwarded");
+            Assert.Equal(-0.4, gamepad.Frames[1].Steering, 3);
+        }
+        finally
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => runnerTask.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
     private static IPAddress? FindNonLoopbackLocalAddress() =>
         NetworkInterface.GetAllNetworkInterfaces()
             .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up)
@@ -818,6 +934,29 @@ public sealed class DriveSessionRunnerTests
         }
 
         throw new TimeoutException($"Timed out waiting for: {description}.");
+    }
+
+    private static async Task<JsonDocument> ReceiveGameStateAsync(
+        UdpClient receiver,
+        TimeSpan timeout,
+        string? requiredGame = null)
+    {
+        using var receiveCts = new CancellationTokenSource(timeout);
+        while (true)
+        {
+            var datagram = await receiver.ReceiveAsync(receiveCts.Token);
+            var doc = JsonDocument.Parse(datagram.Buffer);
+            if (doc.RootElement.TryGetProperty("type", out var typeElement) &&
+                typeElement.GetString() == "game_state" &&
+                (requiredGame is null ||
+                 (doc.RootElement.TryGetProperty("game", out var gameElement) &&
+                  gameElement.GetString() == requiredGame)))
+            {
+                return doc;
+            }
+
+            doc.Dispose();
+        }
     }
 
     private static async Task<JsonDocument> ReceiveLiveTelemetryAsync(UdpClient receiver, TimeSpan timeout)

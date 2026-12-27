@@ -9,12 +9,16 @@ final class DiscoveredHost {
     required this.host,
     required this.sessionId,
     required this.latencyMs,
+    this.gameId,
   });
 
   final String name;
   final String host;
   final int sessionId;
   final int latencyMs;
+
+  /// Canonical game id reported by the bridge (e.g. "fh6"), when known.
+  final String? gameId;
 }
 
 abstract final class LanDiscovery {
@@ -155,6 +159,10 @@ abstract final class LanDiscovery {
         final session = decoded['session'];
         if (session is! num) continue;
         final host = datagram.address.address;
+        final rawGame = decoded['game'];
+        final gameId = rawGame is String && rawGame.trim().isNotEmpty
+            ? rawGame.trim()
+            : null;
         results.putIfAbsent(
           host,
           () => DiscoveredHost(
@@ -162,6 +170,7 @@ abstract final class LanDiscovery {
             host: host,
             sessionId: session.toInt(),
             latencyMs: stopwatch.elapsedMilliseconds,
+            gameId: gameId,
           ),
         );
       } on FormatException {
